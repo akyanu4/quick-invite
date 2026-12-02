@@ -9,6 +9,7 @@ South Asian wedding styles.
 - Layout validation on every edit (overlaps, bounds, decorations, alignment, readable sizes, contrast against the real pixels,
   clipping, spacing, long names, safe margins), a 100-point score and one-tap fixes; critical problems block export
 - AI assistant (`/api/assist`, Claude) with a built-in rule-based fallback
+- Read a printed card (`/api/read-card`, Claude vision): upload up to 4 card photos, check the details it read, and get one page per function (same reading rules as the Quick Invitations worker)
 - Export PNG, JPG, print-ready 5×7 PDF, and a multi-scene video (MP4 where the browser supports it, otherwise WebM)
 - Share to WhatsApp / Instagram / Facebook through the phone's share sheet
 - **Pages**: an invitation can have several pages, each with its own text, background or animation, decorations and
@@ -42,10 +43,12 @@ src/js/01-util.js … 14-main.js
   10-editor         editor and tabs
   10b-pagesbar      pages: add, copy, reorder, delete, page length
   11-assistant      AI assistant + fallback
+  11b-cardread      card photo → review form → pages
   12-video          scenes, animation, music, recording
   13-export         PNG/JPG/PDF and sharing
 media/              built-in animations and images + library.json (copied to dist/media by the build)
 api/assist.js       Vercel Function: Claude suggestions
+api/read-card.js    Vercel Function: reads card photos with Claude (save_card tool)
 build.mjs           inlines everything into dist/index.html
 ```
 
@@ -60,7 +63,7 @@ The AI route only runs on Vercel (or `vercel dev`); locally the studio uses its 
 ## Deploy on Vercel
 
 1. Push this folder to a new GitHub repo and import it in Vercel (no framework preset; `vercel.json` sets the build).
-2. Settings → Environment Variables: `ANTHROPIC_API_KEY` (and optionally `INVITE_AI_MODEL_FAST`).
+2. Settings → Environment Variables: `ANTHROPIC_API_KEY` (and optionally `INVITE_AI_MODEL` for card reading, default claude-sonnet-5-5, and `INVITE_AI_MODEL_FAST`, default claude-haiku-5-5). Without the key, card reading shows a message and people type their details.
 3. Deploy. The site is `dist/index.html`; the assistant is `/api/assist`.
 
 ## Notes

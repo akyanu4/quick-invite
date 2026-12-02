@@ -336,3 +336,53 @@ input[type=range] { width: 100%; accent-color: var(--emerald); height: 30px }
 .padd:hover { background: var(--paper) }
 .phint { font-size: 12px; color: var(--muted); max-width: 200px; line-height: 1.3 }
 @media (max-width: 900px) { .phint { display: none } .padd { height: 52px; padding: 0 12px } .pthumb { width: 38px; height: 53px } }
+
+/* ── read a printed card ── */
+.card-upload { display: flex; align-items: center; gap: 14px; width: 100%; max-width: 760px; margin: 0 0 22px; padding: 16px 18px; text-align: left; border: 1.5px dashed var(--gold); border-radius: 16px; background: var(--paper2); cursor: pointer; font: inherit; color: var(--ink) }
+.card-upload:hover { background: var(--gold-soft) }
+.card-upload b { display: block; font-size: 16px }
+.card-upload small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px }
+.cu-ic { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--paper); color: var(--gold) }
+.cr-sheet { width: min(900px, 100%) }
+.cr-drop { margin: 14px 0 10px }
+.cr-drop b { color: var(--ink); font-size: 16px }
+.cr-thumbs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px }
+.cr-thumbs:empty { display: none }
+.cr-thumb { position: relative; width: 96px; height: 128px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line) }
+.cr-thumb img { width: 100%; height: 100%; object-fit: cover }
+.cr-thumb .icon-btn { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; min-height: 0; background: rgba(255,255,255,.92) }
+.cr-err { color: #9b1c1c; background: #fdecec; border-radius: 10px; padding: 10px 12px; font-size: 14px }
+.cr-err[hidden] { display: none }
+.field-label { font-weight: 700; font-size: 13px; margin: 6px 0 6px }
+.cr-speed { margin-bottom: 14px }
+.cr-sheet .btn.block + .btn.block { margin-top: 8px }
+.cr-small { font-size: 12px; text-align: center; margin-top: 10px }
+.cr-reading { text-align: center; padding: 48px 10px }
+.cr-reading h2 { margin: 18px 0 6px }
+.spin { width: 44px; height: 44px; margin: 0 auto; border-radius: 50%; border: 3px solid var(--gold-soft); border-top-color: var(--gold); animation: cr-spin 0.9s linear infinite }
+@keyframes cr-spin { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s } }
+.cr-review { display: grid; grid-template-columns: 240px 1fr; gap: 20px; margin-top: 14px; align-items: start }
+.cr-photos { position: sticky; top: 0; display: grid; gap: 10px }
+.cr-photos img { width: 100%; border-radius: 10px; border: 1px solid var(--line) }
+.cr-h { font: 700 12px Lato, sans-serif; letter-spacing: 1.5px; text-transform: uppercase; margin: 20px 0 10px; color: var(--gold) }
+.cr-review .two { align-items: start }
+.cr-photos img { cursor: zoom-in }
+.cr-fn { border: 1px solid var(--line); border-radius: 14px; padding: 12px 12px 4px; margin: 0 0 12px }
+.cr-fn legend { font-weight: 700; font-size: 12px; color: var(--muted); padding: 0 6px }
+.cr-fn legend:empty { display: none }
+.cr-fn > .btn { margin-bottom: 10px }
+.cr-empty input, .cr-empty textarea { border-color: #d9a441; background: #fff9ec }
+.cr-empty > span::after { content: ' · not found'; font-weight: 400; color: #a86b00 }
+.check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; margin-bottom: 6px; cursor: pointer }
+.check-row input { width: 20px; height: 20px; accent-color: var(--emerald) }
+.cr-actions { position: sticky; bottom: -24px; display: flex; justify-content: space-between; gap: 10px; margin: 16px -24px -24px; padding: 14px 24px; background: var(--paper); border-top: 1px solid var(--line) }
+.cr-fill { margin-bottom: 14px }
+@media (max-width: 760px) {
+  .cr-review { grid-template-columns: 1fr }
+  .cr-photos { position: static; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)) }
+  .cr-photos img { max-height: 140px; object-fit: cover }
+  .cr-photos img.big { max-height: none; grid-column: 1 / -1; object-fit: contain; cursor: zoom-out }
+  .cr-review .two { grid-template-columns: 1fr }
+  .cr-actions { margin: 16px -16px -20px; padding: 12px 16px; bottom: -20px }
+}

@@ -4,6 +4,7 @@ function bind() {
     const a = e.target.closest('[data-act]'); if (!a) return;
     const act = a.dataset.act;
     if (act === 'create') { S.gal.event = ''; go('events'); return; }
+    if (act === 'read-card') { e.preventDefault(); openCardReader('new'); return; }
     if (act === 'ai-home') { startProject('wedding', 'royal_nizami', 0); S.tab = 'ai'; setTimeout(() => setTab('ai'), 50); return; }
     editorAction(act);
   });
@@ -30,5 +31,5 @@ async function main() {
 }
 
 // test hooks for automated QA
-window.QI = { S, TEMPLATES, EVENTS, FORMATS, makeScene, applyTemplate, validateScene, autoFix, layoutScene, renderToCanvas, buildPlan, buildProjectPlan, checkPlan, addPage, switchPage, drawFrame, localAssist, makePdf, underlaySample, layoutScene2: layoutScene, resolveColors, startProject, newTextEl, prepareMedia, fontState, fontLoaded, setTab, refresh, go };
+window.QI = { S, TEMPLATES, EVENTS, FORMATS, makeScene, applyTemplate, validateScene, autoFix, layoutScene, renderToCanvas, buildPlan, buildProjectPlan, checkPlan, addPage, switchPage, drawFrame, localAssist, makePdf, underlaySample, layoutScene2: layoutScene, resolveColors, startProject, newTextEl, openCardReader, applyCard, cardRows, prepareMedia, fontState, fontLoaded, setTab, refresh, go };
 main();

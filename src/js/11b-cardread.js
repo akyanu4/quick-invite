@@ -1,0 +1,248 @@
+// ───────────────────────────── read a printed card ─────────────────────────────
+// Photo(s) of a printed card → /api/read-card (Claude fills in a form, like the Quick Invitations worker)
+// → a review form → one page per function, in a design chosen for the occasion.
+
+const CARD_TPL = {
+  wedding: 'royal_nizami', nikah: 'nikah_arch', walima: 'walima_champagne', engagement: 'engagement_rings',
+  birthday: 'birthday_confetti', anniversary: 'anniversary_laurel', babyshower: 'baby_clouds',
+  housewarming: 'house_sage', corporate: 'corporate_navy', custom: 'minimal_ivory',
+};
+const COUPLE_EVENTS = ['wedding', 'nikah', 'walima', 'engagement'];
+const CR = { photos: [], card: null, mode: 'new' }; // mode: 'new' project, or 'fill' the open one
+
+/** A phone photo shrunk to a sensible size for reading (long side 1600px, JPEG). */
+async function cardPhotoData(file) {
+  let bmp;
+  try { bmp = await createImageBitmap(file); } catch { throw new Error(`“${file.name}” could not be opened. Use a JPG or PNG photo.`); }
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.86);
+}
+
+function openCardReader(mode = 'new') {
+  CR.mode = mode; CR.card = null;
+  cardStep('pick');
+  openModal('m-card');
+}
+
+function cardStep(step) {
+  const body = $('#m-card-body');
+  body.innerHTML = '';
+  if (step === 'pick') return cardPick(body);
+  if (step === 'reading') {
+    body.appendChild(h(`<div class="cr-reading"><div class="spin" aria-hidden="true"></div><h2>Reading your card…</h2><p class="muted">This takes about 10–20 seconds. Names, dates and places are copied exactly as printed.</p></div>`));
+    return;
+  }
+  if (step === 'review') return cardReview(body);
+}
+
+function cardPick(body) {
+  body.appendChild(h(`<div><h2 id="m-card-title">Read my printed card</h2><p class="muted">Add a clear, straight photo of your card. If the Nikah and Walima are on separate cards, add both (up to 4). We fill in the details for you to check.</p></div>`));
+  const drop = h(`<label class="drop cr-drop">${icon('photo', 28)}<b>Add card photos</b><span>JPG or PNG · tap to choose</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden></label>`);
+  const inp = $('input', drop);
+  const thumbs = h(`<div class="cr-thumbs"></div>`);
+  const err = h(`<p class="cr-err" role="alert" hidden></p>`);
+  const speed = h(`<div class="seg cr-speed" role="group" aria-label="Reading"><button data-q="accurate" class="on">Most accurate</button><button data-q="approximate">Faster</button></div>`);
+  let quality = 'accurate';
+  $$('button', speed).forEach((b) => (b.onclick = () => { quality = b.dataset.q; $$('button', speed).forEach((x) => x.classList.toggle('on', x === b)); }));
+  const go = h(`<button class="btn primary lg block">${icon('wand', 18)}Read my card</button>`);
+  const typeInstead = h(`<button class="btn ghost block">Type the details myself</button>`);
+  const show = () => {
+    thumbs.innerHTML = '';
+    CR.photos.forEach((p, i) => {
+      const t = h(`<div class="cr-thumb"><img alt="Card photo ${i + 1}"><button class="icon-btn" aria-label="Remove photo ${i + 1}">${icon('close', 16)}</button></div>`);
+      $('img', t).src = p;
+      $('button', t).onclick = () => { CR.photos.splice(i, 1); show(); };
+      thumbs.appendChild(t);
+    });
+    go.disabled = !CR.photos.length;
+    drop.hidden = CR.photos.length >= 4;
+  };
+  inp.onchange = async () => {
+    err.hidden = true;
+    for (const f of [...inp.files].slice(0, 4 - CR.photos.length)) {
+      try { CR.photos.push(await cardPhotoData(f)); } catch (e) { err.textContent = e.message; err.hidden = false; }
+    }
+    inp.value = ''; show();
+  };
+  go.onclick = async () => {
+    cardStep('reading');
+    try {
+      const res = await fetch('/api/read-card', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ images: CR.photos, quality }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.card) throw new Error(data.error || "We couldn't read this card. Try a clearer photo, or type your details instead.");
+      CR.card = data.card;
+      cardStep('review');
+    } catch (e) {
+      cardStep('pick');
+      const m = $('#m-card-body .cr-err'); m.textContent = /fetch|network/i.test(e.message) ? 'No connection. Check your internet and try again.' : e.message; m.hidden = false;
+    }
+  };
+  typeInstead.onclick = () => { closeModal('m-card'); if (CR.mode === 'new') { S.gal.event = ''; go_('events'); } };
+  body.append(drop, thumbs, err, h(`<p class="field-label">Reading</p>`), speed, go, typeInstead,
+    h(`<p class="muted cr-small">Photos are sent to our AI only to read the words, and are not kept.</p>`));
+  show();
+}
+const go_ = (v) => go(v);
+
+/** One editable field bound to an object key. */
+function crField(obj, key, label, opts = {}) {
+  const f = h(`<label class="field"><span>${esc(label)}</span>${opts.long ? '<textarea rows="2"></textarea>' : '<input type="text">'}${opts.hint ? `<small>${esc(opts.hint)}</small>` : ''}</label>`);
+  const i = $('input,textarea', f);
+  i.value = obj[key] || ''; i.dir = 'auto';
+  if (!i.value && opts.flag) f.classList.add('cr-empty');
+  i.oninput = () => { obj[key] = i.value; f.classList.toggle('cr-empty', !i.value && !!opts.flag); };
+  return f;
+}
+
+function cardReview(body) {
+  const c = CR.card;
+  if (!c.functions.length) c.functions.push({ name: '', date: '', time: '', venue: '', address: '' });
+  body.appendChild(h(`<div><h2 id="m-card-title">Check the details</h2><p class="muted">This is what we read from your card. Correct anything that's wrong. Fields we couldn't find are marked; leave them empty to skip them.</p></div>`));
+  const wrap = h(`<div class="cr-review"></div>`);
+  const left = h(`<div class="cr-photos"></div>`);
+  CR.photos.forEach((p) => {
+    const im = new Image(); im.src = p; im.alt = 'Your card · tap to enlarge'; im.tabIndex = 0;
+    im.onclick = () => im.classList.toggle('big');
+    left.appendChild(im);
+  });
+  const form = h(`<div class="cr-form"></div>`);
+  wrap.append(left, form);
+  body.appendChild(wrap);
+
+  const ev = h(`<label class="field"><span>Occasion</span><select>${EVENTS.map((e) => `<option value="${e.id}">${esc(e.label)}</option>`).join('')}</select></label>`);
+  const sel = $('select', ev); sel.value = c.event;
+  const bis = h(`<label class="check-row"><input type="checkbox"> Start with Bismillah (Arabic)</label>`);
+  $('input', bis).checked = !!c.bismillah;
+  $('input', bis).onchange = (e) => { c.bismillah = e.target.checked; };
+  const people = h(`<div></div>`);
+  const drawPeople = () => {
+    people.innerHTML = '';
+    if (COUPLE_EVENTS.includes(c.event)) {
+      people.append(
+        h(`<h3 class="cr-h">The couple</h3>`),
+        h(`<div class="two"></div>`),
+        h(`<div class="two"></div>`),
+      );
+      const [r1, r2] = $$('.two', people);
+      r1.append(crField(c, 'groom_name', "Groom's name", { flag: true }), crField(c, 'bride_name', "Bride's name", { hint: 'Often not printed: leave empty to skip' }));
+      r2.append(crField(c, 'groom_parents', "Groom's parents", { hint: 'e.g. S/O Mr. Saleem Khan' }), crField(c, 'bride_parents', "Bride's parents", { hint: 'e.g. D/O Mr. Imran Hussain' }));
+      const side = h(`<label class="field"><span>Name first</span><select><option value="groom">Groom's name first</option><option value="bride">Bride's name first</option></select></label>`);
+      $('select', side).value = c.host_side; $('select', side).onchange = (e) => { c.host_side = e.target.value; };
+      people.appendChild(side);
+    } else {
+      people.append(h(`<h3 class="cr-h">Who it's for</h3>`), crField(c, 'person_name', 'Name or title', { flag: true, hint: "e.g. Inaaya's 5th Birthday" }));
+    }
+  };
+  sel.onchange = () => { c.event = sel.value; drawPeople(); };
+  drawPeople();
+
+  const fnBox = h(`<div></div>`);
+  const drawFns = () => {
+    fnBox.innerHTML = '';
+    fnBox.appendChild(h(`<h3 class="cr-h">${c.functions.length > 1 ? `Functions · each becomes its own page` : 'Date and place'}</h3>`));
+    c.functions.forEach((f, i) => {
+      const box = h(`<fieldset class="cr-fn"><legend>${c.functions.length > 1 ? `Page ${i + 1}` : ''}</legend></fieldset>`);
+      box.append(crField(f, 'name', 'Function', { hint: c.functions.length > 1 ? 'e.g. Nikah, Walima, Mehndi' : 'Optional title, e.g. Nikah Ceremony' }),
+        h(`<div class="two"></div>`), h(`<div class="two"></div>`));
+      const [a, b] = $$('.two', box);
+      a.append(crField(f, 'date', 'Date', { flag: true }), crField(f, 'time', 'Time', { flag: true }));
+      b.append(crField(f, 'venue', 'Venue', { flag: true }), crField(f, 'address', 'Address', { long: true }));
+      if (c.functions.length > 1) {
+        const rm = h(`<button class="btn ghost sm">${icon('trash', 16)}Remove this function</button>`);
+        rm.onclick = () => { c.functions.splice(i, 1); drawFns(); };
+        box.appendChild(rm);
+      }
+      fnBox.appendChild(box);
+    });
+    const add = h(`<button class="btn ghost sm">${icon('plus', 16)}Add a function</button>`);
+    add.onclick = () => { c.functions.push({ name: '', date: '', time: '', venue: '', address: '' }); drawFns(); };
+    fnBox.appendChild(add);
+  };
+  drawFns();
+
+  form.append(ev, bis,
+    h(`<h3 class="cr-h">Wording</h3>`),
+    crField(c, 'hosts', 'Invited by', { hint: 'e.g. Mrs & Mr. Mohammed Saleem Khan' }),
+    crField(c, 'message', 'Invitation line', { long: true }),
+    people, fnBox, crField(c, 'note', 'Closing line', { hint: 'e.g. With best compliments from…' }));
+
+  const actions = h(`<div class="cr-actions"></div>`);
+  const back = h(`<button class="btn ghost">${icon('back', 18)}Photos</button>`);
+  back.onclick = () => cardStep('pick');
+  const make = h(`<button class="btn primary lg">${icon('wand', 18)}${CR.mode === 'fill' ? 'Use these details' : 'Create my invitation'}</button>`);
+  make.onclick = () => {
+    if (CR.mode === 'fill') confirmBox('Replace the wording on every page with these details? Your design stays, and you can undo.', 'Replace wording', () => { closeModal('m-card'); applyCard(c, S.scene); });
+    else { closeModal('m-card'); applyCard(c, null); }
+  };
+  actions.append(back, make);
+  body.appendChild(actions);
+}
+
+/** The lines of one page, in stacking order. */
+function cardRows(c, fn, i, n) {
+  const rows = [];
+  const couple = COUPLE_EVENTS.includes(c.event);
+  if (c.bismillah) rows.push(['arabic', BISMILLAH]);
+  if (c.hosts) rows.push(['pre', c.hosts]);
+  if (fn.name) rows.push(['heading', fn.name]);
+  if (c.message && (i === 0 || n === 1)) rows.push(['message', c.message]);
+  if (couple) {
+    const first = c.host_side === 'bride' ? ['bride', 'groom'] : ['groom', 'bride'];
+    const names = first.map((k) => c[k + '_name']).filter(Boolean);
+    if (names.length) rows.push(['names', names.join('\n&\n')]);
+    // a parents line whose own name isn't printed reads as the card does: "with D/O Mr. …"
+    const parents = first.map((k, j) => {
+      const par = c[k + '_parents'];
+      if (!par) return '';
+      return !c[k + '_name'] && j === 1 && names.length && !/^(with|&)\b/i.test(par) ? `with ${par}` : par;
+    }).filter(Boolean);
+    if (parents.length) rows.push(['custom', parents.join('\n'), { scale: 0.78 }]);
+  } else if (c.person_name) rows.push(['names', c.person_name]);
+  rows.push(['divider']);
+  if (fn.date) rows.push(['date', fn.date]);
+  if (fn.time) rows.push(['time', fn.time]);
+  if (fn.venue) rows.push(['venue', fn.venue]);
+  if (fn.address) rows.push(['address', fn.address]);
+  if (c.note && i === n - 1) rows.push(['note', c.note]);
+  if (rows[rows.length - 1][0] === 'divider') rows.pop();
+  return rows;
+}
+
+/** Which occasion a function's own name points to (a Walima page in a Nikah card, say). */
+function fnEvent(c, fn) {
+  const n = (fn.name || '').toLowerCase();
+  if (/nikah|nikkah|aqd/.test(n)) return 'nikah';
+  if (/wal[ie]ma|valima/.test(n)) return 'walima';
+  if (/engage|mangni|ring/.test(n)) return 'engagement';
+  return c.event;
+}
+
+function applyCard(c, base) {
+  const fns = c.functions.filter((f) => Object.values(f).some((v) => String(v).trim()));
+  if (!fns.length) fns.push({ name: '', date: '', time: '', venue: '', address: '' });
+  const tid = base ? base.template : CARD_TPL[c.event] || 'minimal_ivory';
+  const pages = fns.map((fn, i) => {
+    const p = makeScene(fnEvent(c, fn), tid, base ? base.format : 'card');
+    if (base) {
+      p.variant = base.variant; p.pairing = base.pairing; p.spacing = base.spacing; p.bg = clone(base.bg);
+      p.media = clone(base.media || {}); p.assets = base.assets;
+      // keep the person's own decorations and photos on every page
+      for (const el of base.elements) if (el.type !== 'text' && !(el.type === 'decor' && el.inFlow)) p.elements.push({ ...clone(el), id: uid(el.type[0]) });
+    }
+    const txt = cardRows(c, fn, i, fns.length).map(([role, text, extra]) => {
+      if (role === 'divider') return newDecorEl('divider', true);
+      return Object.assign(newTextEl(role, text), extra || {});
+    });
+    p.elements = base ? [...txt, ...p.elements.filter((e) => e.type !== 'text' && !(e.type === 'decor' && e.inFlow))] : txt;
+    return p;
+  });
+  S.pages = pages; S.page = 0; S.scene = pages[0]; S.sel = null; S.tab = 'details'; S.dirty = true;
+  for (const p of [...pages]) { try { autoFix(p, 3); } catch {} }
+  S.scene = S.pages[0];
+  if (base) { bgCache.clear(); fitStage(); refresh(); renderTab(); renderPagesBar(); }
+  else { S.hist.reset(projectState()); go('editor'); }
+  CR.photos = [];
+  setTimeout(() => toast(S.pages.length > 1 ? `Made ${S.pages.length} pages from your card. Check each page.` : 'Filled in from your card. Check the wording.'), 300);
+}

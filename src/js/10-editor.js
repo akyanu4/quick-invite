@@ -175,6 +175,9 @@ function h(html) { const t = document.createElement('template'); t.innerHTML = h
 function tabDetails(body) {
   const s = S.scene;
   body.appendChild(h(`<div><h3>Your details</h3><p class="note">Type your own wording. The layout adjusts as you type and long names shrink or wrap to stay inside the card.</p></div>`));
+  const fromCard = h(`<button class="btn ghost block cr-fill">${icon('photo', 18)}Fill in from a photo of my card</button>`);
+  fromCard.onclick = () => openCardReader('fill');
+  body.appendChild(fromCard);
   // date & time helpers write nicely formatted text into the date/time lines
   const dateEl = s.elements.find((e) => e.role === 'date'), timeEl = s.elements.find((e) => e.role === 'time');
   if (dateEl || timeEl) {

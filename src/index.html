@@ -85,10 +85,11 @@
         <p class="lead">Pick an occasion, choose a design and type your details. Every layout is checked for spacing, contrast and readability before you share it.</p>
         <div class="hero-actions">
           <button class="btn primary lg" data-act="create">${'plus'}Create invitation</button>
+          <button class="btn ghost lg" data-act="read-card">${'photo'}Upload my printed card</button>
           <button class="btn ghost lg" data-act="ai-home">${'wand'}Describe it to AI</button>
         </div>
         <label class="search">${'search'}<input id="home-search" type="search" placeholder="Search designs: emerald, floral, Nikah…" autocomplete="off"></label>
-        <p class="muted" style="margin-top:14px;font-size:15px">Have a printed card already? <a class="link" href="#videos">Turn it into a video invitation</a></p>
+        <p class="muted" style="margin-top:14px;font-size:15px">Have a printed card already? <a class="link" href="#" data-act="read-card">We'll read it and fill in your details</a>, or <a class="link" href="#videos">turn it into a video invitation</a>.</p>
       </div>
       <div class="hero-pic" aria-hidden="true">
         <canvas id="hero-a" class="hero-card a"></canvas>
@@ -120,6 +121,7 @@
   <section class="view band" id="v-events" hidden>
     <div class="steps-mini"><b>Step 1 of 6</b> · Choose the occasion</div>
     <h1>What are you celebrating?</h1>
+    <button class="card-upload" data-act="read-card"><span class="cu-ic">${'photo'}</span><span><b>Already have a printed card?</b><small>Upload a photo. We read the names, dates and venues and fill them in for you to check.</small></span></button>
     <div class="egrid" id="event-grid"></div>
   </section>
 
@@ -232,6 +234,13 @@
         <button class="btn primary lg block" id="m-tpl-go">${'wand'}Customise this design</button>
       </div>
     </div>
+  </div>
+</div>
+
+<div class="modal" id="m-card" hidden role="dialog" aria-modal="true" aria-labelledby="m-card-title">
+  <div class="sheet wide cr-sheet">
+    <button class="icon-btn close" data-close aria-label="Close">${'close'}</button>
+    <div id="m-card-body"></div>
   </div>
 </div>
 
