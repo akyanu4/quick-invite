@@ -4,7 +4,7 @@ const S = {
   gal: { event: '', style: '', price: '', q: '' }, dirty: false,
 };
 
-const VIEWS = ['home', 'events', 'templates', 'projects', 'editor'];
+const VIEWS = ['home', 'events', 'templates', 'videos', 'projects', 'editor'];
 function go(name) { if (location.hash !== '#' + name) location.hash = name; else route(); }
 function route() {
   let v = (location.hash || '#home').slice(1);
@@ -19,6 +19,7 @@ function route() {
   if (v === 'events') renderEvents();
   if (v === 'templates') renderGallery();
   if (v === 'projects') renderProjects();
+  if (v === 'videos') showLibrary(); else stopLibrary();
   if (v === 'editor') enterEditor();
   if (v !== 'editor') window.scrollTo(0, 0);
 }

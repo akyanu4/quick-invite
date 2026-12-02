@@ -69,6 +69,7 @@
   <nav class="nav" aria-label="Main">
     <a href="#home" data-nav="home">Home</a>
     <a href="#templates" data-nav="templates">Templates</a>
+    <a href="#videos" data-nav="videos">Video invitations</a>
     <a href="#projects" data-nav="projects">My invitations</a>
   </nav>
   <button class="btn primary sm" data-act="create">${'plus'}Create</button>
@@ -102,6 +103,12 @@
       <div class="row-head"><h2>Featured designs</h2><a href="#templates" class="link">See all</a></div>
       <div class="tgrid row scroll" id="home-featured"></div>
     </div>
+    <div class="band tight">
+      <div class="videos-promo">
+        <div><h2>Prefer a video invitation?</h2><p class="muted">Browse ready-made animated designs, or turn a photo of your printed card into a WhatsApp video.</p></div>
+        <a class="btn ghost lg" href="#videos">${'video'}See video invitations</a>
+      </div>
+    </div>
     <div class="band tight" id="home-projects-band">
       <div class="row-head"><h2>Continue where you left off</h2><a href="#projects" class="link">My invitations</a></div>
       <div class="pgrid" id="home-projects"></div>
@@ -129,6 +136,18 @@
     </div>
     <div class="tgrid" id="gal-grid"></div>
     <p class="empty" id="gal-empty" hidden>No designs match. Try another style or clear the search.</p>
+  </section>
+
+  <!-- READY-MADE VIDEO INVITATIONS (Quick Invitations library, embedded) -->
+  <section class="view band" id="v-videos" hidden>
+    <div class="row-head videos-head">
+      <div>
+        <h1>Ready-made video invitations</h1>
+        <p class="lead">Animated WhatsApp invitations from Quick Invitations. Tap a design to watch it, then order it with your details, or upload a photo of your printed card and we'll turn it into a video.</p>
+      </div>
+      <a class="btn primary lg" href="https://quickinvitations.vercel.app" rel="noopener">${'video'}Make one on Quick Invitations</a>
+    </div>
+    <div class="library" id="library"><p class="empty" id="library-state">Loading designs…</p></div>
   </section>
 
   <!-- MY PROJECTS -->
