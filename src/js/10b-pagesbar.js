@@ -60,9 +60,15 @@ function renderPagesBar() {
     b.onclick = () => switchPage(i);
     strip.appendChild(b);
   });
-  const add = document.createElement('button'); add.className = 'pthumb add'; add.innerHTML = icon('plus', 20) + '<span>Page</span>'; add.setAttribute('aria-label', 'Add a page');
+  const add = document.createElement('button'); add.className = 'padd'; add.innerHTML = icon('plus', 20) + '<span>Add page</span>'; add.setAttribute('aria-label', 'Add a page');
+  add.title = 'Add another page: each page can have its own text and animation';
   add.onclick = addPage; strip.appendChild(add);
   bar.appendChild(strip);
+  if (!multi) {
+    const hint = document.createElement('span'); hint.className = 'phint';
+    hint.textContent = 'Add pages for a multi-page video, each with its own text and animation';
+    bar.appendChild(hint);
+  }
   if (multi) {
     const tools = document.createElement('div'); tools.className = 'ptools';
     tools.innerHTML = `<b>Page ${S.page + 1} of ${S.pages.length}</b>

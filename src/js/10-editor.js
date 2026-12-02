@@ -365,6 +365,7 @@ function tabDesign(body) {
     const ch = h(`<button class="btn ghost block">${icon('video', 18)}Choose another picture</button>`); ch.onclick = pickBgVideo; body.appendChild(ch);
     body.appendChild(h(`<p class="note">Your wording sits in the clear space of the picture. For animations, colour and contrast are checked at several moments so text stays readable while it moves.</p>`));
   }
+  const addp = h(`<button class="btn ghost block">${icon('plus', 18)}Add another page</button>`); addp.onclick = addPage; body.appendChild(addp);
   const next = h(`<button class="btn primary block">${icon('eye', 18)}Preview</button>`); next.onclick = openPreview; body.appendChild(next);
 }
 
