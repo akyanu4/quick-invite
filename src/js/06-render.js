@@ -336,9 +336,11 @@ function resolveColors(scene) {
     let lums = sample.flatMap((smp) => lumsIn(smp, el._ink)); // every sampled frame counts
     if (lums.length > 1600) { const st = lums.length / 1600; lums = Array.from({ length: 1600 }, (_, i) => lums[Math.floor(i * st)]); } // an even subsample keeps typing fast
     const avg = lums.reduce((a, b) => a + b, 0) / (lums.length || 1);
-    const panel = el.panel ? { l: avg > 0.35 ? 1 : 0.02, a: 0.72 } : null;
-    el._panelColor = panel ? (panel.l > 0.5 ? 'rgba(255,255,255,0.72)' : 'rgba(10,10,10,0.6)') : null;
-    if (panel && panel.l < 0.5) panel.a = 0.6;
+    // panel strength: soft by default, stronger each time the check asks for more (busy, bright pictures)
+    const pa = el.panelA || 0;
+    const panel = el.panel ? { l: avg > 0.35 ? 1 : 0.02, a: avg > 0.35 ? 0.72 + pa : 0.6 + pa } : null;
+    if (panel) panel.a = Math.min(0.92, panel.a);
+    el._panelColor = panel ? (panel.l > 0.5 ? `rgba(255,255,255,${panel.a})` : `rgba(10,10,10,${panel.a})`) : null;
     const need = needContrast(el);
     const role = ROLES[el.role] || ROLES.custom;
     let chosen;

@@ -77,7 +77,9 @@ function validateScene(scene, opts = {}) {
     const need = needContrast(e);
     if (e._contrast < need) {
       const sev = e._contrast < 2.2 && important(e) ? 'critical' : 'warn';
-      add(5, 'background', sev, `${roleName(e)} contrast is ${e._contrast.toFixed(1)}:1 (needs ${need}:1).`, [e], () => { if (e.color !== 'auto') e.color = 'auto'; else e.panel = true; }, e.color !== 'auto' ? 'Pick readable colour' : 'Add soft panel');
+      add(5, 'background', sev, `${roleName(e)} contrast is ${e._contrast.toFixed(1)}:1 (needs ${need}:1).`, [e], () => { if (e.color !== 'auto') e.color = 'auto'; else if (!e.panel) e.panel = true; else e.panelA = Math.min(0.32, (e.panelA || 0) + 0.12); },
+        e.color !== 'auto' ? 'Pick readable colour' : !e.panel ? 'Add soft panel' : (e.panelA || 0) < 0.32 ? 'Make panel stronger' : null);
+      if (e.panel && (e.panelA || 0) >= 0.32 && issues.length) issues[issues.length - 1].fix = null; // nothing stronger left: say so instead of offering a button that does nothing
     }
   }
   // 7 clipping: the auto stack did not fit even at minimum sizes
