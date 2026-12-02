@@ -16,8 +16,11 @@ function openExport() {
 function renderGate() {
   const r = validateScene(S.scene); S.report = r;
   const g = $('#export-gate');
+  // other pages matter too: the PDF and the video include every page
+  const others = S.pages.map((pg, i) => (pg === S.scene ? null : { i, r: validateScene(pg) })).filter((x) => x && x.r.critical.length);
+  for (const o of others) r.critical = r.critical.concat(o.r.critical.map((c) => ({ ...c, msg: `Page ${o.i + 1}: ${c.msg}`, fix: null })));
   if (!r.critical.length) {
-    g.innerHTML = `<div class="gate ok">${icon('shield', 18)} <b>Layout check passed · ${r.score}/100.</b> ${r.score < 90 ? 'There are a few suggestions in the Check tab.' : 'Spacing, contrast and readability look good.'}</div>`;
+    g.innerHTML = `<div class="gate ok">${icon('shield', 18)} <b>Layout check passed · ${r.score}/100${S.pages.length > 1 ? ` · all ${S.pages.length} pages` : ''}.</b> ${r.score < 90 ? 'There are a few suggestions in the Check tab.' : 'Spacing, contrast and readability look good.'}</div>`;
     $('#export-go').disabled = false;
     return;
   }
@@ -47,10 +50,14 @@ async function doExport() {
     else if (EX.fmt === 'jpg') { blob = await canvasBlob(cv, 'image/jpeg', 0.92); fname = name + '.jpg'; }
     else {
       // PDF at 2x for crisp print (5×7 in → 2160×3024)
-      const k = 2, big = document.createElement('canvas'); big.width = W * k; big.height = H * k;
-      paint(big.getContext('2d'), s, { scale: k });
-      const jpg = new Uint8Array(await (await canvasBlob(big, 'image/jpeg', 0.94)).arrayBuffer());
-      blob = makePdf(jpg, big.width, big.height, FORMATS[s.format].pdf); fname = name + '.pdf';
+      // every page of the invitation becomes a page of the PDF
+      const k = 2, jpgs = [];
+      for (const pg of S.pages) {
+        const big = document.createElement('canvas'); big.width = W * k; big.height = H * k;
+        paint(big.getContext('2d'), pg, { scale: k });
+        jpgs.push(new Uint8Array(await (await canvasBlob(big, 'image/jpeg', 0.94)).arrayBuffer()));
+      }
+      blob = makePdf(jpgs, W * k, H * k, FORMATS[s.format].pdf); fname = name + '.pdf';
     }
     saveNow(true);
     showResult($('#export-result'), blob, fname, EX.fmt === 'pdf' ? 'pdf' : 'image');
@@ -58,21 +65,28 @@ async function doExport() {
   btn.disabled = false; btn.innerHTML = icon('download', 18) + 'Create file';
 }
 
-/** Minimal PDF: one page, one embedded JPEG, sized to the card. */
-function makePdf(jpeg, iw, ih, [pw, ph]) {
+/** Minimal PDF: one page per JPEG, each sized to the card. */
+function makePdf(jpegs, iw, ih, [pw, ph]) {
+  if (!Array.isArray(jpegs)) jpegs = [jpegs];
   const enc = new TextEncoder(), parts = [], offs = [];
   let len = 0;
   const put = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
   const obj = (n, body, stream) => { offs[n] = len; put(`${n} 0 obj\n${body}\n`); if (stream) { put('stream\n'); put(stream); put('\nendstream\n'); } put('endobj\n'); };
+  const n = jpegs.length, page = (i) => 3 + i * 3; // page, image, content objects per page
   put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
-  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
-  obj(4, `<< /Type /XObject /Subtype /Image /Width ${iw} /Height ${ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>`, jpeg);
-  const content = enc.encode(`q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`);
-  obj(5, `<< /Length ${content.length} >>`, content);
-  const xref = len;
-  put(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map((n) => String(offs[n]).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  obj(2, `<< /Type /Pages /Kids [${jpegs.map((_, i) => page(i) + ' 0 R').join(' ')}] /Count ${n} >>`);
+  jpegs.forEach((jpeg, i) => {
+    const P = page(i);
+    obj(P, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${P + 1} 0 R >> >> /Contents ${P + 2} 0 R >>`);
+    obj(P + 1, `<< /Type /XObject /Subtype /Image /Width ${iw} /Height ${ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>`, jpeg);
+    const content = enc.encode(`q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`);
+    obj(P + 2, `<< /Length ${content.length} >>`, content);
+  });
+  const total = 3 + n * 3, xref = len;
+  let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for (let k = 1; k < total; k++) x += String(offs[k]).padStart(10, '0') + ' 00000 n \n';
+  put(x + `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
   return new Blob(parts, { type: 'application/pdf' });
 }
 
@@ -102,7 +116,7 @@ function showResult(out, blob, fname, kind, note = '') {
     <p class="note" style="margin:0">${canFiles ? 'WhatsApp, Instagram and Facebook open your phone\'s share sheet with the file attached; choose the app there.' : 'This browser cannot attach files to apps directly. Download the file, then attach it in WhatsApp, Instagram or Facebook. WhatsApp also opens with your invitation text.'}</p>
   </div>`;
   const shareFile = async (title) => {
-    if (canFiles) { try { await navigator.share({ files: [file], title, text: sceneTitle(S.scene) }); return true; } catch (e) { if (e.name === 'AbortError') return true; } }
+    if (canFiles) { try { await navigator.share({ files: [file], title, text: sceneTitle(S.pages[0]) }); return true; } catch (e) { if (e.name === 'AbortError') return true; } }
     return false;
   };
   $('[data-s=dl]', out).onclick = () => { if (!downloadBlob(blob, fname)) toast('Press and hold the picture to save it.'); };

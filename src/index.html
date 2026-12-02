@@ -200,7 +200,7 @@
         <canvas id="cv"></canvas>
         <div class="overlay" id="overlay"></div>
       </div>
-      <div class="stage-hint" id="stage-hint">Tap text to edit · drag to move · corner handle to resize</div>
+      <div class="pages-bar" id="pages-bar" aria-label="Pages"></div>
     </div>
     <aside class="panel" aria-label="Editing tools">
       <div class="tabs scroll" role="tablist" id="tabs">
@@ -243,7 +243,7 @@
     <div class="fmt-row" role="group" aria-label="File type">
       <button class="fmt on" data-fmt="png">PNG<small>Best quality</small></button>
       <button class="fmt" data-fmt="jpg">JPG<small>Smaller file</small></button>
-      <button class="fmt" data-fmt="pdf">PDF<small>For printing</small></button>
+      <button class="fmt" data-fmt="pdf">PDF<small>All pages, for print</small></button>
       <button class="fmt" data-fmt="mp4">Video<small>MP4 animation</small></button>
     </div>
     <button class="btn primary lg block" id="export-go">${'download'}Create file</button>

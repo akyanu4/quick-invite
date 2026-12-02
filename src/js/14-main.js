@@ -30,5 +30,5 @@ async function main() {
 }
 
 // test hooks for automated QA
-window.QI = { S, TEMPLATES, EVENTS, FORMATS, makeScene, applyTemplate, validateScene, autoFix, layoutScene, renderToCanvas, buildPlan, checkPlan, drawFrame, localAssist, makePdf, startProject, newTextEl, prepareMedia, fontState, fontLoaded, setTab, refresh, go };
+window.QI = { S, TEMPLATES, EVENTS, FORMATS, makeScene, applyTemplate, validateScene, autoFix, layoutScene, renderToCanvas, buildPlan, buildProjectPlan, checkPlan, addPage, switchPage, drawFrame, localAssist, makePdf, startProject, newTextEl, prepareMedia, fontState, fontLoaded, setTab, refresh, go };
 main();

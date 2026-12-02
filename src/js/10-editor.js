@@ -4,6 +4,7 @@ const E = { cv: null, ctx: null, scale: 1, disp: { w: 0, h: 0 }, ro: null, drag:
 function enterEditor() {
   E.cv = $('#cv'); E.ctx = E.cv.getContext('2d');
   if (!E.ro) { E.ro = new ResizeObserver(() => fitStage()); E.ro.observe($('#stage')); }
+  renderPagesBar();
   fitStage();
   setTab(S.tab);
 }
@@ -13,7 +14,7 @@ function fitStage() {
   const st = $('#stage');
   const { W, H } = FORMATS[S.scene.format];
   const pad = window.innerWidth <= 900 ? 20 : 48;
-  const aw = st.clientWidth - pad, ah = st.clientHeight - pad;
+  const aw = st.clientWidth - pad, ah = st.clientHeight - pad - ($('#pages-bar')?.offsetHeight || 0);
   if (aw <= 0 || ah <= 0) return;
   const k = Math.min(aw / W, ah / H);
   E.disp = { w: Math.floor(W * k), h: Math.floor(H * k) };
@@ -44,11 +45,11 @@ function liveLoop() {
   E.live = requestAnimationFrame(liveLoop);
 }
 window.studioRefresh = () => { bgCache.clear(); refresh({ noHist: true }); };
-const pushHist = debounce(() => { S.hist.push(S.scene); updateUndo(); }, 350);
+const pushHist = debounce(() => { S.hist.push(projectState()); updateUndo(); renderPagesBar(); }, 350);
 const autosave = debounce(() => saveNow(true), 2500);
 function saveNow(quiet) {
   if (!S.scene) return;
-  const r = saveProject(S.scene);
+  const r = saveProject(S.pages);
   S.dirty = false;
   if (!quiet) toast(r === 'partial' ? 'Saved, but photos were too large to keep in this browser.' : r ? 'Saved to My invitations.' : 'Could not save: this browser\'s storage is full.', r === true ? '' : 'bad');
 }
@@ -58,9 +59,9 @@ function updateUndo() {
 }
 function restore(snap) {
   if (!snap) return;
-  S.scene = snap;
-  if (S.sel && !snap.elements.find((e) => e.id === S.sel)) S.sel = null;
-  bgCache.clear(); fitStage(); renderTab(); updateUndo();
+  S.pages = snap.pages; S.page = clamp(snap.page || 0, 0, S.pages.length - 1); S.scene = S.pages[S.page];
+  if (S.sel && !S.scene.elements.find((e) => e.id === S.sel)) S.sel = null;
+  bgCache.clear(); fitStage(); renderTab(); updateUndo(); renderPagesBar();
 }
 
 function updateScore() {
@@ -319,8 +320,8 @@ function tabDesign(body) {
     vs.appendChild(b);
   });
   body.appendChild(vs);
-  const fmt = h(`<div class="field" style="margin-top:14px"><span>Size</span><div class="seg"><button data-f="card">Card 5×7 (print & WhatsApp)</button><button data-f="story">Story 9:16 (status & video)</button></div></div>`);
-  $$('button', fmt).forEach((b) => { b.classList.toggle('on', b.dataset.f === s.format); b.onclick = () => { s.format = b.dataset.f; s.elements.forEach((e) => { if (e.type === 'text') e.auto = true; }); fitStage(); refresh(); renderTab(); }; });
+  const fmt = h(`<div class="field" style="margin-top:14px"><span>Size${S.pages.length > 1 ? ' (all pages)' : ''}</span><div class="seg"><button data-f="card">Card 5×7 (print & WhatsApp)</button><button data-f="story">Story 9:16 (status & video)</button></div></div>`);
+  $$('button', fmt).forEach((b) => { b.classList.toggle('on', b.dataset.f === s.format); b.onclick = () => { for (const pg of S.pages) { pg.format = b.dataset.f; pg.elements.forEach((e) => { if (e.type === 'text') e.auto = true; }); } fitStage(); refresh(); renderTab(); }; });
   body.appendChild(fmt);
   const pairs = h(`<div class="field"><span>Font pairing</span><div class="chips" style="flex-wrap:wrap"></div></div>`);
   const cur = s.pairing || t.pairing;
@@ -338,7 +339,7 @@ function tabDesign(body) {
   const bgs = h(`<div class="seg"><button data-k="template">Design</button><button data-k="color">Colour</button><button data-k="image">Photo</button><button data-k="video">Illustrated</button></div>`);
   $$('button', bgs).forEach((b) => { b.classList.toggle('on', b.dataset.k === s.bg.kind); b.onclick = () => {
     if (b.dataset.k === 'image' && !s.bg.asset) return pickBgImage();
-    if (b.dataset.k === 'video' && !s.bg.media) return pickBgVideo();
+    if (b.dataset.k === 'video' && (!s.bg.media || s.bg.kind === 'video')) return pickBgVideo(); // tapping it again opens the picker
     s.bg.kind = b.dataset.k; s.elements.forEach((e) => (e.color = 'auto')); refresh(); renderTab(); }; });
   body.appendChild(bgs);
   if (s.bg.kind === 'color') {

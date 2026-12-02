@@ -16,23 +16,27 @@ function storeWrite() {
 function clean(scene) {
   return JSON.parse(JSON.stringify(scene, (k, v) => (k.startsWith('_') ? undefined : v)));
 }
-function saveProject(scene) {
+/** Saves the whole invitation (all pages). pages[0] gives the title and thumbnail. */
+function saveProject(pages) {
   const list = storeGet();
-  scene.updated = Date.now();
+  const first = pages[0];
+  first.updated = Date.now();
   let thumb = '';
-  try { thumb = renderToCanvas(scene, 240).toDataURL('image/jpeg', 0.72); } catch {}
-  const rec = { id: scene.id, title: sceneTitle(scene), event: scene.event, template: scene.template, updated: scene.updated, thumb, scene: clean(scene) };
-  const i = list.findIndex((p) => p.id === scene.id);
+  try { thumb = renderToCanvas(first, 240).toDataURL('image/jpeg', 0.72); } catch {}
+  const rec = { id: first.id, title: sceneTitle(first), event: first.event, template: first.template, updated: first.updated, thumb, pageCount: pages.length, scene: clean(first), pages: pages.map(clean) };
+  const i = list.findIndex((p) => p.id === first.id);
   if (i >= 0) list[i] = rec; else list.unshift(rec);
   list.sort((a, b) => b.updated - a.updated);
   if (storeWrite()) return true;
   // out of space: drop photos from the saved copy rather than lose the words
-  rec.scene.assets = {}; rec.scene.elements = rec.scene.elements.filter((e) => e.type !== 'photo');
-  if (rec.scene.bg.kind === 'image') rec.scene.bg.kind = 'template';
+  for (const pg of [rec.scene, ...rec.pages]) {
+    pg.assets = {}; pg.elements = pg.elements.filter((e) => e.type !== 'photo');
+    if (pg.bg.kind === 'image') pg.bg.kind = 'template';
+  }
   return storeWrite() ? 'partial' : false;
 }
 function deleteProject(id) { mem.projects = storeGet().filter((p) => p.id !== id); storeWrite(); }
-function loadProject(id) { const p = storeGet().find((x) => x.id === id); return p ? clone(p.scene) : null; }
+function loadProject(id) { const p = storeGet().find((x) => x.id === id); return p ? clone(p.pages && p.pages.length ? p.pages : [p.scene]) : null; }
 
 /** Downscale an uploaded photo to at most `max` px and return a JPEG data URL. */
 function fileToDataURL(file, max = 1400) {

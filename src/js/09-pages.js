@@ -1,6 +1,6 @@
 // ───────────────────────────── app state, routing, home, events, gallery, projects ─────────────────────────────
 const S = {
-  view: 'home', event: '', scene: null, sel: null, tab: 'details', hist: new History(), report: null,
+  view: 'home', event: '', scene: null, pages: [], page: 0, sel: null, tab: 'details', hist: new History(), report: null,
   gal: { event: '', style: '', price: '', q: '' }, dirty: false,
 };
 
@@ -133,7 +133,7 @@ function fillProjects(root, list) {
   root.innerHTML = '';
   for (const p of list) {
     const d = document.createElement('div'); d.className = 'pcard';
-    d.innerHTML = `<img alt="" src="${esc(p.thumb)}"><div class="meta"><b>${esc(p.title)}</b><span>${esc(eventById(p.event).label)} · ${new Date(p.updated).toLocaleDateString()}</span></div><button class="icon-btn del" aria-label="Delete ${esc(p.title)}">${icon('trash', 18)}</button>`;
+    d.innerHTML = `<img alt="" src="${esc(p.thumb)}"><div class="meta"><b>${esc(p.title)}</b><span>${esc(eventById(p.event).label)}${p.pageCount > 1 ? ' · ' + p.pageCount + ' pages' : ''} · ${new Date(p.updated).toLocaleDateString()}</span></div><button class="icon-btn del" aria-label="Delete ${esc(p.title)}">${icon('trash', 18)}</button>`;
     $('img', d).onclick = () => openProject(p.id);
     $('.del', d).onclick = () => confirmBox(`Delete “${p.title}”? This can't be undone.`, 'Delete', () => { deleteProject(p.id); route(); });
     root.appendChild(d);
@@ -169,17 +169,17 @@ function openTemplate(tid, ev) {
 function startProject(ev, tid, variant) {
   const s = makeScene(ev || tplById(tid).events[0], tid, 'card');
   s.variant = variant || 0;
-  S.scene = s; S.sel = null; S.tab = 'details'; S.dirty = true;
-  S.hist.reset(s);
+  S.pages = [s]; S.page = 0; S.scene = s; S.sel = null; S.tab = 'details'; S.dirty = true;
+  S.hist.reset(projectState());
   go('editor');
 }
 function openProject(id) {
-  const s = loadProject(id);
-  if (!s) return toast('That invitation could not be opened.', 'bad');
-  S.scene = s; S.sel = null; S.tab = 'details'; S.dirty = false;
-  S.hist.reset(s);
-  s.media = s.media || {};
-  Promise.all([loadSceneImages(s), prepareMedia(s)]).then(() => { bgCache.clear(); go('editor'); });
+  const pages = loadProject(id);
+  if (!pages) return toast('That invitation could not be opened.', 'bad');
+  pages.forEach((p) => { p.media = p.media || {}; });
+  S.pages = pages; S.page = 0; S.scene = pages[0]; S.sel = null; S.tab = 'details'; S.dirty = false;
+  S.hist.reset(projectState());
+  Promise.all(pages.flatMap((p) => [loadSceneImages(p), prepareMedia(p)])).then(() => { bgCache.clear(); go('editor'); });
 }
 
 // ── dialogs ──

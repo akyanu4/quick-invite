@@ -55,6 +55,27 @@ function buildPlan(scene, mode = 'story', pace = 1) {
   return { scenes, total: t, mode, pace, format: scene.format };
 }
 
+/**
+ * The video for the whole invitation. One page: the automatic story (or a single reveal).
+ * Several pages: each page is one scene, shown as the person arranged it, with its own
+ * background or animation and its own length; backgrounds cross-fade between pages.
+ */
+function buildProjectPlan(pages, mode, pace) {
+  if (pages.length < 2) return buildPlan(pages[0], mode, pace);
+  const scenes = [];
+  pages.forEach((pg, i) => {
+    const sc = buildPlan(pg, 'reveal', pace).scenes[0];
+    if (!sc) return;
+    sc.name = `Page ${i + 1}`;
+    sc.final = i === pages.length - 1;
+    if (pg.dur) sc.dur = Math.max(pg.dur, Math.min(sc.lastIn + 1.5, pg.dur + 3));
+    else if (!sc.final) sc.dur = Math.min(sc.dur, 14);
+    scenes.push(sc);
+  });
+  let t = 0; for (const s of scenes) { s.start = t; t += s.dur; }
+  return { scenes, total: t, mode: 'pages', pace, format: pages[0].format };
+}
+
 /** Scenes are fixed before animating so nothing moves or reflows during playback. */
 function autoFixSilently(sub, final) {
   let r = validateScene(sub, { fonts: false });
@@ -117,8 +138,14 @@ function drawFrame(c, plan, T, scale) {
   const { W, H } = FORMATS[plan.format];
   const p = paletteOf(tplById(sc.sub.template), sc.sub.variant);
   const zoom = 1 + 0.035 * clamp(T / plan.total, 0, 1);
-  // the scenes share one background, so only the words change between scenes
   renderScene(c, sc.sub, { scale, zoom, anim: animFor(sc, u), under: (cx) => particles(cx, plan, T, p.line || p.accent || '#C9A45C', W, H) });
+  // pages with a different background cross-fade into the next one while the words fade out
+  const nx = scs[i + 1], XF = FADE_OUT;
+  if (nx && u > sc.dur - XF && bgKey(nx.sub, 1) + (nx.sub.bg.media || '') !== bgKey(sc.sub, 1) + (sc.sub.bg.media || '')) {
+    c.save(); c.setTransform(scale, 0, 0, scale, 0, 0); c.globalAlpha = easeInOut((u - (sc.dur - XF)) / XF);
+    c.translate(W / 2, H / 2); c.scale(zoom, zoom); c.translate(-W / 2, -H / 2);
+    drawBackground(c, nx.sub, scale); c.restore();
+  }
   // gentle fade from and to the plain background at the very start/end
   if (T < 0.5) { c.save(); c.setTransform(scale, 0, 0, scale, 0, 0); c.globalAlpha = 1 - T / 0.5; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.restore(); }
 }
@@ -181,7 +208,8 @@ function openVideo() {
 
 function rebuildVideo() {
   pauseVideo();
-  V.plan = buildPlan(S.scene, V.mode, V.pace);
+  V.plan = buildProjectPlan(S.pages, V.mode, V.pace);
+  $('#v-mode').closest('.field').hidden = S.pages.length > 1;
   const cv = $('#vcv'), { W, H } = FORMATS[S.scene.format];
   const k = Math.min(1, (420 * Math.min(2, devicePixelRatio || 1)) / W);
   cv.width = Math.round(W * k); cv.height = Math.round(H * k); V.k = k;
@@ -190,7 +218,7 @@ function rebuildVideo() {
   const q = checkPlan(V.plan);
   V.check = q;
   const score = Math.round(q.scenes.reduce((s, x) => s + x.score, 0) / q.scenes.length);
-  $('#v-checks').innerHTML = `<p class="note" style="margin-top:12px"><b>${q.scenes.length} scene${q.scenes.length > 1 ? 's' : ''} · ${fmtTime(V.plan.total)}</b> · average layout score ${score}</p>` + q.scenes.map((s) => `<div class="issue ${s.critical.length ? 'critical' : s.warn.length ? 'warn' : 'info'}" style="grid-template-columns:auto 1fr auto">${icon(s.critical.length || s.warn.length ? 'alert' : 'check', 16)}<span><b>${esc(s.name)}</b> · ${s.dur.toFixed(1)}s${s.critical.length ? '<br>' + s.critical.map(esc).join('<br>') : ''}${s.warn.length ? '<br>' + s.warn.map(esc).join('<br>') : ''}</span><b>${s.score}</b></div>`).join('');
+  $('#v-checks').innerHTML = `<p class="note" style="margin-top:12px"><b>${S.pages.length > 1 ? S.pages.length + ' pages' : q.scenes.length + ' scene' + (q.scenes.length > 1 ? 's' : '')} · ${fmtTime(V.plan.total)}</b> · average layout score ${score}</p>` + q.scenes.map((s) => `<div class="issue ${s.critical.length ? 'critical' : s.warn.length ? 'warn' : 'info'}" style="grid-template-columns:auto 1fr auto">${icon(s.critical.length || s.warn.length ? 'alert' : 'check', 16)}<span><b>${esc(s.name)}</b> · ${s.dur.toFixed(1)}s${s.critical.length ? '<br>' + s.critical.map(esc).join('<br>') : ''}${s.warn.length ? '<br>' + s.warn.map(esc).join('<br>') : ''}</span><b>${s.score}</b></div>`).join('');
   $('#v-record').disabled = !q.ok;
   if (!q.ok) $('#v-checks').insertAdjacentHTML('beforeend', '<p class="note">Fix the problems above in the editor (Check tab) to enable the video.</p>');
 }
@@ -269,7 +297,7 @@ async function recordVideo() {
   const out = $('#v-result'); out.innerHTML = `<p class="note">Recording ${fmtTime(V.plan.total)} of video in real time. Keep this tab open… <b id="v-pct">0%</b></p>`;
   try {
     const { blob, ext } = await renderVideoBlob(V.plan, V.music, V.buffer, (p) => { const e = $('#v-pct'); if (e) e.textContent = Math.min(100, Math.round(p * 100)) + '%'; });
-    const name = `${slug(sceneTitle(S.scene))}-invitation.${ext}`;
+    const name = `${slug(sceneTitle(S.pages[0]))}-invitation.${ext}`;
     showResult(out, blob, name, 'video', ext === 'webm' ? 'This browser records WebM, not MP4. WhatsApp on Android and most computers play it; for iPhone, open the studio in Safari to get an MP4.' : '');
   } catch (e) {
     console.error(e); out.innerHTML = `<p class="gate bad">${esc(e.message || 'The video could not be recorded.')}</p>`;

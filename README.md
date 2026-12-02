@@ -11,6 +11,8 @@ South Asian wedding styles.
 - AI assistant (`/api/assist`, Claude) with a built-in rule-based fallback
 - Export PNG, JPG, print-ready 5×7 PDF, and a multi-scene video (MP4 where the browser supports it, otherwise WebM)
 - Share to WhatsApp / Instagram / Facebook through the phone's share sheet
+- **Pages**: an invitation can have several pages, each with its own text, background or animation, decorations and
+  length. The video plays them in order with cross-fades; the PDF has one page per page.
 - Projects are saved in the visitor's browser (localStorage)
 - **Animations and images**: MP4/WebM loops as animated backgrounds or decorations, PNG (transparent) or JPG decorations.
   They play live in the editor and in video exports; picture/PDF exports use the current frame. Contrast is checked on
@@ -38,6 +40,7 @@ src/js/01-util.js … 14-main.js
   09-pages          home, events, gallery, projects
   09b-library       Video invitations page (Quick Invitations app inside the site)
   10-editor         editor and tabs
+  10b-pagesbar      pages: add, copy, reorder, delete, page length
   11-assistant      AI assistant + fallback
   12-video          scenes, animation, music, recording
   13-export         PNG/JPG/PDF and sharing
