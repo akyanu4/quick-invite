@@ -71,4 +71,9 @@ The AI route only runs on Vercel (or `vercel dev`); locally the studio uses its 
 2. List each one in `media/library.json`:
    `{ "file": "petals.mp4", "name": "Falling petals", "kind": "video", "use": "background" }`
    (`kind`: `video` or `image`; `use`: `background`, `decor` or `any`).
+   Optional: `"text": [x0, y0, x1, y1]` (fractions of the picture where wording may go, so it never covers people),
+   `"tone": "light"|"dark"`, `"poster": "posters/name.jpg"`, `"short": true` (clear space fits only a few lines).
 3. Commit and push; Vercel redeploys and every visitor sees them in the pickers.
+
+The current library (from the AI-made set): 34 illustrated/animated backgrounds (17 animated MP4 loops, 720×1280,
+re-encoded without sound) and 10 transparent decorations (couples, doors, lantern, arch, rose corner, mehndi hand).

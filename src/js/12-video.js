@@ -42,6 +42,15 @@ function buildPlan(scene, mode = 'story', pace = 1) {
     // drop dividers that ended up first/last in a group (they only make sense between lines)
   }
   mk('Full invitation', () => true, true);
+  // a picture with only a little clear space can't hold every line at once: close on the key details instead
+  if (mode === 'story' && scenes.length > 1) {
+    const last = scenes[scenes.length - 1];
+    if (validateScene(last.sub, { fonts: false }).critical.length) {
+      scenes.pop();
+      mk('Closing', (el) => (el.type === 'text' ? ['names', 'date', 'venue'].includes(el.role) : el.type === 'media'), false);
+      const c = scenes[scenes.length - 1]; if (c && c.name === 'Closing') { c.final = true; c.dur += 1.2; }
+    }
+  }
   let t = 0; for (const s of scenes) { s.start = t; t += s.dur; }
   return { scenes, total: t, mode, pace, format: scene.format };
 }

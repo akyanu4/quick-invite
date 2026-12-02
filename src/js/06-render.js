@@ -136,7 +136,7 @@ function layoutScene(scene) {
   const t = tplById(scene.template);
   const c = measureCanvas;
   const safe = safeRect(scene.format);
-  let colR = t.column(W, H);
+  let colR = bgTextArea(scene) || t.column(W, H);
   // never let the column leave the safe area
   const x0 = Math.max(colR.x, safe.x), y0 = Math.max(colR.y, safe.y);
   colR = { x: x0, y: y0, w: Math.min(colR.x + colR.w, safe.x + safe.w) - x0, h: Math.min(colR.y + colR.h, safe.y + safe.h) - y0 };

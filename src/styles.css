@@ -315,3 +315,6 @@ input[type=range] { width: 100%; accent-color: var(--emerald); height: 30px }
 .media-item:hover { border-color: var(--gold) }
 .media-item img, .media-item video { width: 100%; aspect-ratio: 9/16; object-fit: cover; border-radius: 8px; background: #1E1A14; display: block }
 .media-item span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 2px }
+.media-item { position: relative }
+.anim-badge { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: rgba(20,18,12,.75); color: #F3E3BA; font: 700 11px Lato, sans-serif; font-style: normal }
+.anim-badge.short { top: auto; bottom: 36px; background: rgba(255,255,255,.9); color: #4A3A20 }

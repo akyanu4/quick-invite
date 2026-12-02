@@ -41,7 +41,13 @@ function validateScene(scene, opts = {}) {
     if (i.x < 0 || i.y < 0 || i.x + i.w > W || i.y + i.h > H) add(1, 'positioning', 'critical', `${roleName(e)} goes outside the invitation.`, [e], toFlow([e]), 'Bring back inside');
   }
   // 3 clear of decorations (template ornaments, photos, added decorations)
-  const keep = (t.keepOut(W, H) || []).map((k) => ({ ...k, tpl: true }));
+  // a picture background replaces the template's ornaments, so its own text area matters instead
+  const area = bgTextArea(scene);
+  const keep = area ? [] : (t.keepOut(W, H) || []).map((k) => ({ ...k, tpl: true }));
+  if (area) for (const e of texts) {
+    const i = e._ink, out = i.x < area.x - 12 || i.y < area.y - 12 || i.x + i.w > area.x + area.w + 12 || i.y + i.h > area.y + area.h + 12;
+    if (out) add(2, 'positioning', important(e) ? 'critical' : 'warn', `${roleName(e)} covers the people or scenery in the picture.`, [e], toFlow([e]), 'Move into the clear space');
+  }
   for (const e of texts) {
     for (const k of keep) if (overlapArea(e._ink, k) > 120) add(2, 'positioning', important(e) ? 'critical' : 'warn', `${roleName(e)} covers the ${k.label}.`, [e], e.auto ? () => { e.scale = (e.scale || 1) * 0.92; scene.spacing = Math.max(0.6, (scene.spacing || 1) - 0.1); } : toFlow([e]), 'Move clear');
     for (const o of others) {

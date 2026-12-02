@@ -1,4 +1,647 @@
 {
-  "_help": "Built-in animations and images offered to every visitor. Put the files in this folder and list them here. kind: video (MP4/WebM loop) or image (PNG/JPG). use: background (fills the card), decor (placed on the card) or any.",
-  "items": []
+ "_help": "Built-in animations and images. kind: video|image. use: background|decor|any. text: [x0,y0,x1,y1] fractions of the picture where text may go (keeps words off people and scenery). tone: light|dark picture. short: true when the clear space only fits a few lines (best for short wording or video scenes).",
+ "items": [
+  {
+   "file": "bg/anim_doves_roses.mp4",
+   "name": "Doves on rose frame",
+   "kind": "video",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.22,
+    0.32,
+    0.78,
+    0.84
+   ],
+   "poster": "posters/anim_doves_roses.jpg",
+   "tone": "light"
+  },
+  {
+   "file": "bg/anim_pink_pavilion.mp4",
+   "name": "Pink sky pavilion",
+   "kind": "video",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.12,
+    0.06,
+    0.88,
+    0.5
+   ],
+   "poster": "posters/anim_pink_pavilion.jpg",
+   "tone": "light"
+  },
+  {
+   "file": "bg/anim_white_doves.mp4",
+   "name": "White doves on panel",
+   "kind": "video",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.32,
+    0.34,
+    0.68,
+    0.7
+   ],
+   "poster": "posters/anim_white_doves.jpg",
+   "tone": "light"
+  },
+  {
+   "file": "bg/blush_floral_corners.jpg",
+   "name": "Blush floral corners",
+   "kind": "image",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.2,
+    0.22,
+    0.85,
+    0.74
+   ],
+   "poster": "posters/blush_floral_corners.jpg",
+   "tone": "light"
+  },
+  {
+   "file": "bg/chandelier_hall.jpg",
+   "name": "Chandelier hall",
+   "kind": "image",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.27,
+    0.2,
+    0.73,
+    0.7
+   ],
+   "poster": "posters/chandelier_hall.jpg",
+   "tone": "light"
+  },
+  {
+   "file": "bg/couple_floral_arch.jpg",
+   "name": "Couple under floral arch",
+   "kind": "image",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.1,
+    0.05,
+    0.9,
+    0.45
+   ],
+   "poster": "posters/couple_floral_arch.jpg",
+   "tone": "light"
+  },
+  {
+   "file": "bg/emerald_jaali_panel.jpg",
+   "name": "Emerald jaali panel",
+   "kind": "image",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.32,
+    0.3,
+    0.68,
+    0.7
+   ],
+   "poster": "posters/emerald_jaali_panel.jpg",
+   "tone": "light"
+  },
+  {
+   "file": "bg/haldi_yellow.jpg",
+   "name": "Haldi yellow drapes",
+   "kind": "image",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.24,
+    0.16,
+    0.76,
+    0.7
+   ],
+   "poster": "posters/haldi_yellow.jpg",
+   "tone": "light"
+  },
+  {
+   "file": "bg/ivory_arch_dusk.jpg",
+   "name": "Ivory arch at dusk",
+   "kind": "image",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.2,
+    0.2,
+    0.8,
+    0.78
+   ],
+   "poster": "posters/ivory_arch_dusk.jpg",
+   "tone": "light"
+  },
+  {
+   "file": "bg/ivory_floral_frame.jpg",
+   "name": "Ivory floral frame",
+   "kind": "image",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.2,
+    0.14,
+    0.8,
+    0.84
+   ],
+   "poster": "posters/ivory_floral_frame.jpg",
+   "tone": "light"
+  },
+  {
+   "file": "bg/marble_arch_view.jpg",
+   "name": "Marble arch view",
+   "kind": "image",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.22,
+    0.16,
+    0.78,
+    0.58
+   ],
+   "poster": "posters/marble_arch_view.jpg",
+   "tone": "light"
+  },
+  {
+   "file": "bg/mehndi_green.jpg",
+   "name": "Mehndi green drapes",
+   "kind": "image",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.24,
+    0.16,
+    0.76,
+    0.7
+   ],
+   "poster": "posters/mehndi_green.jpg",
+   "tone": "light"
+  },
+  {
+   "file": "bg/red_carpet_arch.jpg",
+   "name": "Red carpet arch",
+   "kind": "image",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.3,
+    0.2,
+    0.7,
+    0.6
+   ],
+   "poster": "posters/red_carpet_arch.jpg",
+   "tone": "dark"
+  },
+  {
+   "file": "bg/rose_garden_frame.jpg",
+   "name": "Rose garden frame",
+   "kind": "image",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.2,
+    0.14,
+    0.8,
+    0.84
+   ],
+   "poster": "posters/rose_garden_frame.jpg",
+   "tone": "light"
+  },
+  {
+   "file": "bg/mehfil_maroon.jpg",
+   "name": "Royal maroon mehfil",
+   "kind": "image",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.15,
+    0.08,
+    0.85,
+    0.6
+   ],
+   "poster": "posters/mehfil_maroon.jpg",
+   "tone": "dark"
+  },
+  {
+   "file": "bg/sunset_pavilion.jpg",
+   "name": "Sunset pavilion",
+   "kind": "image",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.12,
+    0.06,
+    0.88,
+    0.5
+   ],
+   "poster": "posters/sunset_pavilion.jpg",
+   "tone": "light"
+  },
+  {
+   "file": "bg/anim_couple_seated.mp4",
+   "name": "Bride and groom seated",
+   "kind": "video",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.1,
+    0.04,
+    0.9,
+    0.41
+   ],
+   "poster": "posters/anim_couple_seated.jpg",
+   "tone": "light",
+   "short": true
+  },
+  {
+   "file": "bg/anim_couple_dua_b.mp4",
+   "name": "Couple making dua (blessings)",
+   "kind": "video",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.1,
+    0.04,
+    0.9,
+    0.41
+   ],
+   "poster": "posters/anim_couple_dua_b.jpg",
+   "tone": "light",
+   "short": true
+  },
+  {
+   "file": "bg/anim_couple_dua_a.mp4",
+   "name": "Couple making dua (petals)",
+   "kind": "video",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.1,
+    0.04,
+    0.9,
+    0.41
+   ],
+   "poster": "posters/anim_couple_dua_a.jpg",
+   "tone": "light",
+   "short": true
+  },
+  {
+   "file": "bg/anim_couple_together.mp4",
+   "name": "Couple sitting together",
+   "kind": "video",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.1,
+    0.04,
+    0.9,
+    0.41
+   ],
+   "poster": "posters/anim_couple_together.jpg",
+   "tone": "light",
+   "short": true
+  },
+  {
+   "file": "bg/anim_night_arch.mp4",
+   "name": "Couple under floral arch at night",
+   "kind": "video",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.1,
+    0.1,
+    0.9,
+    0.36
+   ],
+   "poster": "posters/anim_night_arch.jpg",
+   "tone": "dark",
+   "short": true
+  },
+  {
+   "file": "bg/anim_twinkle_lights.mp4",
+   "name": "Couple under twinkling lights",
+   "kind": "video",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.1,
+    0.1,
+    0.9,
+    0.36
+   ],
+   "poster": "posters/anim_twinkle_lights.jpg",
+   "tone": "dark",
+   "short": true
+  },
+  {
+   "file": "bg/anim_doves_marble.mp4",
+   "name": "Doves on marble panel",
+   "kind": "video",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.32,
+    0.36,
+    0.68,
+    0.7
+   ],
+   "poster": "posters/anim_doves_marble.jpg",
+   "tone": "light",
+   "short": true
+  },
+  {
+   "file": "bg/anim_haldi.mp4",
+   "name": "Haldi celebration",
+   "kind": "video",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.1,
+    0.04,
+    0.9,
+    0.29
+   ],
+   "poster": "posters/anim_haldi.jpg",
+   "tone": "light",
+   "short": true
+  },
+  {
+   "file": "bg/anim_haldi_family.mp4",
+   "name": "Haldi family gathering",
+   "kind": "video",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.1,
+    0.04,
+    0.9,
+    0.29
+   ],
+   "poster": "posters/anim_haldi_family.jpg",
+   "tone": "light",
+   "short": true
+  },
+  {
+   "file": "bg/anim_gazebo_sitting.mp4",
+   "name": "Lake gazebo (sitting)",
+   "kind": "video",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.25,
+    0.64,
+    0.75,
+    0.82
+   ],
+   "poster": "posters/anim_gazebo_sitting.jpg",
+   "tone": "light",
+   "short": true
+  },
+  {
+   "file": "bg/anim_gazebo_standing.mp4",
+   "name": "Lake gazebo (standing)",
+   "kind": "video",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.25,
+    0.64,
+    0.75,
+    0.82
+   ],
+   "poster": "posters/anim_gazebo_standing.jpg",
+   "tone": "light",
+   "short": true
+  },
+  {
+   "file": "bg/anim_couple_petals.mp4",
+   "name": "Seated couple, falling petals",
+   "kind": "video",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.1,
+    0.04,
+    0.9,
+    0.41
+   ],
+   "poster": "posters/anim_couple_petals.jpg",
+   "tone": "light",
+   "short": true
+  },
+  {
+   "file": "bg/couple_dua.jpg",
+   "name": "Couple making dua",
+   "kind": "image",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.1,
+    0.05,
+    0.9,
+    0.42
+   ],
+   "poster": "posters/couple_dua.jpg",
+   "tone": "light",
+   "short": true
+  },
+  {
+   "file": "bg/couple_dua_blush.jpg",
+   "name": "Couple making dua, blush",
+   "kind": "image",
+   "use": "background",
+   "w": 768,
+   "h": 1376,
+   "text": [
+    0.1,
+    0.05,
+    0.9,
+    0.4
+   ],
+   "poster": "posters/couple_dua_blush.jpg",
+   "tone": "light",
+   "short": true
+  },
+  {
+   "file": "bg/haldi_ceremony.jpg",
+   "name": "Haldi ceremony",
+   "kind": "image",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.1,
+    0.04,
+    0.9,
+    0.31
+   ],
+   "poster": "posters/haldi_ceremony.jpg",
+   "tone": "light",
+   "short": true
+  },
+  {
+   "file": "bg/haldi_family.jpg",
+   "name": "Haldi family",
+   "kind": "image",
+   "use": "background",
+   "w": 768,
+   "h": 1376,
+   "text": [
+    0.1,
+    0.04,
+    0.9,
+    0.28
+   ],
+   "poster": "posters/haldi_family.jpg",
+   "tone": "light",
+   "short": true
+  },
+  {
+   "file": "bg/lake_gazebo_label.jpg",
+   "name": "Lake gazebo label",
+   "kind": "image",
+   "use": "background",
+   "w": 720,
+   "h": 1280,
+   "text": [
+    0.25,
+    0.64,
+    0.75,
+    0.82
+   ],
+   "poster": "posters/lake_gazebo_label.jpg",
+   "tone": "light",
+   "short": true
+  },
+  {
+   "file": "bg/nikah_majlis.jpg",
+   "name": "Nikah majlis",
+   "kind": "image",
+   "use": "background",
+   "w": 768,
+   "h": 1376,
+   "text": [
+    0.1,
+    0.04,
+    0.9,
+    0.31
+   ],
+   "poster": "posters/nikah_majlis.jpg",
+   "tone": "light",
+   "short": true
+  },
+  {
+   "file": "decor/golden_doors.webp",
+   "name": "Carved golden doors",
+   "kind": "image",
+   "use": "decor",
+   "w": 694,
+   "h": 1234
+  },
+  {
+   "file": "decor/marble_arch.webp",
+   "name": "Carved marble arch",
+   "kind": "image",
+   "use": "decor",
+   "w": 699,
+   "h": 1249
+  },
+  {
+   "file": "decor/couple_black_mint.webp",
+   "name": "Couple in black and mint",
+   "kind": "image",
+   "use": "decor",
+   "w": 715,
+   "h": 1182
+  },
+  {
+   "file": "decor/couple_gold.webp",
+   "name": "Couple in gold",
+   "kind": "image",
+   "use": "decor",
+   "w": 675,
+   "h": 1103
+  },
+  {
+   "file": "decor/couple_ivory.webp",
+   "name": "Couple in ivory",
+   "kind": "image",
+   "use": "decor",
+   "w": 713,
+   "h": 1208
+  },
+  {
+   "file": "decor/couple_red_ivory.webp",
+   "name": "Couple in red and ivory",
+   "kind": "image",
+   "use": "decor",
+   "w": 703,
+   "h": 1256
+  },
+  {
+   "file": "decor/couple_walking.webp",
+   "name": "Couple walking away",
+   "kind": "image",
+   "use": "decor",
+   "w": 704,
+   "h": 1213
+  },
+  {
+   "file": "decor/lantern.webp",
+   "name": "Hanging lantern",
+   "kind": "image",
+   "use": "decor",
+   "w": 399,
+   "h": 1241
+  },
+  {
+   "file": "decor/mehndi_hand.webp",
+   "name": "Mehndi hand",
+   "kind": "image",
+   "use": "decor",
+   "w": 662,
+   "h": 1257
+  },
+  {
+   "file": "decor/rose_corner.webp",
+   "name": "Rose corner spray",
+   "kind": "image",
+   "use": "decor",
+   "w": 699,
+   "h": 1192
+  }
+ ]
 }

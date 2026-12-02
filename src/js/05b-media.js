@@ -11,7 +11,7 @@ const FRAME_SAMPLES = 6;
 
 function mediaUrl(src) {
   if (!src) return null;
-  if (src.startsWith('lib:')) return 'media/' + src.slice(4).replace(/[^\w.\-]/g, '');
+  if (src.startsWith('lib:')) return 'media/' + src.slice(4).replace(/[^\w.\-/]/g, '').replace(/\.\.+/g, '.');
   if (src.startsWith('idb:')) return MEDIA.urls.get(src) || null;
   return src;
 }
@@ -165,6 +165,17 @@ function addLibraryMedia(scene, item) {
   const existing = Object.entries(scene.media).find(([, m]) => m.src === 'lib:' + item.file);
   if (existing) return existing[0];
   const id = uid('md');
-  scene.media[id] = { kind: item.kind === 'image' ? 'image' : 'video', src: 'lib:' + item.file, name: item.name || item.file };
+  scene.media[id] = { kind: item.kind === 'image' ? 'image' : 'video', src: 'lib:' + item.file, name: item.name || item.file, w: item.w, h: item.h, text: item.text, tone: item.tone };
   return id;
+}
+
+/** Where text may go on a picture background (keeps words off people and scenery), in card pixels. */
+function bgTextArea(scene) {
+  if (scene.bg.kind !== 'video') return null;
+  const m = scene.media?.[scene.bg.media];
+  if (!m || !m.text || !m.w || !m.h) return null;
+  const { W, H } = FORMATS[scene.format];
+  const k = Math.max(W / m.w, H / m.h), ox = (W - m.w * k) / 2, oy = (H - m.h * k) / 2;
+  const [x0, y0, x1, y1] = m.text;
+  return { x: ox + x0 * m.w * k, y: oy + y0 * m.h * k, w: (x1 - x0) * m.w * k, h: (y1 - y0) * m.h * k };
 }

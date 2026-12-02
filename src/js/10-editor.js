@@ -335,7 +335,7 @@ function tabDesign(body) {
   $('input', sp).value = s.spacing ?? 1; $('input', sp).oninput = (e) => { s.spacing = +e.target.value; refresh(); };
   body.appendChild(sp);
   body.appendChild(h(`<h3>Background</h3>`));
-  const bgs = h(`<div class="seg"><button data-k="template">Design</button><button data-k="color">Colour</button><button data-k="image">Photo</button><button data-k="video">Animated</button></div>`);
+  const bgs = h(`<div class="seg"><button data-k="template">Design</button><button data-k="color">Colour</button><button data-k="image">Photo</button><button data-k="video">Illustrated</button></div>`);
   $$('button', bgs).forEach((b) => { b.classList.toggle('on', b.dataset.k === s.bg.kind); b.onclick = () => {
     if (b.dataset.k === 'image' && !s.bg.asset) return pickBgImage();
     if (b.dataset.k === 'video' && !s.bg.media) return pickBgVideo();
@@ -355,14 +355,14 @@ function tabDesign(body) {
     const ch = h(`<button class="btn ghost block">${icon('photo', 18)}Choose another photo</button>`); ch.onclick = pickBgImage; body.appendChild(ch);
   }
   if (s.bg.kind === 'video') {
-    const dim = h(`<label class="field" style="margin-top:12px"><span>Darken animation for readability</span><input type="range" min="0" max="0.75" step="0.01"></label>`);
+    const dim = h(`<label class="field" style="margin-top:12px"><span>Darken picture for readability</span><input type="range" min="0" max="0.75" step="0.01"></label>`);
     $('input', dim).value = s.bg.dim ?? 0.25; $('input', dim).oninput = (e) => { s.bg.dim = +e.target.value; refresh(); };
     body.appendChild(dim);
     const fr = h(`<div class="field"><span>Gold frame</span><div class="seg"><button data-v="1">On</button><button data-v="0">Off</button></div></div>`);
     $$('button', fr).forEach((b) => { b.classList.toggle('on', (b.dataset.v === '1') === (s.bg.frame !== false)); b.onclick = () => { s.bg.frame = b.dataset.v === '1'; refresh(); renderTab(); }; });
     body.appendChild(fr);
-    const ch = h(`<button class="btn ghost block">${icon('video', 18)}Choose another animation</button>`); ch.onclick = pickBgVideo; body.appendChild(ch);
-    body.appendChild(h(`<p class="note">Text colour and contrast are checked on several moments of the animation, so it stays readable while it moves.</p>`));
+    const ch = h(`<button class="btn ghost block">${icon('video', 18)}Choose another picture</button>`); ch.onclick = pickBgVideo; body.appendChild(ch);
+    body.appendChild(h(`<p class="note">Your wording sits in the clear space of the picture. For animations, colour and contrast are checked at several moments so text stays readable while it moves.</p>`));
   }
   const next = h(`<button class="btn primary block">${icon('eye', 18)}Preview</button>`); next.onclick = openPreview; body.appendChild(next);
 }
@@ -390,8 +390,10 @@ function placeClear(s, el) {
 
 function pickBgVideo() {
   pickMedia('background', (id) => {
-    const s = S.scene; s.bg = { ...s.bg, kind: 'video', media: id, dim: s.bg.dim ?? 0.25 };
-    if (s.bg.dim > 0.6) s.bg.dim = 0.25;
+    const s = S.scene, m = s.media[id] || {};
+    // library pictures carry their own frame and leave clear space for text, so start without dimming
+    s.bg = { ...s.bg, kind: 'video', media: id, dim: m.text ? (m.tone === 'dark' ? 0.12 : 0) : 0.25, frame: !m.text };
+    s.elements.forEach((e) => { if (e.type === 'text') { e.auto = true; e.align = 'auto'; } });
     s.elements.forEach((e) => (e.color = 'auto')); refresh(); renderTab();
   });
 }
@@ -401,9 +403,9 @@ async function pickMedia(use, onPick) {
   const lib = (await loadLibrary()).filter((it) => !it.use || it.use === use || it.use === 'any');
   const m = document.createElement('div'); m.className = 'modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
   m.innerHTML = `<div class="sheet wide"><button class="icon-btn close" aria-label="Close">${icon('close')}</button>
-    <h2>${use === 'background' ? 'Animated backgrounds' : 'Images and animations'}</h2>
-    <p class="muted">${use === 'background' ? 'Choose a looping animation for the whole card, or upload your own MP4.' : 'Choose a decoration to place on the card, or upload your own PNG or MP4.'}</p>
-    <button class="btn primary" data-up>${icon('plus', 18)}Upload ${use === 'background' ? 'an MP4' : 'a PNG or MP4'}</button>
+    <h2>${use === 'background' ? 'Illustrated and animated backgrounds' : 'Images and animations'}</h2>
+    <p class="muted">${use === 'background' ? 'Your wording is placed in the clear space of each picture, never over the people. Pictures marked “Short wording” fit a few lines, ideal for video scenes.' : 'Choose a decoration to place on the card, or upload your own PNG or MP4.'}</p>
+    <button class="btn ghost" data-up>${icon('plus', 18)}Upload your own ${use === 'background' ? 'picture or MP4' : 'PNG or MP4'}</button>
     <div class="media-grid">${lib.length ? '' : '<p class="muted">No built-in ones yet. Upload your own above.</p>'}</div></div>`;
   document.body.appendChild(m);
   const close = () => { m.querySelectorAll('video').forEach((v) => v.pause()); m.remove(); };
@@ -412,12 +414,17 @@ async function pickMedia(use, onPick) {
   for (const it of lib) {
     const b = document.createElement('button'); b.className = 'media-item'; b.title = it.name || it.file;
     const url = mediaUrl('lib:' + it.file);
-    b.innerHTML = (it.kind === 'image' ? `<img alt="" loading="lazy">` : `<video muted loop playsinline autoplay preload="metadata"></video>`) + `<span>${esc(it.name || it.file)}</span>`;
-    const el = b.firstElementChild; el.src = url;
+    b.innerHTML = `<img alt="" loading="lazy">${it.kind === 'video' ? `<i class="anim-badge">${icon('play', 12)}Animated</i>` : ''}${it.short ? '<i class="anim-badge short">Short wording</i>' : ''}<span>${esc(it.name || it.file)}</span>`;
+    b.firstElementChild.src = it.poster ? mediaUrl('lib:' + it.poster) : url;
+    if (it.kind === 'video') { // play on hover/focus only, so the grid stays light on phones
+      let v = null;
+      const on = () => { if (v) return; v = document.createElement('video'); Object.assign(v, { muted: true, loop: true, playsInline: true, autoplay: true, src: url }); b.replaceChild(v, b.firstElementChild); };
+      b.addEventListener('mouseenter', on); b.addEventListener('focus', on);
+    }
     b.onclick = async () => { const id = addLibraryMedia(S.scene, it); close(); toast('Loading…'); await prepareMedia(S.scene); onPick(id); };
     grid.appendChild(b);
   }
-  $('[data-up]', m).onclick = () => pickFile(use === 'background' ? 'video/mp4,video/webm,video/quicktime' : 'image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm', async (f) => {
+  $('[data-up]', m).onclick = () => pickFile(use === 'background' ? 'image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime' : 'image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm', async (f) => {
     try { const id = await addUploadedMedia(S.scene, f); close(); onPick(id); } catch (e) { toast(e.message, 'bad'); }
   });
 }
