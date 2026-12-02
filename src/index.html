@@ -72,6 +72,7 @@
     <a href="#videos" data-nav="videos">Video invitations</a>
     <a href="#projects" data-nav="projects">My invitations</a>
   </nav>
+  <a class="icon-btn nav-sm" href="#videos" aria-label="Video invitations" title="Video invitations">${'video'}</a>
   <button class="btn primary sm" data-act="create">${'plus'}Create</button>
 </header>
 
@@ -87,7 +88,7 @@
           <button class="btn ghost lg" data-act="ai-home">${'wand'}Describe it to AI</button>
         </div>
         <label class="search">${'search'}<input id="home-search" type="search" placeholder="Search designs: emerald, floral, Nikah…" autocomplete="off"></label>
-        <p class="muted" style="margin-top:14px;font-size:15px">Have a printed card already? <a class="link" href="https://quickinvitations.vercel.app" rel="noopener">Turn it into a video invitation</a></p>
+        <p class="muted" style="margin-top:14px;font-size:15px">Have a printed card already? <a class="link" href="#videos">Turn it into a video invitation</a></p>
       </div>
       <div class="hero-pic" aria-hidden="true">
         <canvas id="hero-a" class="hero-card a"></canvas>
@@ -106,7 +107,7 @@
     <div class="band tight">
       <div class="videos-promo">
         <div><h2>Prefer a video invitation?</h2><p class="muted">Browse ready-made animated designs, or turn a photo of your printed card into a WhatsApp video.</p></div>
-        <a class="btn ghost lg" href="#videos">${'video'}See video invitations</a>
+        <a class="btn ghost lg" href="#videos">${'video'}Open video invitations</a>
       </div>
     </div>
     <div class="band tight" id="home-projects-band">
@@ -138,16 +139,16 @@
     <p class="empty" id="gal-empty" hidden>No designs match. Try another style or clear the search.</p>
   </section>
 
-  <!-- READY-MADE VIDEO INVITATIONS (Quick Invitations library, embedded) -->
-  <section class="view band" id="v-videos" hidden>
-    <div class="row-head videos-head">
-      <div>
-        <h1>Ready-made video invitations</h1>
-        <p class="lead">Animated WhatsApp invitations from Quick Invitations. Tap a design to watch it, then order it with your details, or upload a photo of your printed card and we'll turn it into a video.</p>
-      </div>
-      <a class="btn primary lg" href="https://quickinvitations.vercel.app" rel="noopener">${'video'}Make one on Quick Invitations</a>
+  <!-- VIDEO INVITATIONS: the full Quick Invitations app inside this page -->
+  <section class="view maker" id="v-videos" hidden>
+    <div class="maker-bar">
+      <a class="icon-btn" href="#home" aria-label="Back to Quick Invite home">${'back'}</a>
+      <div><b>Video invitations</b><span>Browse animated designs, type your details or upload a photo of your printed card, and download your video here.</span></div>
     </div>
-    <div class="library" id="library"><p class="empty" id="library-state">Loading designs…</p></div>
+    <div class="maker-body">
+      <p class="empty" id="maker-loading">Opening video invitations…</p>
+      <iframe id="maker-frame" title="Video invitations" allow="clipboard-write; autoplay; fullscreen; web-share; camera" allowfullscreen></iframe>
+    </div>
   </section>
 
   <!-- MY PROJECTS -->

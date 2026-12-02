@@ -1,36 +1,12 @@
-// ───────────────────────────── ready-made video invitations ─────────────────────────────
-// Embeds the Quick Invitations design library (same page the MS Video World site embeds).
-// Videos stream from Quick Invitations; nothing is hosted here.
-const LIBRARY = {
-  origin: 'https://quickinvitations.vercel.app',
-  // WhatsApp number (with country code, digits only) that "Order on WhatsApp" opens. Empty = no order button.
-  wa: '',
-  name: 'Quick Invite',
-  accent: '0F4A3A',
-};
-let libFrame = null;
+// ───────────────────────────── video invitations (inside the app) ─────────────────────────────
+// The Video invitations page runs the whole Quick Invitations app in a frame, so designs, sorting,
+// story designs, filters, card upload, ordering, payment and "Your videos" are exactly the same,
+// and visitors never leave Quick Invite. The frame is created once and kept, so switching to the
+// studio and back does not lose an order in progress.
+const QI_APP = 'https://quickinvitations.vercel.app/';
 
-function showLibrary() {
-  if (libFrame) return;
-  const box = $('#library');
-  const q = new URLSearchParams({ name: LIBRARY.name, accent: LIBRARY.accent });
-  if (LIBRARY.wa) q.set('wa', LIBRARY.wa);
-  libFrame = document.createElement('iframe');
-  libFrame.src = `${LIBRARY.origin}/library.html?${q}`;
-  libFrame.title = 'Ready-made video invitation designs';
-  libFrame.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture');
-  libFrame.allowFullscreen = true;
-  libFrame.addEventListener('load', () => { const st = $('#library-state'); if (st) st.remove(); });
-  box.appendChild(libFrame);
+function showVideoApp() {
+  const f = $('#maker-frame');
+  if (!f.dataset.src) { f.dataset.src = QI_APP; f.src = QI_APP; }
 }
-
-/** Pause any playing video when the visitor leaves the page. */
-function stopLibrary() {
-  if (libFrame && libFrame.contentWindow) { try { libFrame.contentWindow.postMessage({ type: 'qi-library-stop' }, LIBRARY.origin); } catch {} }
-}
-
-window.addEventListener('message', (e) => {
-  if (!libFrame || e.origin !== LIBRARY.origin || e.source !== libFrame.contentWindow) return;
-  const d = e.data;
-  if (d && d.type === 'qi-library-height' && d.h > 0) libFrame.style.height = Math.min(d.h, 20000) + 'px';
-});
+$('#maker-frame').addEventListener('load', () => { if ($('#maker-frame').dataset.src) $('#maker-loading').hidden = true; });

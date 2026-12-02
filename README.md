@@ -12,12 +12,11 @@ South Asian wedding styles.
 - Export PNG, JPG, print-ready 5×7 PDF, and a multi-scene video (MP4 where the browser supports it, otherwise WebM)
 - Share to WhatsApp / Instagram / Facebook through the phone's share sheet
 - Projects are saved in the visitor's browser (localStorage)
-- **Video invitations** page (`#videos`) embeds the Quick Invitations design library
-  (`quickinvitations.vercel.app/library.html`, the same library MS Video World embeds). Set the WhatsApp
-  number for "Order on WhatsApp" in `src/js/09b-library.js` (`LIBRARY.wa`); empty shows "Ask for design QIN…".
+- **Video invitations** page (`#videos`) runs the full Quick Invitations app (quickinvitations.vercel.app) inside
+  the site: same designs, sorting, story designs, card upload, ordering, payment and downloads. Visitors stay on Quick Invite.
 
-For turning a **printed card photo** into a video, people use the separate Quick Invitations app
-(https://quickinvitations.vercel.app). The studio's home page links to it.
+Turning a **printed card photo** into a video is done by the separate Quick Invitations app
+(https://quickinvitations.vercel.app, its own repo), shown inside the Video invitations page.
 
 ## Structure
 
@@ -33,7 +32,7 @@ src/js/01-util.js … 14-main.js
   07-validate       layout checks, QA score, auto-fix
   08-store          saved projects, undo history
   09-pages          home, events, gallery, projects
-  09b-library       embedded Quick Invitations video library
+  09b-library       Video invitations page (Quick Invitations app inside the site)
   10-editor         editor and tabs
   11-assistant      AI assistant + fallback
   12-video          scenes, animation, music, recording

@@ -14,12 +14,13 @@ function route() {
   S.view = v;
   for (const n of VIEWS) $('#v-' + n).hidden = n !== v;
   document.body.classList.toggle('editing', v === 'editor');
+  document.body.classList.toggle('in-videos', v === 'videos');
   $$('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === v));
   if (v === 'home') renderHome();
   if (v === 'events') renderEvents();
   if (v === 'templates') renderGallery();
   if (v === 'projects') renderProjects();
-  if (v === 'videos') showLibrary(); else stopLibrary();
+  if (v === 'videos') showVideoApp();
   if (v === 'editor') enterEditor();
   if (v !== 'editor') window.scrollTo(0, 0);
 }

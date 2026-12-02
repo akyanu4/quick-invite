@@ -55,7 +55,8 @@ a { color: inherit }
 .nav { display: flex; gap: 4px; margin-left: auto }
 .nav a { text-decoration: none; padding: 10px 12px; border-radius: 10px; font-size: 15px; color: var(--muted) }
 .nav a.on { color: var(--ink); background: var(--paper2) }
-@media (max-width: 640px) { .nav { display: none } .top .btn { margin-left: auto } }
+.nav-sm { display: none }
+@media (max-width: 640px) { .nav { display: none } .nav-sm { display: inline-grid; margin-left: auto } }
 body.editing .top { display: none }
 
 /* buttons */
@@ -137,10 +138,14 @@ select, .field input, .field textarea { font: 16px Lato, sans-serif; color: var(
 .pcard .del { position: absolute; top: 6px; right: 6px; background: rgba(255,255,255,.9); color: #3A2A22 }
 
 /* video invitations library */
-.videos-head { align-items: flex-end; flex-wrap: wrap; gap: 16px; margin-bottom: 18px }
-.videos-head .lead { margin-bottom: 0 }
-.library { min-height: 300px }
-.library iframe { display: block; width: 100%; border: 0; height: 900px; background: transparent }
+
+.maker { display: grid; grid-template-rows: auto minmax(0, 1fr); height: calc(100dvh - var(--head)) }
+.maker-bar { display: flex; align-items: center; gap: 10px; padding: 8px max(4vw, 12px); border-bottom: 1px solid var(--line); background: var(--paper) }
+.maker-bar b { display: block; font-size: 15px }
+.maker-bar span { display: block; font-size: 13px; color: var(--muted) }
+.maker-body { position: relative; min-height: 0 }
+.maker-body iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #F7F3F1 }
+.maker-body .empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0 }
 .videos-promo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 22px; border: 1px solid var(--line); border-radius: var(--r); background: var(--paper) }
 .videos-promo h2 { margin-bottom: 4px }
 .videos-promo p { margin: 0 }
@@ -282,3 +287,4 @@ input[type=range] { width: 100%; accent-color: var(--emerald); height: 30px }
 }
 @media (max-width: 420px) { .hide-xs { display: none } .etool { gap: 2px; padding: 6px } .etool .icon-btn { width: 40px } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }
+@media (max-width: 640px) { .maker-bar span { display: none } .maker-bar { padding: 4px 8px } }
