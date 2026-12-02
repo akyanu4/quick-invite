@@ -291,7 +291,10 @@ const SAMPLE_SCALE = 0.25;
 function underlaySample(scene) {
   const { W, H } = FORMATS[scene.format];
   const vids = hasVideo(scene);
-  const key = bgKey(scene, SAMPLE_SCALE) + JSON.stringify(scene.elements.filter((e) => e.type !== 'text').map((e) => [e.id, e._box, e.color, e.kind, e.shape, e.asset, e.media])) + (vids ? JSON.stringify(Object.values(scene.media).map((m) => [m.src, !!MEDIA.frames.get(m.src)])) : '');
+  // things laid out in the text flow (dividers, photos placed with the text) never sit under the words,
+  // so leaving them out keeps this cache valid while someone types (a video background samples 6 frames)
+  const under = scene.elements.filter((e) => e.type !== 'text' && !e.hidden && e._box && !(e.auto && (e.type === 'photo' || e.inFlow)));
+  const key = bgKey(scene, SAMPLE_SCALE) + JSON.stringify(under.map((e) => [e.id, e._box, e.color, e.kind, e.shape, e.asset, e.media])) + (vids ? JSON.stringify(Object.values(scene.media).map((m) => [m.src, !!MEDIA.frames.get(m.src)])) : '');
   if (key === sampleKey && sampleData) return sampleData;
   sampleCv.width = Math.round(W * SAMPLE_SCALE); sampleCv.height = Math.round(H * SAMPLE_SCALE);
   const c = sampleCv.getContext('2d', { willReadFrequently: true });
@@ -301,7 +304,7 @@ function underlaySample(scene) {
     MEDIA.sampleFrame = vids ? k : -1;
     c.setTransform(SAMPLE_SCALE, 0, 0, SAMPLE_SCALE, 0, 0);
     drawBackground(c, scene, SAMPLE_SCALE);
-    for (const el of scene.elements) if (!el.hidden && el._box && el.type !== 'text') drawNonText(c, scene, el, el._box);
+    for (const el of under) drawNonText(c, scene, el, el._box);
     out.push({ data: c.getImageData(0, 0, sampleCv.width, sampleCv.height), w: sampleCv.width, h: sampleCv.height });
   }
   MEDIA.sampleFrame = -1;
@@ -330,7 +333,8 @@ function resolveColors(scene) {
   const p = paletteOf(tplById(scene.template), scene.variant);
   for (const el of scene.elements) {
     if (el.type !== 'text' || el.hidden || !el._ink) continue;
-    const lums = sample.flatMap((smp) => lumsIn(smp, el._ink)); // every sampled frame counts
+    let lums = sample.flatMap((smp) => lumsIn(smp, el._ink)); // every sampled frame counts
+    if (lums.length > 1600) { const st = lums.length / 1600; lums = Array.from({ length: 1600 }, (_, i) => lums[Math.floor(i * st)]); } // an even subsample keeps typing fast
     const avg = lums.reduce((a, b) => a + b, 0) / (lums.length || 1);
     const panel = el.panel ? { l: avg > 0.35 ? 1 : 0.02, a: 0.72 } : null;
     el._panelColor = panel ? (panel.l > 0.5 ? 'rgba(255,255,255,0.72)' : 'rgba(10,10,10,0.6)') : null;
