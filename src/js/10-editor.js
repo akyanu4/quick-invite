@@ -163,7 +163,10 @@ function setTab(tab, focusId) {
 function renderTab(focusId) {
   const body = $('#tab-body'); if (!body || !S.scene) return;
   const fn = { details: tabDetails, text: tabText, design: tabDesign, photo: tabPhoto, decor: tabDecor, ai: tabAI, check: tabCheck }[S.tab];
-  body.innerHTML = ''; fn(body);
+  // redrawing the same tab keeps its scroll position, so the panel doesn't jump
+  const keep = body.dataset.tab === S.tab ? body.scrollTop : 0;
+  body.innerHTML = ''; fn(body); body.dataset.tab = S.tab;
+  if (keep) body.scrollTop = keep;
   if (focusId) { const f = body.querySelector(`[data-el="${focusId}"]`); if (f) { f.focus(); f.scrollIntoView({ block: 'center' }); } }
 }
 

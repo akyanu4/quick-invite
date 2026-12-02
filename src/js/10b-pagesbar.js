@@ -18,7 +18,7 @@ function addPage() {
   p.elements.forEach((e) => (e.id = uid(e.type[0])));
   S.pages.splice(S.page + 1, 0, p);
   S.page += 1; S.scene = p; S.sel = null;
-  fitStage(); refresh(); setTab('details'); renderPagesBar();
+  fitStage(); refresh(); renderTab(); renderPagesBar(); // stay on the tool tab the person is using
   toast(`Page ${S.page + 1} added as a copy. Change its text and background.`);
 }
 
