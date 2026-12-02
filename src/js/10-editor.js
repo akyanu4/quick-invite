@@ -1,0 +1,499 @@
+// ───────────────────────────── invitation editor ─────────────────────────────
+const E = { cv: null, ctx: null, scale: 1, disp: { w: 0, h: 0 }, ro: null, drag: null };
+
+function enterEditor() {
+  E.cv = $('#cv'); E.ctx = E.cv.getContext('2d');
+  if (!E.ro) { E.ro = new ResizeObserver(() => fitStage()); E.ro.observe($('#stage')); }
+  fitStage();
+  setTab(S.tab);
+}
+
+function fitStage() {
+  if (!S.scene || S.view !== 'editor') return;
+  const st = $('#stage');
+  const { W, H } = FORMATS[S.scene.format];
+  const pad = window.innerWidth <= 900 ? 20 : 48;
+  const aw = st.clientWidth - pad, ah = st.clientHeight - pad;
+  if (aw <= 0 || ah <= 0) return;
+  const k = Math.min(aw / W, ah / H);
+  E.disp = { w: Math.floor(W * k), h: Math.floor(H * k) };
+  const inner = $('#stage-inner');
+  inner.style.width = E.disp.w + 'px'; inner.style.height = E.disp.h + 'px';
+  const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  E.scale = Math.min(1, (E.disp.w * dpr) / W);
+  E.cv.width = Math.round(W * E.scale); E.cv.height = Math.round(H * E.scale);
+  refresh({ noHist: true });
+}
+
+/** Redraw + re-validate. Called after every change. */
+function refresh(o = {}) {
+  const s = S.scene;
+  if (!s || !E.ctx) return;
+  S.report = validateScene(s);
+  renderScene(E.ctx, s, { scale: E.scale });
+  drawOverlay();
+  updateScore();
+  if (S.tab === 'check' && !o.keepTab) renderTab();
+  if (!o.noHist) { S.dirty = true; pushHist(); autosave(); }
+}
+window.studioRefresh = () => { bgCache.clear(); refresh({ noHist: true }); };
+const pushHist = debounce(() => { S.hist.push(S.scene); updateUndo(); }, 350);
+const autosave = debounce(() => saveNow(true), 2500);
+function saveNow(quiet) {
+  if (!S.scene) return;
+  const r = saveProject(S.scene);
+  S.dirty = false;
+  if (!quiet) toast(r === 'partial' ? 'Saved, but photos were too large to keep in this browser.' : r ? 'Saved to My invitations.' : 'Could not save: this browser\'s storage is full.', r === true ? '' : 'bad');
+}
+function updateUndo() {
+  const u = $('[data-act=undo]'), r = $('[data-act=redo]');
+  if (u) u.disabled = !S.hist.canUndo; if (r) r.disabled = !S.hist.canRedo;
+}
+function restore(snap) {
+  if (!snap) return;
+  S.scene = snap;
+  if (S.sel && !snap.elements.find((e) => e.id === S.sel)) S.sel = null;
+  bgCache.clear(); fitStage(); renderTab(); updateUndo();
+}
+
+function updateScore() {
+  const r = S.report, p = $('#score-pill');
+  if (!r || !p) return;
+  p.className = 'score-pill ' + (r.critical.length ? 'bad' : r.score >= 90 ? 'ok' : 'warn');
+  p.innerHTML = (r.critical.length ? icon('alert', 16) : icon('shield', 16)) + r.score;
+  p.title = r.critical.length ? `${r.critical.length} problem(s) to fix before sharing` : `Layout score ${r.score}/100`;
+  const step = S.tab === 'details' ? 'details' : 'design';
+  $$('.stepper li[data-step]').forEach((li) => { li.classList.toggle('on', li.dataset.step === step); li.classList.toggle('done', li.dataset.step === 'details' && step !== 'details'); });
+}
+
+// ── overlay boxes for selecting, dragging and resizing ──
+function drawOverlay() {
+  const ov = $('#overlay'); const s = S.scene;
+  const k = E.disp.w / FORMATS[s.format].W;
+  const bad = new Set((S.report?.issues || []).filter((i) => i.sev === 'critical').flatMap((i) => i.els));
+  const keep = new Set();
+  for (const el of s.elements) {
+    if (el.hidden || !el._box) continue;
+    const r = el.type === 'text' && el._ink ? { x: el._ink.x - 10, y: el._box.y - 4, w: el._ink.w + 20, h: el._box.h + 8 } : el._box;
+    let d = ov.querySelector(`[data-id="${el.id}"]`);
+    if (!d) {
+      d = document.createElement('div'); d.className = 'ob'; d.dataset.id = el.id; d.tabIndex = -1;
+      d.innerHTML = '<span class="tag"></span><span class="h se" data-h="se"></span>' + (el.type === 'text' ? '<span class="h e" data-h="e"></span>' : '');
+      d.addEventListener('pointerdown', onPointerDown);
+      d.addEventListener('dblclick', () => { S.sel = el.id; setTab('details', el.id); });
+      ov.appendChild(d);
+    }
+    keep.add(el.id);
+    Object.assign(d.style, { left: r.x * k + 'px', top: r.y * k + 'px', width: r.w * k + 'px', height: r.h * k + 'px' });
+    d.classList.toggle('sel', S.sel === el.id);
+    d.classList.toggle('bad', bad.has(el.id));
+    $('.tag', d).textContent = roleName(el) + (el.auto ? '' : ' · free');
+  }
+  for (const d of [...ov.children]) if (d.dataset.id && !keep.has(d.dataset.id)) d.remove();
+  let g = $('.guide', ov); if (!g) { g = document.createElement('div'); g.className = 'guide'; ov.appendChild(g); }
+}
+
+function onPointerDown(ev) {
+  const d = ev.currentTarget, id = d.dataset.id, el = S.scene.elements.find((e) => e.id === id);
+  if (!el) return;
+  ev.preventDefault();
+  const wasSel = S.sel === id;
+  S.sel = id;
+  const k = E.disp.w / FORMATS[S.scene.format].W;
+  const handle = ev.target.dataset.h || null;
+  E.drag = { id, el, handle, sx: ev.clientX, sy: ev.clientY, moved: false, k, start: { x: el._box.x, y: el._box.y, w: el._box.w, h: el._box.h, scale: el.scale || 1, size: el.size || 320 }, wasSel };
+  d.setPointerCapture(ev.pointerId);
+  d.addEventListener('pointermove', onPointerMove);
+  d.addEventListener('pointerup', onPointerUp, { once: true });
+  d.addEventListener('pointercancel', onPointerUp, { once: true });
+  drawOverlay();
+}
+function onPointerMove(ev) {
+  const g = E.drag; if (!g) return;
+  const dx = (ev.clientX - g.sx) / g.k, dy = (ev.clientY - g.sy) / g.k;
+  if (!g.moved && Math.hypot(dx, dy) * g.k < 4) return;
+  if (!g.moved) { g.moved = true; if (g.el.auto) { g.el.auto = false; g.el.x = g.start.x; g.el.y = g.start.y; if (g.el.type === 'text') g.el.w = g.start.w; } }
+  const el = g.el, { W } = FORMATS[S.scene.format];
+  const guide = $('#overlay .guide');
+  if (!g.handle) {
+    let nx = g.start.x + dx, ny = g.start.y + dy;
+    const cxOff = el.type === 'text' && el._ink ? el._ink.x + el._ink.w / 2 - el._box.x : g.start.w / 2;
+    const snap = Math.abs(nx + cxOff - W / 2) < 12;
+    if (snap) nx = W / 2 - cxOff;
+    guide.classList.toggle('on', snap);
+    el.x = nx; el.y = ny;
+  } else if (g.handle === 'se') {
+    const f = clamp((g.start.h + dy) / g.start.h, 0.3, 3);
+    if (el.type === 'text') el.scale = clamp(g.start.scale * f, 0.4, 2.4);
+    else if (el.type === 'photo') el.size = clamp(g.start.size * f, 120, 900);
+    else el.scale = clamp(g.start.scale * f, 0.3, 3);
+  } else if (g.handle === 'e') {
+    el.w = clamp(g.start.w + dx, 120, W);
+  }
+  layoutScene(S.scene); resolveColors(S.scene);
+  renderScene(E.ctx, S.scene, { scale: E.scale });
+  drawOverlay();
+}
+function onPointerUp(ev) {
+  const g = E.drag; E.drag = null;
+  ev.currentTarget.removeEventListener('pointermove', onPointerMove);
+  $('#overlay .guide')?.classList.remove('on');
+  if (!g) return;
+  if (g.moved) { refresh(); if (S.tab === 'text') renderTab(); }
+  else { setTab(g.el.type === 'photo' ? 'photo' : 'text'); refresh({ noHist: true }); }
+}
+
+function selEl() { return S.scene?.elements.find((e) => e.id === S.sel) || null; }
+
+// ── tabs ──
+function setTab(tab, focusId) {
+  S.tab = tab;
+  $$('#tabs [role=tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  renderTab(focusId);
+  updateScore();
+}
+function renderTab(focusId) {
+  const body = $('#tab-body'); if (!body || !S.scene) return;
+  const fn = { details: tabDetails, text: tabText, design: tabDesign, photo: tabPhoto, decor: tabDecor, ai: tabAI, check: tabCheck }[S.tab];
+  body.innerHTML = ''; fn(body);
+  if (focusId) { const f = body.querySelector(`[data-el="${focusId}"]`); if (f) { f.focus(); f.scrollIntoView({ block: 'center' }); } }
+}
+
+function h(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+
+function tabDetails(body) {
+  const s = S.scene;
+  body.appendChild(h(`<div><h3>Your details</h3><p class="note">Type your own wording. The layout adjusts as you type and long names shrink or wrap to stay inside the card.</p></div>`));
+  // date & time helpers write nicely formatted text into the date/time lines
+  const dateEl = s.elements.find((e) => e.role === 'date'), timeEl = s.elements.find((e) => e.role === 'time');
+  if (dateEl || timeEl) {
+    const row = h(`<div class="two"><label class="field"><span>Pick a date</span><input type="date"></label><label class="field"><span>Pick a time</span><input type="time"></label></div>`);
+    const [di, ti] = $$('input', row);
+    di.onchange = () => {
+      if (!di.value) return;
+      const d = new Date(di.value + 'T12:00:00');
+      const txt = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/^(\w+) /, '$1, ');
+      if (dateEl) { dateEl.text = txt; refresh(); renderTab(); }
+    };
+    ti.onchange = () => {
+      if (!ti.value || !timeEl) return;
+      const [hh, mm] = ti.value.split(':').map(Number);
+      const t = `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}`;
+      const rest = timeEl.text.replace(/^\s*\d{1,2}:\d{2}\s*(AM|PM)?/i, '').trim();
+      timeEl.text = rest && !/^\d/.test(rest) ? `${t} ${rest}` : t; refresh(); renderTab();
+    };
+    body.appendChild(row);
+  }
+  for (const el of s.elements) {
+    if (el.type !== 'text') continue;
+    const r = ROLES[el.role] || ROLES.custom;
+    const long = ['message', 'names', 'address', 'note', 'custom'].includes(el.role) || el.text.length > 40;
+    const f = h(`<label class="field"><span>${esc(r.label)}${el.hidden ? ' (hidden)' : ''}</span>${long ? '<textarea rows="2"></textarea>' : '<input type="text">'}${el.role === 'names' ? '<small>Put each name on its own line. A line with just “&” is drawn smaller.</small>' : ''}${ARABIC_RE.test(el.text) ? '<small>Urdu and Arabic are set right-to-left in a proper Nastaliq/Naskh font automatically.</small>' : ''}</label>`);
+    const inp = $('input,textarea', f);
+    inp.value = el.text; inp.dataset.el = el.id;
+    if (ARABIC_RE.test(el.text)) inp.dir = 'auto';
+    inp.addEventListener('input', () => { el.text = inp.value; refresh(); });
+    inp.addEventListener('focus', () => { S.sel = el.id; drawOverlay(); });
+    body.appendChild(f);
+  }
+  const add = h(`<button class="btn ghost block">${icon('plus', 18)}Add another line</button>`);
+  add.onclick = () => { const el = newTextEl('custom', 'Your text'); s.elements.push(el); S.sel = el.id; refresh(); renderTab(el.id); };
+  body.appendChild(add);
+  const next = h(`<button class="btn primary block">Next: customise the design</button>`);
+  next.onclick = () => setTab('design');
+  body.appendChild(next);
+}
+
+function colorSwatches(el, onPick) {
+  const p = paletteOf(tplById(S.scene.template), S.scene.variant);
+  const cols = [...new Set([p.ink, p.accent, p.muted, p.line, p.light, p.dark].filter(Boolean))];
+  const wrap = h(`<div class="swatches"></div>`);
+  const auto = h(`<button class="sw auto ${el.color === 'auto' ? 'on' : ''}" title="Automatic: picks a readable colour from the theme" aria-label="Automatic colour"></button>`);
+  auto.onclick = () => onPick('auto'); wrap.appendChild(auto);
+  for (const c of cols) { const b = h(`<button class="sw ${el.color === c ? 'on' : ''}" style="background:${c}" aria-label="Colour ${c}"></button>`); b.onclick = () => onPick(c); wrap.appendChild(b); }
+  const custom = h(`<label class="sw" style="background:${el.color !== 'auto' ? el.color : '#ffffff'};display:grid;place-items:center" title="Custom colour">${icon('plus', 16)}<input type="color" style="position:absolute;opacity:0;inset:0;cursor:pointer" aria-label="Custom colour"></label>`);
+  $('input', custom).value = el.color !== 'auto' ? el.color : '#c9a45c';
+  $('input', custom).oninput = (e) => onPick(e.target.value);
+  wrap.appendChild(custom);
+  return wrap;
+}
+
+function tabText(body) {
+  const s = S.scene;
+  body.appendChild(h(`<h3>Elements</h3>`));
+  const ul = h(`<ul class="elist"></ul>`);
+  s.elements.forEach((el, i) => {
+    const li = h(`<li class="${S.sel === el.id ? 'on' : ''}"><span class="t">${esc(el.type === 'text' ? el.text.split('\n')[0] || '(empty)' : roleName(el))}<br><small>${esc(roleName(el))}${el.auto ? '' : ' · placed freely'}</small></span></li>`);
+    const mk = (ic, label, fn, dis) => { const b = h(`<button class="icon-btn" aria-label="${label}" title="${label}" ${dis ? 'disabled' : ''}>${icon(ic, 18)}</button>`); b.onclick = (e) => { e.stopPropagation(); fn(); }; li.appendChild(b); };
+    mk('up', 'Move up', () => { [s.elements[i - 1], s.elements[i]] = [s.elements[i], s.elements[i - 1]]; refresh(); renderTab(); }, i === 0);
+    mk('down', 'Move down', () => { [s.elements[i + 1], s.elements[i]] = [s.elements[i], s.elements[i + 1]]; refresh(); renderTab(); }, i === s.elements.length - 1);
+    mk('eye', el.hidden ? 'Show' : 'Hide', () => { el.hidden = !el.hidden; refresh(); renderTab(); });
+    li.onclick = () => { S.sel = el.id; drawOverlay(); renderTab(); };
+    ul.appendChild(li);
+  });
+  body.appendChild(ul);
+  const el = selEl();
+  if (!el) { body.appendChild(h(`<p class="note">Tap any text or decoration on the card, or choose it above, to change its style.</p>`)); return; }
+  body.appendChild(h(`<h3>${esc(roleName(el))}</h3>`));
+  const commit = () => { refresh(); };
+  if (el.type === 'text') {
+    const fam = resolveFont(s, el);
+    const fsel = h(`<label class="field"><span>Font</span><select></select><small>Script fonts are best kept to names and short phrases.</small></label>`);
+    const sel = $('select', fsel);
+    sel.innerHTML = `<option value="">Design default (${esc(fam)})</option>` + FONT_GROUPS.map(([g, lbl]) => `<optgroup label="${lbl}">${Object.entries(FONTS).filter(([, f]) => f.kind === g).map(([n, f]) => `<option value="${esc(n)}" ${el.font === n ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}</optgroup>`).join('');
+    sel.onchange = () => { el.font = sel.value || null; const f = FONTS[el.font]; if (f && !f.weights.includes(el.weight)) el.weight = f.weights[Math.min(1, f.weights.length - 1)]; commit(); renderTab(); };
+    body.appendChild(fsel);
+    const size = h(`<label class="field"><span>Size <small>${Math.round(el._L?.fs || 0)}px</small></span><input type="range" min="0.5" max="2" step="0.02"></label>`);
+    $('input', size).value = el.scale || 1;
+    $('input', size).oninput = (e) => { el.scale = +e.target.value; commit(); $('small', size).textContent = Math.round(el._L.fs) + 'px'; };
+    body.appendChild(size);
+    const ws = FONTS[fam]?.weights || [400];
+    if (ws.length > 1) {
+      const wseg = h(`<div class="field"><span>Weight</span><div class="seg">${ws.map((w) => `<button data-w="${w}" class="${el._L?.weight === w ? 'on' : ''}">${w === 300 ? 'Light' : w === 400 ? 'Regular' : 'Medium'}</button>`).join('')}</div></div>`);
+      $$('button', wseg).forEach((b) => (b.onclick = () => { el.weight = +b.dataset.w; commit(); renderTab(); }));
+      body.appendChild(wseg);
+    }
+    const cf = h(`<div class="field"><span>Colour</span></div>`);
+    cf.appendChild(colorSwatches(el, (c) => { el.color = c; commit(); renderTab(); }));
+    if (el._contrast) cf.appendChild(h(`<small>Contrast ${el._contrast.toFixed(1)}:1 ${el._contrast >= needContrast(el) ? '· readable' : '· too low'}</small>`));
+    body.appendChild(cf);
+    const al = alignOf(s, el);
+    const aseg = h(`<div class="field"><span>Alignment</span><div class="seg"><button data-a="left" aria-label="Left">${icon('al-left', 18)}</button><button data-a="center" aria-label="Centre">${icon('al-center', 18)}</button><button data-a="right" aria-label="Right">${icon('al-right', 18)}</button></div></div>`);
+    $$('button', aseg).forEach((b) => { b.classList.toggle('on', b.dataset.a === al); b.onclick = () => { el.align = b.dataset.a; commit(); renderTab(); }; });
+    body.appendChild(aseg);
+    const sp = h(`<div class="two"><label class="field"><span>Letter spacing</span><input type="range" min="0" max="14" step="0.5"></label><label class="field"><span>Line spacing</span><input type="range" min="1" max="2.2" step="0.02"></label></div>`);
+    const [lsI, lhI] = $$('input', sp); lsI.value = el.ls || 0; lhI.value = el.lh;
+    lsI.oninput = () => { el.ls = +lsI.value; commit(); }; lhI.oninput = () => { el.lh = +lhI.value; commit(); };
+    body.appendChild(sp);
+    const toggles = h(`<div class="field"><span>Options</span><div class="seg"><button data-t="upper">Capitals</button><button data-t="panel">Soft panel</button><button data-t="auto">Auto position</button></div></div>`);
+    $$('button', toggles).forEach((b) => {
+      const k = b.dataset.t; b.classList.toggle('on', !!el[k]);
+      b.onclick = () => { el[k] = !el[k]; if (k === 'auto' && el.auto) el.align = 'auto'; commit(); renderTab(); };
+    });
+    body.appendChild(toggles);
+    if (!el.auto) {
+      const wr = h(`<label class="field"><span>Text box width</span><input type="range" min="160" max="1000" step="2"></label>`);
+      $('input', wr).value = el.w; $('input', wr).oninput = (e) => { el.w = +e.target.value; commit(); };
+      body.appendChild(wr);
+    }
+  } else if (el.type === 'decor') {
+    const cf = h(`<div class="field"><span>Colour</span></div>`); cf.appendChild(colorSwatches(el, (c) => { el.color = c; commit(); renderTab(); })); body.appendChild(cf);
+    const sz = h(`<label class="field"><span>Size</span><input type="range" min="0.3" max="2.5" step="0.02"></label>`);
+    $('input', sz).value = el.scale || 1; $('input', sz).oninput = (e) => { el.scale = +e.target.value; commit(); }; body.appendChild(sz);
+    const fl = h(`<div class="field"><span>Placement</span><div class="seg"><button data-f="1">In the text flow</button><button data-f="0">Free</button></div></div>`);
+    $$('button', fl).forEach((b) => { b.classList.toggle('on', (b.dataset.f === '1') === !!el.inFlow); b.onclick = () => { el.inFlow = b.dataset.f === '1'; el.auto = el.inFlow; commit(); renderTab(); }; });
+    body.appendChild(fl);
+  } else if (el.type === 'photo') { photoControls(body, el); }
+  const row = h(`<div class="two" style="margin-top:6px"><button class="btn ghost">${icon('copy', 18)}Duplicate</button><button class="btn ghost">${icon('trash', 18)}Delete</button></div>`);
+  const [dup, del] = $$('button', row);
+  dup.onclick = () => { const c = clone(el); c.id = uid(el.type[0]); if (!c.auto) { c.x += 30; c.y += 30; } s.elements.splice(s.elements.indexOf(el) + 1, 0, c); S.sel = c.id; commit(); renderTab(); };
+  del.onclick = () => { s.elements = s.elements.filter((x) => x !== el); S.sel = null; commit(); renderTab(); toast('Deleted. Undo brings it back.'); };
+  body.appendChild(row);
+}
+
+function tabDesign(body) {
+  const s = S.scene, t = tplById(s.template);
+  body.appendChild(h(`<h3>Design</h3>`));
+  const thumbs = h(`<div class="thumbs"></div>`);
+  const order = [...TEMPLATES].sort((a, b) => (b.events.includes(s.event) ? 1 : 0) - (a.events.includes(s.event) ? 1 : 0));
+  for (const tt of order) {
+    const b = h(`<button class="${tt.id === s.template ? 'on' : ''}" title="${esc(tt.name)}" aria-label="${esc(tt.name)}"><canvas></canvas></button>`);
+    queueThumb($('canvas', b), tt.id, s.event, 0, 90);
+    b.onclick = () => { applyTemplate(s, tt.id, 0); bgCache.clear(); refresh(); renderTab(); };
+    thumbs.appendChild(b);
+  }
+  body.appendChild(thumbs);
+  body.appendChild(h(`<h3>Colour version</h3>`));
+  const vs = h(`<div class="swatches"></div>`);
+  t.variants.forEach((v, i) => {
+    const pal = paletteOf(t, i);
+    const b = h(`<button class="sw-label"><span class="sw ${i === s.variant && s.bg.kind === 'template' ? 'on' : ''}" style="background:linear-gradient(135deg, ${pal.bg} 55%, ${pal.line || pal.accent} 55%)"></span>${esc(v.name)}</button>`);
+    b.onclick = () => { s.variant = i; s.bg.kind = 'template'; s.elements.forEach((e) => (e.color = 'auto')); refresh(); renderTab(); };
+    vs.appendChild(b);
+  });
+  body.appendChild(vs);
+  const fmt = h(`<div class="field" style="margin-top:14px"><span>Size</span><div class="seg"><button data-f="card">Card 5×7 (print & WhatsApp)</button><button data-f="story">Story 9:16 (status & video)</button></div></div>`);
+  $$('button', fmt).forEach((b) => { b.classList.toggle('on', b.dataset.f === s.format); b.onclick = () => { s.format = b.dataset.f; s.elements.forEach((e) => { if (e.type === 'text') e.auto = true; }); fitStage(); refresh(); renderTab(); }; });
+  body.appendChild(fmt);
+  const pairs = h(`<div class="field"><span>Font pairing</span><div class="chips" style="flex-wrap:wrap"></div></div>`);
+  const cur = s.pairing || t.pairing;
+  for (const [k, p] of Object.entries(PAIRINGS)) {
+    const b = h(`<button class="chip ${k === cur ? 'on' : ''}" style="min-height:40px">${esc(p.label)}</button>`);
+    b.title = `${p.display} + ${p.script} + ${p.body}`;
+    b.onclick = () => { s.pairing = k; s.elements.forEach((e) => { if (e.type === 'text') e.font = null; }); refresh(); renderTab(); };
+    $('.chips', pairs).appendChild(b);
+  }
+  body.appendChild(pairs);
+  const sp = h(`<label class="field"><span>Spacing between lines of the invitation</span><input type="range" min="0.6" max="1.5" step="0.02"></label>`);
+  $('input', sp).value = s.spacing ?? 1; $('input', sp).oninput = (e) => { s.spacing = +e.target.value; refresh(); };
+  body.appendChild(sp);
+  body.appendChild(h(`<h3>Background</h3>`));
+  const bgs = h(`<div class="seg"><button data-k="template">Design</button><button data-k="color">Plain colour</button><button data-k="image">Your photo</button></div>`);
+  $$('button', bgs).forEach((b) => { b.classList.toggle('on', b.dataset.k === s.bg.kind); b.onclick = () => { if (b.dataset.k === 'image' && !s.bg.asset) return pickBgImage(); s.bg.kind = b.dataset.k; s.elements.forEach((e) => (e.color = 'auto')); refresh(); renderTab(); }; });
+  body.appendChild(bgs);
+  if (s.bg.kind === 'color') {
+    const cs = h(`<div class="swatches" style="margin-top:12px"></div>`);
+    for (const c of ['#F8F4EC', '#F3E9D4', '#F6E7E5', '#E8EEE5', '#0F4A3A', '#18295A', '#4E1224', '#1B1B1D']) { const b = h(`<button class="sw ${s.bg.color === c ? 'on' : ''}" style="background:${c}" aria-label="${c}"></button>`); b.onclick = () => { s.bg.color = c; s.elements.forEach((e) => (e.color = 'auto')); refresh(); renderTab(); }; cs.appendChild(b); }
+    const ci = h(`<label class="sw" style="display:grid;place-items:center;position:relative">${icon('plus', 16)}<input type="color" style="position:absolute;inset:0;opacity:0" aria-label="Custom background colour"></label>`);
+    $('input', ci).value = s.bg.color; $('input', ci).oninput = (e) => { s.bg.color = e.target.value; refresh(); };
+    cs.appendChild(ci); body.appendChild(cs);
+  }
+  if (s.bg.kind === 'image') {
+    const dim = h(`<label class="field" style="margin-top:12px"><span>Darken photo for readability</span><input type="range" min="0" max="0.75" step="0.01"></label>`);
+    $('input', dim).value = s.bg.dim; $('input', dim).oninput = (e) => { s.bg.dim = +e.target.value; refresh(); };
+    body.appendChild(dim);
+    const ch = h(`<button class="btn ghost block">${icon('photo', 18)}Choose another photo</button>`); ch.onclick = pickBgImage; body.appendChild(ch);
+  }
+  const next = h(`<button class="btn primary block">${icon('eye', 18)}Preview</button>`); next.onclick = openPreview; body.appendChild(next);
+}
+
+function pickFile(accept, cb) {
+  const i = document.createElement('input'); i.type = 'file'; i.accept = accept;
+  i.onchange = () => i.files[0] && cb(i.files[0]);
+  i.click();
+}
+function pickBgImage() {
+  pickFile('image/*', async (f) => {
+    try {
+      const url = await fileToDataURL(f, 1600); const id = uid('a');
+      S.scene.assets[id] = url; S.scene.bg = { ...S.scene.bg, kind: 'image', asset: id };
+      await loadSceneImages(S.scene); S.scene.elements.forEach((e) => (e.color = 'auto'));
+      refresh(); renderTab();
+    } catch (e) { toast(e.message, 'bad'); }
+  });
+}
+
+function photoControls(body, el) {
+  const s = S.scene;
+  const sh = h(`<div class="field"><span>Shape</span><div class="seg"><button data-s="circle">Circle</button><button data-s="arch">Arch</button><button data-s="rect">Rounded</button></div></div>`);
+  $$('button', sh).forEach((b) => { b.classList.toggle('on', (el.shape || 'circle') === b.dataset.s); b.onclick = () => { el.shape = b.dataset.s; refresh(); renderTab(); }; });
+  body.appendChild(sh);
+  const sz = h(`<label class="field"><span>Size</span><input type="range" min="140" max="760" step="2"></label>`);
+  $('input', sz).value = el.size || 320; $('input', sz).oninput = (e) => { el.size = +e.target.value; refresh(); };
+  body.appendChild(sz);
+  const fr = h(`<div class="field"><span>Gold frame</span><div class="seg"><button data-v="1">On</button><button data-v="0">Off</button></div></div>`);
+  $$('button', fr).forEach((b) => { b.classList.toggle('on', (b.dataset.v === '1') === (el.frame !== false)); b.onclick = () => { el.frame = b.dataset.v === '1'; refresh(); renderTab(); }; });
+  body.appendChild(fr);
+  const pl = h(`<div class="field"><span>Placement</span><div class="seg"><button data-v="1">With the text</button><button data-v="0">Free</button></div><small>“With the text” keeps the photo in the layout so nothing overlaps it.</small></div>`);
+  $$('button', pl).forEach((b) => { b.classList.toggle('on', (b.dataset.v === '1') === !!el.auto); b.onclick = () => { el.auto = b.dataset.v === '1'; refresh(); renderTab(); }; });
+  body.appendChild(pl);
+}
+
+function tabPhoto(body) {
+  const s = S.scene;
+  body.appendChild(h(`<h3>Photos</h3>`));
+  const drop = h(`<button class="drop" style="width:100%">${icon('photo', 28)}<b>Add a photo</b><span>JPG or PNG. It is placed above the names and kept clear of the text.</span></button>`);
+  drop.onclick = () => pickFile('image/*', async (f) => {
+    try {
+      const url = await fileToDataURL(f, 1200), id = uid('a');
+      s.assets[id] = url; await loadSceneImages(s);
+      const el = { id: uid('p'), type: 'photo', asset: id, shape: 'circle', size: 300, frame: true, auto: true, x: 0, y: 0, color: 'auto' };
+      const ni = s.elements.findIndex((e) => e.role === 'names');
+      s.elements.splice(Math.max(0, ni), 0, el); S.sel = el.id;
+      refresh(); renderTab();
+    } catch (e) { toast(e.message, 'bad'); }
+  });
+  body.appendChild(drop);
+  const photos = s.elements.filter((e) => e.type === 'photo');
+  for (const el of photos) {
+    body.appendChild(h(`<h3>Photo ${photos.indexOf(el) + 1}</h3>`));
+    photoControls(body, el);
+    const del = h(`<button class="btn ghost block">${icon('trash', 18)}Remove photo</button>`);
+    del.onclick = () => { s.elements = s.elements.filter((x) => x !== el); delete s.assets[el.asset]; refresh(); renderTab(); };
+    body.appendChild(del);
+  }
+  body.appendChild(h(`<p class="note">Photos stay on your device. To use a photo as the whole background, choose Design → Background → Your photo.</p>`));
+}
+
+function tabDecor(body) {
+  const s = S.scene;
+  body.appendChild(h(`<h3>Decorations</h3>`));
+  body.appendChild(h(`<p class="note">Dividers join the text flow; other ornaments can be dragged anywhere. The layout check warns if one covers your words.</p>`));
+  const g = h(`<div class="decor-grid"></div>`);
+  for (const [k, d] of Object.entries(DECOR)) {
+    const b = h(`<button><canvas width="120" height="100"></canvas>${esc(d.label)}</button>`);
+    const c = $('canvas', b).getContext('2d');
+    const k2 = Math.min(110 / d.w, 90 / d.h);
+    c.save(); c.translate(60 - (d.w * k2) / 2, 50 - (d.h * k2) / 2); c.scale(k2, k2);
+    d.draw(c, { x: 0, y: 0, w: d.w, h: d.h }, '#B08D4C'); c.restore();
+    b.onclick = () => {
+      const inFlow = k === 'divider';
+      const el = newDecorEl(k, inFlow);
+      if (!inFlow) {
+        const { W } = FORMATS[s.format], safe = safeRect(s.format);
+        el.x = W / 2 - el.w / 2; el.y = safe.y + 10;
+        s.elements.push(el);
+      } else {
+        const si = s.elements.findIndex((e) => e.id === S.sel);
+        s.elements.splice(si >= 0 ? si + 1 : s.elements.length, 0, el);
+      }
+      S.sel = el.id; refresh(); setTab('text');
+    };
+    g.appendChild(b);
+  }
+  body.appendChild(g);
+}
+
+function tabCheck(body) {
+  const r = S.report; if (!r) return;
+  const col = r.critical.length ? 'var(--danger)' : r.score >= 90 ? 'var(--ok)' : 'var(--warn)';
+  body.appendChild(h(`<div class="scorebox"><div class="ring" style="--v:${r.score};--c:${col}"><b>${r.score}</b></div><div><b style="font-size:17px">${r.critical.length ? 'Needs fixing before sharing' : r.score >= 90 ? 'Ready to share' : 'Good, with suggestions'}</b><p class="muted" style="margin:4px 0 0;font-size:14px">${r.critical.length ? `${r.critical.length} critical problem${r.critical.length > 1 ? 's' : ''} block export.` : 'Checked against the actual pixels of this design.'}</p></div></div>`));
+  const fixable = r.issues.filter((i) => i.fix && i.sev !== 'info');
+  if (fixable.length) {
+    const b = h(`<button class="btn primary block" style="margin-top:0">${icon('wand', 18)}Fix ${fixable.length > 1 ? 'all ' + fixable.length + ' issues' : 'it'} automatically</button>`);
+    b.onclick = () => { const before = r.score; const res = autoFix(S.scene); refresh(); renderTab(); toast(`Layout score ${before} → ${res.score}`); };
+    body.appendChild(b);
+  }
+  const ul = h(`<ul class="checks"></ul>`);
+  for (const c of r.checks) ul.appendChild(h(`<li class="${c.ok ? '' : 'no'}">${icon(c.ok ? 'check' : 'alert', 16)}${esc(c.label)}</li>`));
+  body.appendChild(h(`<h3>Layout checks</h3>`)); body.appendChild(ul);
+  if (r.issues.length) {
+    body.appendChild(h(`<h3>Details</h3>`));
+    for (const i of r.issues) {
+      const d = h(`<div class="issue ${i.sev}">${icon(i.sev === 'critical' ? 'alert' : i.sev === 'warn' ? 'alert' : 'check', 18)}<span>${esc(i.msg)}</span></div>`);
+      if (i.fix) { const b = h(`<button class="btn ghost">${esc(i.fixLabel || 'Fix')}</button>`); b.onclick = () => { i.fix(); refresh(); renderTab(); }; d.appendChild(b); }
+      d.addEventListener('mouseenter', () => { S.sel = i.els[0] || S.sel; drawOverlay(); });
+      body.appendChild(d);
+    }
+  }
+  const cats = h(`<div class="cats"></div>`);
+  for (const c of Object.values(r.cats)) cats.appendChild(h(`<div class="cat"><span>${esc(c.label)}</span><b>${c.score}/${c.max}</b><div class="bar"><i style="width:${(c.score / c.max) * 100}%"></i></div></div>`));
+  body.appendChild(h(`<h3>Quality score</h3>`)); body.appendChild(cats);
+  body.appendChild(h(`<p class="note">Animation is scored again when you make a video, against every scene of it.</p>`));
+}
+
+function openPreview() {
+  const s = S.scene; const { W, H } = FORMATS[s.format];
+  const cv = $('#pcv'); const k = Math.min(1, (Math.min(window.innerHeight - 140, 900) * (window.devicePixelRatio || 1)) / H);
+  cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+  paint(cv.getContext('2d'), s, { scale: k });
+  $$('.stepper li[data-step]').forEach((li) => li.classList.toggle('on', li.dataset.step === 'preview'));
+  openModal('m-preview');
+  $('#p-replay').onclick = () => playReveal(cv, s, k);
+}
+
+// toolbar + keys
+function editorAction(act) {
+  if (act === 'undo') restore(S.hist.undo());
+  if (act === 'redo') restore(S.hist.redo());
+  if (act === 'save') saveNow(false);
+  if (act === 'check') setTab('check');
+  if (act === 'preview') openPreview();
+  if (act === 'export') { closeModal('m-preview'); openExport(); }
+  if (act === 'video') openVideo();
+  if (act === 'leave') { saveNow(true); go(S.gal.event || S.event ? 'templates' : 'home'); }
+}
+document.addEventListener('keydown', (e) => {
+  if (S.view !== 'editor' || $('.modal:not([hidden])')) return;
+  const tag = (e.target.tagName || '').toLowerCase();
+  const typing = tag === 'input' || tag === 'textarea' || tag === 'select';
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); editorAction(e.shiftKey ? 'redo' : 'undo'); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); editorAction('redo'); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveNow(false); return; }
+  const el = selEl(); if (!el || typing) return;
+  const step = e.shiftKey ? 20 : 4;
+  const mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (mv) { e.preventDefault(); if (el.auto) { el.auto = false; } el.x += mv[0]; el.y += mv[1]; refresh(); }
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); S.scene.elements = S.scene.elements.filter((x) => x !== el); S.sel = null; refresh(); renderTab(); }
+  if (e.key === 'Escape') { S.sel = null; drawOverlay(); }
+});

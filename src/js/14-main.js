@@ -1,0 +1,34 @@
+// ───────────────────────────── start-up and wiring ─────────────────────────────
+function bind() {
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-act]'); if (!a) return;
+    const act = a.dataset.act;
+    if (act === 'create') { S.gal.event = ''; go('events'); return; }
+    if (act === 'ai-home') { startProject('wedding', 'royal_nizami', 0); S.tab = 'ai'; setTimeout(() => setTab('ai'), 50); return; }
+    editorAction(act);
+  });
+  $$('[data-close]').forEach((b) => (b.onclick = () => closeModal(b.closest('.modal').id)));
+  $$('.modal').forEach((m) => m.addEventListener('click', (e) => { if (e.target === m) closeModal(m.id); }));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const m = $$('.modal').find((x) => !x.hidden); if (m) closeModal(m.id); } });
+  $$('#tabs [role=tab]').forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
+  $('#stage').addEventListener('pointerdown', (e) => { if (e.target.id === 'stage' || e.target.id === 'cv') { S.sel = null; drawOverlay(); if (S.tab === 'text') renderTab(); } });
+  $('#gal-search').addEventListener('input', debounce((e) => { S.gal.q = e.target.value; renderGallery(); }, 200));
+  $('#gal-style').onchange = (e) => { S.gal.style = e.target.value; renderGallery(); };
+  $('#gal-price').onchange = (e) => { S.gal.price = e.target.value; renderGallery(); };
+  $('#home-search').addEventListener('keydown', (e) => { if (e.key === 'Enter') { S.gal.q = e.target.value; S.gal.event = ''; go('templates'); } });
+  window.addEventListener('hashchange', route);
+  window.addEventListener('beforeunload', () => { if (S.view === 'editor' && S.dirty) saveNow(true); });
+}
+
+async function main() {
+  bind();
+  route();
+  await loadFonts();
+  bgCache.clear();
+  route();
+  if (S.view === 'editor') window.studioRefresh();
+}
+
+// test hooks for automated QA
+window.QI = { S, TEMPLATES, EVENTS, FORMATS, makeScene, applyTemplate, validateScene, autoFix, layoutScene, renderToCanvas, buildPlan, checkPlan, drawFrame, localAssist, makePdf, startProject, newTextEl, fontState, fontLoaded, setTab, refresh, go };
+main();

@@ -1,0 +1,193 @@
+// ───────────────────────────── app state, routing, home, events, gallery, projects ─────────────────────────────
+const S = {
+  view: 'home', event: '', scene: null, sel: null, tab: 'details', hist: new History(), report: null,
+  gal: { event: '', style: '', price: '', q: '' }, dirty: false,
+};
+
+const VIEWS = ['home', 'events', 'templates', 'projects', 'editor'];
+function go(name) { if (location.hash !== '#' + name) location.hash = name; else route(); }
+function route() {
+  let v = (location.hash || '#home').slice(1);
+  if (!VIEWS.includes(v)) v = 'home';
+  if (v === 'editor' && !S.scene) v = 'home';
+  if (S.view === 'editor' && v !== 'editor' && S.dirty) saveNow(true);
+  S.view = v;
+  for (const n of VIEWS) $('#v-' + n).hidden = n !== v;
+  document.body.classList.toggle('editing', v === 'editor');
+  $$('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.nav === v));
+  if (v === 'home') renderHome();
+  if (v === 'events') renderEvents();
+  if (v === 'templates') renderGallery();
+  if (v === 'projects') renderProjects();
+  if (v === 'editor') enterEditor();
+  if (v !== 'editor') window.scrollTo(0, 0);
+}
+
+// ── thumbnails: rendered from the real templates with realistic sample wording ──
+const thumbQueue = [];
+let thumbBusy = false;
+function sampleScene(tid, event, variant = 0, format = 'card') {
+  const t = tplById(tid);
+  const ev = event && t.events.includes(event) ? event : t.events[0];
+  const s = makeScene(ev, tid, format); s.variant = variant;
+  return s;
+}
+function queueThumb(canvas, tid, event, variant = 0, width = 300) {
+  thumbQueue.push({ canvas, tid, event, variant, width });
+  if (!thumbBusy) pumpThumbs();
+}
+function pumpThumbs() {
+  thumbBusy = true;
+  if (!fontState.ready) { setTimeout(pumpThumbs, 120); return; } // canvas can't draw web fonts before they load
+  const job = thumbQueue.shift();
+  if (!job) { thumbBusy = false; return; }
+  if (job.canvas.isConnected) {
+    const s = sampleScene(job.tid, job.event, job.variant);
+    const { W, H } = FORMATS[s.format];
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const scale = (job.width * dpr) / W;
+    job.canvas.width = Math.round(W * scale); job.canvas.height = Math.round(H * scale);
+    try { paint(job.canvas.getContext('2d'), s, { scale }); } catch (e) { console.error(e); }
+  }
+  setTimeout(pumpThumbs, 0);
+}
+
+function tplCard(t, event) {
+  const ev = event && t.events.includes(event) ? event : t.events[0];
+  const el = document.createElement('article');
+  el.className = 'tcard';
+  el.innerHTML = `<div class="pic" role="button" tabindex="0" aria-label="Preview ${esc(t.name)}"><canvas></canvas><span class="badge ${t.premium ? 'premium' : ''}">${t.premium ? icon('crown', 13) + 'Premium' : 'Free'}</span></div>
+    <div class="meta"><b>${esc(t.name)}</b><span>${esc(t.style)} · ${t.variants.length} colours</span></div>
+    <div class="acts"><button class="btn ghost" data-a="preview">${icon('eye', 16)}Preview</button><button class="btn primary" data-a="custom">Customise</button></div>`;
+  queueThumb($('canvas', el), t.id, ev, 0, 260);
+  const open = () => openTemplate(t.id, ev);
+  $('.pic', el).addEventListener('click', open);
+  $('.pic', el).addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  $('[data-a=preview]', el).addEventListener('click', open);
+  $('[data-a=custom]', el).addEventListener('click', () => startProject(ev, t.id, 0));
+  return el;
+}
+
+function renderHome() {
+  const heroes = [['hero-a', 'royal_nizami', 'wedding'], ['hero-b', 'nikah_arch', 'nikah'], ['hero-c', 'floral_blush', 'engagement']];
+  for (const [id, tid, ev] of heroes) { const c = $('#' + id); if (!c.width || c.width === 300) queueThumb(c, tid, ev, 0, 360); }
+  const chips = $('#home-events'); chips.innerHTML = '';
+  for (const e of EVENTS) {
+    const b = document.createElement('button'); b.className = 'chip'; b.innerHTML = icon(e.icon, 18) + esc(e.label);
+    b.onclick = () => { S.event = e.id; S.gal.event = e.id; go('templates'); };
+    chips.appendChild(b);
+  }
+  const feat = $('#home-featured'); feat.innerHTML = '';
+  ['royal_nizami', 'nikah_arch', 'mughal_royal', 'emerald_lantern', 'floral_blush', 'modern_luxury', 'walima_champagne', 'birthday_confetti'].forEach((id) => feat.appendChild(tplCard(tplById(id), '')));
+  const list = storeGet();
+  $('#home-projects-band').hidden = !list.length;
+  fillProjects($('#home-projects'), list.slice(0, 6));
+}
+
+function renderEvents() {
+  const g = $('#event-grid'); g.innerHTML = '';
+  const pick = { wedding: 'royal_nizami', nikah: 'nikah_arch', walima: 'walima_champagne', engagement: 'engagement_rings', birthday: 'birthday_confetti', anniversary: 'anniversary_laurel', babyshower: 'baby_clouds', housewarming: 'house_sage', corporate: 'corporate_navy', custom: 'emerald_lantern' };
+  for (const e of EVENTS) {
+    const b = document.createElement('button'); b.className = 'etile';
+    b.innerHTML = `<canvas></canvas><span class="lbl">${icon(e.icon)}${esc(e.label)}</span>`;
+    const cv = $('canvas', b);
+    // a crop of a real sample card for this occasion
+    const s = sampleScene(pick[e.id], e.id);
+    setTimeout(() => {
+      const full = renderToCanvas(s, 340);
+      cv.width = full.width; cv.height = Math.round(full.width * 760 / 1080);
+      cv.getContext('2d').drawImage(full, 0, -full.height * 0.18);
+    }, 0);
+    b.onclick = () => { S.event = e.id; S.gal.event = e.id; go('templates'); };
+    g.appendChild(b);
+  }
+}
+
+function renderGallery() {
+  const ev = S.gal.event;
+  $('#gal-step').hidden = !ev;
+  $('#gal-title').textContent = ev ? `${eventById(ev).label} designs` : 'All designs';
+  const chips = $('#gal-events'); chips.innerHTML = '';
+  for (const e of [{ id: '', label: 'All', icon: 'grid' }, ...EVENTS]) {
+    const b = document.createElement('button'); b.className = 'chip' + (S.gal.event === e.id ? ' on' : '');
+    b.innerHTML = icon(e.icon, 18) + esc(e.label); b.setAttribute('aria-pressed', S.gal.event === e.id);
+    b.onclick = () => { S.gal.event = e.id; S.event = e.id || S.event; renderGallery(); };
+    chips.appendChild(b);
+  }
+  const styles = [...new Set(TEMPLATES.map((t) => t.style))];
+  const sel = $('#gal-style');
+  sel.innerHTML = '<option value="">All styles</option>' + styles.map((s) => `<option ${s === S.gal.style ? 'selected' : ''}>${esc(s)}</option>`).join('');
+  $('#gal-price').value = S.gal.price;
+  $('#gal-search').value = S.gal.q;
+  const q = S.gal.q.trim().toLowerCase();
+  const list = TEMPLATES.filter((t) => (!ev || t.events.includes(ev)) && (!S.gal.style || t.style === S.gal.style) && (!S.gal.price || (S.gal.price === 'premium') === !!t.premium)
+    && (!q || [t.name, t.style, t.blurb, ...t.events, ...t.variants.map((v) => v.name)].join(' ').toLowerCase().includes(q)));
+  const g = $('#gal-grid'); g.innerHTML = '';
+  list.forEach((t) => g.appendChild(tplCard(t, ev)));
+  $('#gal-empty').hidden = !!list.length;
+}
+
+function fillProjects(root, list) {
+  root.innerHTML = '';
+  for (const p of list) {
+    const d = document.createElement('div'); d.className = 'pcard';
+    d.innerHTML = `<img alt="" src="${esc(p.thumb)}"><div class="meta"><b>${esc(p.title)}</b><span>${esc(eventById(p.event).label)} · ${new Date(p.updated).toLocaleDateString()}</span></div><button class="icon-btn del" aria-label="Delete ${esc(p.title)}">${icon('trash', 18)}</button>`;
+    $('img', d).onclick = () => openProject(p.id);
+    $('.del', d).onclick = () => confirmBox(`Delete “${p.title}”? This can't be undone.`, 'Delete', () => { deleteProject(p.id); route(); });
+    root.appendChild(d);
+  }
+}
+function renderProjects() { const l = storeGet(); fillProjects($('#proj-grid'), l); $('#proj-empty').hidden = !!l.length; }
+
+// ── template preview dialog ──
+function openTemplate(tid, ev) {
+  const t = tplById(tid); let variant = 0;
+  $('#m-tpl-title').textContent = t.name;
+  $('#m-tpl-blurb').textContent = t.blurb;
+  const p = PAIRINGS[t.pairing];
+  $('#m-tpl-meta').innerHTML = `<dl class="kv"><dt>Style</dt><dd>${esc(t.style)}</dd><dt>Fonts</dt><dd>${esc(p.display)} · ${esc(p.script)} · ${esc(p.body)}</dd><dt>Suits</dt><dd>${t.events.map((e) => esc(eventById(e).label)).join(', ')}</dd><dt>Price</dt><dd>${t.premium ? 'Premium' : 'Free'}</dd></dl>`;
+  const draw = () => {
+    const s = sampleScene(tid, ev, variant);
+    const cv = $('#tpl-big'); const W = 1080, scale = 520 * Math.min(2, devicePixelRatio || 1) / W;
+    cv.width = Math.round(W * scale); cv.height = Math.round(FORMATS.card.H * scale);
+    paint(cv.getContext('2d'), s, { scale });
+  };
+  const vs = $('#m-tpl-vars'); vs.innerHTML = '';
+  t.variants.forEach((v, i) => {
+    const pal = paletteOf(t, i);
+    const b = document.createElement('button'); b.className = 'sw-label';
+    b.innerHTML = `<span class="sw ${i === 0 ? 'on' : ''}" style="background:linear-gradient(135deg, ${pal.bg} 55%, ${pal.line || pal.accent} 55%)"></span>${esc(v.name)}`;
+    b.onclick = () => { variant = i; $$('.sw', vs).forEach((x, j) => x.classList.toggle('on', j === i)); draw(); };
+    vs.appendChild(b);
+  });
+  $('#m-tpl-go').onclick = () => { closeModal('m-tpl'); startProject(ev, tid, variant); };
+  openModal('m-tpl'); draw();
+}
+
+function startProject(ev, tid, variant) {
+  const s = makeScene(ev || tplById(tid).events[0], tid, 'card');
+  s.variant = variant || 0;
+  S.scene = s; S.sel = null; S.tab = 'details'; S.dirty = true;
+  S.hist.reset(s);
+  go('editor');
+}
+function openProject(id) {
+  const s = loadProject(id);
+  if (!s) return toast('That invitation could not be opened.', 'bad');
+  S.scene = s; S.sel = null; S.tab = 'details'; S.dirty = false;
+  S.hist.reset(s);
+  loadSceneImages(s).then(() => { bgCache.clear(); go('editor'); });
+}
+
+// ── dialogs ──
+let lastFocus = null;
+function openModal(id) { lastFocus = document.activeElement; const m = $('#' + id); m.hidden = false; setTimeout(() => ($('[data-close]', m) || m).focus(), 30); }
+function closeModal(id) { const m = $('#' + id); m.hidden = true; m.dispatchEvent(new Event('closed')); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+function confirmBox(msg, okLabel, onOk) {
+  const m = document.createElement('div'); m.className = 'modal'; m.setAttribute('role', 'alertdialog');
+  m.innerHTML = `<div class="sheet"><p style="font-size:17px">${esc(msg)}</p><div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn ghost" data-x>Cancel</button><button class="btn primary" data-ok>${esc(okLabel)}</button></div></div>`;
+  document.body.appendChild(m);
+  $('[data-x]', m).onclick = () => m.remove();
+  $('[data-ok]', m).onclick = () => { m.remove(); onOk(); };
+  $('[data-ok]', m).focus();
+}

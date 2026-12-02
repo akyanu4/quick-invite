@@ -1,0 +1,58 @@
+# Quick Invite Studio
+
+Design elegant invitations in the browser in a few minutes: wedding, Nikah, Walima, engagement,
+birthday, anniversary, baby shower, housewarming, corporate and other events. Strong on Hyderabadi /
+South Asian wedding styles.
+
+- 15 templates × 3 colour versions, drawn in code (arches, jaali, florals, lanterns, skylines)
+- Live editor: text, date/time pickers, photos, fonts, size, colour, alignment, spacing, drag/resize, decorations, undo/redo
+- Layout validation on every edit (overlaps, bounds, decorations, alignment, readable sizes, contrast against the real pixels,
+  clipping, spacing, long names, safe margins), a 100-point score and one-tap fixes; critical problems block export
+- AI assistant (`/api/assist`, Claude) with a built-in rule-based fallback
+- Export PNG, JPG, print-ready 5×7 PDF, and a multi-scene video (MP4 where the browser supports it, otherwise WebM)
+- Share to WhatsApp / Instagram / Facebook through the phone's share sheet
+- Projects are saved in the visitor's browser (localStorage)
+
+For turning a **printed card photo** into a video, people use the separate Quick Invitations app
+(https://quickinvitations.vercel.app). The studio's home page links to it.
+
+## Structure
+
+```
+src/index.html      page shell (icons as ${'name'} placeholders)
+src/styles.css      design system
+src/js/01-util.js … 14-main.js
+  02-fonts          typography library and pairings
+  03-ornaments      drawn motifs
+  04-templates      templates, palettes, text columns, keep-out zones
+  05-content        events, text roles, sample wording, scene model
+  06-render         layout engine + canvas renderer (preview, exports and video share it)
+  07-validate       layout checks, QA score, auto-fix
+  08-store          saved projects, undo history
+  09-pages          home, events, gallery, projects
+  10-editor         editor and tabs
+  11-assistant      AI assistant + fallback
+  12-video          scenes, animation, music, recording
+  13-export         PNG/JPG/PDF and sharing
+api/assist.js       Vercel Function: Claude suggestions
+build.mjs           inlines everything into dist/index.html
+```
+
+## Run locally
+
+```
+npm run dev        # builds and serves dist/ on http://localhost:3000
+```
+
+The AI route only runs on Vercel (or `vercel dev`); locally the studio uses its built-in assistant.
+
+## Deploy on Vercel
+
+1. Push this folder to a new GitHub repo and import it in Vercel (no framework preset; `vercel.json` sets the build).
+2. Settings → Environment Variables: `ANTHROPIC_API_KEY` (and optionally `INVITE_AI_MODEL_FAST`).
+3. Deploy. The site is `dist/index.html`; the assistant is `/api/assist`.
+
+## Notes
+
+- Fonts load from Google Fonts (all OFL licensed).
+- Video is recorded in real time in the visitor's browser; keep the tab open while it records.

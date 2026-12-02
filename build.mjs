@@ -1,0 +1,24 @@
+// Builds Quick Invite Studio into one self-contained page: dist/index.html
+// Usage:  npm run build   (writes dist/index.html)
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const src = join(here, 'src');
+const html = readFileSync(join(src, 'index.html'), 'utf8');
+const css = readFileSync(join(src, 'styles.css'), 'utf8');
+const files = readdirSync(join(src, 'js')).filter((f) => f.endsWith('.js')).sort();
+const js = files.map((f) => `// ==== ${f} ====\n` + readFileSync(join(src, 'js', f), 'utf8')).join('\n');
+if (/<\/script/i.test(js)) throw new Error('JS must not contain a closing script tag');
+
+const icon = (n) => `<svg class="ic" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const out = html
+  .replace('/*@@CSS@@*/', () => css)
+  .replace(/\$\{'([a-z-]+)'\}/g, (_, n) => icon(n))
+  .replace('/*@@JS@@*/', () => `(() => {\n'use strict';\n${js}\n})();`);
+
+const target = process.argv[2] || join(here, 'dist', 'index.html');
+mkdirSync(dirname(target), { recursive: true });
+writeFileSync(target, out);
+console.log(`studio.html: ${(out.length / 1024).toFixed(0)} KB from ${files.length} modules -> ${target}`);
