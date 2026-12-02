@@ -83,3 +83,33 @@ function renderPagesBar() {
     bar.appendChild(tools);
   }
 }
+
+/**
+ * Moves the details (date, time, venue, address, note) of an overfull page onto a new page right after it,
+ * with the same background. If the page has no details, the second half of its lines moves instead.
+ */
+function splitToNewPage(scene) {
+  const i = S.pages.indexOf(scene);
+  if (i < 0) return false;
+  const vis = scene.elements.map((e, k) => [e, k]).filter(([e]) => e.type === 'text' && !e.hidden && e.text.trim());
+  if (vis.length < 2) return false;
+  const later = new Set(['date', 'time', 'venue', 'address', 'note']);
+  let move = vis.filter(([e]) => later.has(e.role)).map(([, k]) => k);
+  if (!move.length || move.length === vis.length) move = vis.slice(Math.ceil(vis.length / 2)).map(([, k]) => k);
+  const moving = new Set(move);
+  const p2 = clone(clean(scene)); p2.id = uid('p'); p2.dur = null;
+  p2.elements.forEach((e, k) => {
+    e.id = uid(e.type[0]);
+    if (e.type === 'text') e.hidden = e.hidden || !moving.has(k);
+    if (e.type === 'photo' || (e.type === 'decor' && e.inFlow)) e.hidden = true;
+  });
+  const lastKept = Math.max(...vis.filter(([, k]) => !moving.has(k)).map(([, k]) => k));
+  scene.elements.forEach((e, k) => {
+    if (moving.has(k)) e.hidden = true;
+    if (e.type === 'decor' && e.inFlow && k > lastKept) e.hidden = true; // no divider left dangling at the end
+  });
+  S.pages.splice(i + 1, 0, p2);
+  try { autoFix(p2, 3); } catch {}
+  setTimeout(() => { renderPagesBar(); toast(`Moved the details to a new page ${i + 2}. Both pages play in the video.`); }, 0);
+  return true;
+}

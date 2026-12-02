@@ -28,6 +28,11 @@ function validateScene(scene, opts = {}) {
   const others = scene.elements.filter((e) => e.type !== 'text' && !e.hidden && e._box);
   const toFlow = (els) => () => els.forEach((e) => { e.auto = true; e.align = 'auto'; });
   const important = (e) => ['names', 'date', 'heading', 'arabic', 'venue'].includes(e.role);
+  // when the wording is too much for the space (a picture with little clear space, or a long invitation),
+  // the real fix is to move the details onto their own page; that is only possible inside the editor
+  const canSplit = !opts.noSplit && typeof S !== 'undefined' && S.pages && S.pages.includes(scene) && texts.length > 2;
+  const split = () => splitToNewPage(scene);
+  const tooFull = scene._fit.overflow || texts.some((e) => e._L.fs < (ROLES[e.role] || ROLES.custom).min - 1.2);
 
   // 1 text overlaps
   for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
@@ -46,7 +51,7 @@ function validateScene(scene, opts = {}) {
   const keep = area ? [] : (t.keepOut(W, H) || []).map((k) => ({ ...k, tpl: true }));
   if (area) for (const e of texts) {
     const i = e._ink, out = i.x < area.x - 12 || i.y < area.y - 12 || i.x + i.w > area.x + area.w + 12 || i.y + i.h > area.y + area.h + 12;
-    if (out) add(2, 'positioning', important(e) ? 'critical' : 'warn', `${roleName(e)} covers the people or scenery in the picture.`, [e], toFlow([e]), 'Move into the clear space');
+    if (out) add(2, 'positioning', important(e) ? 'critical' : 'warn', `${roleName(e)} covers the people or scenery in the picture.`, [e], e.auto ? (canSplit ? split : null) : toFlow([e]), e.auto ? 'Split into 2 pages' : 'Move into the clear space');
   }
   for (const e of texts) {
     for (const k of keep) if (overlapArea(e._ink, k) > 120) add(2, 'positioning', important(e) ? 'critical' : 'warn', `${roleName(e)} covers the ${k.label}.`, [e], e.auto ? () => { e.scale = (e.scale || 1) * 0.92; scene.spacing = Math.max(0.6, (scene.spacing || 1) - 0.1); } : toFlow([e]), 'Move clear');
@@ -65,7 +70,7 @@ function validateScene(scene, opts = {}) {
   // 5 readable sizes (phones show a 1080px card at ~380pt, so roles have minimums)
   for (const e of texts) {
     const r = ROLES[e.role] || ROLES.custom;
-    if (e._L.fs < r.min - 1.2) add(4, 'readability', e.role === 'date' || e.role === 'names' ? 'critical' : 'warn', `${roleName(e)} is ${Math.round(e._L.fs)}px; ${r.min}px is the smallest that reads on a phone.`, [e], () => { e.scale = (e.scale || 1) * (r.min / e._L.fs) * 1.02; if (scene._fit.overflow) scene.spacing = Math.max(0.6, (scene.spacing || 1) - 0.15); }, 'Enlarge');
+    if (e._L.fs < r.min - 1.2) add(4, 'readability', e.role === 'date' || e.role === 'names' ? 'critical' : 'warn', `${roleName(e)} is ${Math.round(e._L.fs)}px; ${r.min}px is the smallest that reads on a phone.`, [e], canSplit && e.auto && (scene._fit.overflow || bgTextArea(scene)) ? split : () => { e.scale = (e.scale || 1) * (r.min / e._L.fs) * 1.02; if (scene._fit.overflow) scene.spacing = Math.max(0.6, (scene.spacing || 1) - 0.15); }, canSplit && e.auto && (scene._fit.overflow || bgTextArea(scene)) ? 'Split into 2 pages' : 'Enlarge');
   }
   // 6 contrast against the real pixels under the text
   for (const e of texts) {
@@ -79,8 +84,9 @@ function validateScene(scene, opts = {}) {
   if (scene._fit.overflow) {
     const flow = texts.filter((e) => e.auto);
     add(6, 'readability', 'critical', `The text doesn't fit the design (${Math.round(scene._fit.total - scene._fit.col.h)}px too tall). Shorten the message or use the taller 9:16 size.`, flow,
-      () => { if ((scene.spacing || 1) > 0.7) scene.spacing = Math.max(0.6, (scene.spacing || 1) - 0.2); else if (scene.format === 'card') scene.format = 'story'; else flow.filter((e) => ['message', 'note', 'address'].includes(e.role)).forEach((e) => (e.scale = (e.scale || 1) * 0.92)); },
-      (scene.spacing || 1) > 0.7 ? 'Tighten spacing' : scene.format === 'card' ? 'Switch to 9:16' : 'Reduce details');
+      canSplit && (bgTextArea(scene) || ((scene.spacing || 1) <= 0.7 && scene.format === 'story')) ? split
+        : () => { if ((scene.spacing || 1) > 0.7) scene.spacing = Math.max(0.6, (scene.spacing || 1) - 0.2); else if (scene.format === 'card' && !bgTextArea(scene)) { for (const pg of (S.pages && S.pages.includes(scene) ? S.pages : [scene])) pg.format = 'story'; } else flow.filter((e) => ['message', 'note', 'address'].includes(e.role)).forEach((e) => (e.scale = (e.scale || 1) * 0.92)); },
+      canSplit && (bgTextArea(scene) || ((scene.spacing || 1) <= 0.7 && scene.format === 'story')) ? 'Split into 2 pages' : (scene.spacing || 1) > 0.7 ? 'Tighten spacing' : scene.format === 'card' && !bgTextArea(scene) ? 'Switch to 9:16' : 'Reduce details');
   }
   for (const e of texts) {
     if (e.role !== 'names' && FONTS[e._L.fam]?.kind === 'script' && e.text.split(/\s+/).length > 9)
@@ -139,11 +145,13 @@ function validateScene(scene, opts = {}) {
 /** Applies every suggested fix, re-checking after each round. */
 function autoFix(scene, rounds = 5) {
   const before = JSON.stringify(clean(scene));
-  let r = validateScene(scene); const start = r;
+  let r = validateScene(scene); const start = r; let splitEver = false;
   for (let k = 0; k < rounds && r.issues.some((i) => i.fix && i.sev !== 'info'); k++) {
     const done = new Set();
+    let didSplit = false;
     for (const i of r.issues) {
       if (!i.fix || i.sev === 'info') continue;
+      if (i.fixLabel === 'Split into 2 pages') { if (didSplit) continue; didSplit = splitEver = true; }
       const key = i.check + ':' + i.els.join(',');
       if (done.has(key)) continue; done.add(key);
       try { i.fix(); } catch (e) { console.warn(e); }
@@ -151,7 +159,8 @@ function autoFix(scene, rounds = 5) {
     r = validateScene(scene);
   }
   // never leave the design worse than it was
-  if (r.critical.length > start.critical.length || (r.critical.length === start.critical.length && r.score < start.score)) {
+  // (a split added a page, so it is kept even if this page's own score barely moved)
+  if (!splitEver && (r.critical.length > start.critical.length || (r.critical.length === start.critical.length && r.score < start.score))) {
     const old = JSON.parse(before); for (const k of Object.keys(scene)) if (!k.startsWith('_')) delete scene[k]; Object.assign(scene, old);
     r = validateScene(scene);
   }
