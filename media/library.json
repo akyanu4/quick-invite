@@ -1,0 +1,4 @@
+{
+  "_help": "Built-in animations and images offered to every visitor. Put the files in this folder and list them here. kind: video (MP4/WebM loop) or image (PNG/JPG). use: background (fills the card), decor (placed on the card) or any.",
+  "items": []
+}

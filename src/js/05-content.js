@@ -153,7 +153,7 @@ function makeScene(eventId, templateId, format = 'card') {
   return {
     v: 1, id: uid('p'), name: '', event: eventId, template: t.id, variant: 0, format,
     pairing: null, spacing: 1, bg: { kind: 'template', color: '#F8F4EC', asset: null, dim: 0.35 },
-    elements: els, assets: {}, created: Date.now(), updated: Date.now(),
+    elements: els, assets: {}, media: {}, created: Date.now(), updated: Date.now(),
   };
 }
 

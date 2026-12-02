@@ -35,6 +35,13 @@ function refresh(o = {}) {
   updateScore();
   if (S.tab === 'check' && !o.keepTab) renderTab();
   if (!o.noHist) { S.dirty = true; pushHist(); autosave(); }
+  if (hasVideo(s) && !E.live) E.live = requestAnimationFrame(liveLoop);
+}
+/** Keeps animations playing on the editor canvas; layout and checks only rerun on edits. */
+function liveLoop() {
+  if (S.view !== 'editor' || !S.scene || !hasVideo(S.scene)) { E.live = 0; return; }
+  if (!E.drag) renderScene(E.ctx, S.scene, { scale: E.scale });
+  E.live = requestAnimationFrame(liveLoop);
 }
 window.studioRefresh = () => { bgCache.clear(); refresh({ noHist: true }); };
 const pushHist = debounce(() => { S.hist.push(S.scene); updateUndo(); }, 350);
@@ -328,8 +335,11 @@ function tabDesign(body) {
   $('input', sp).value = s.spacing ?? 1; $('input', sp).oninput = (e) => { s.spacing = +e.target.value; refresh(); };
   body.appendChild(sp);
   body.appendChild(h(`<h3>Background</h3>`));
-  const bgs = h(`<div class="seg"><button data-k="template">Design</button><button data-k="color">Plain colour</button><button data-k="image">Your photo</button></div>`);
-  $$('button', bgs).forEach((b) => { b.classList.toggle('on', b.dataset.k === s.bg.kind); b.onclick = () => { if (b.dataset.k === 'image' && !s.bg.asset) return pickBgImage(); s.bg.kind = b.dataset.k; s.elements.forEach((e) => (e.color = 'auto')); refresh(); renderTab(); }; });
+  const bgs = h(`<div class="seg"><button data-k="template">Design</button><button data-k="color">Colour</button><button data-k="image">Photo</button><button data-k="video">Animated</button></div>`);
+  $$('button', bgs).forEach((b) => { b.classList.toggle('on', b.dataset.k === s.bg.kind); b.onclick = () => {
+    if (b.dataset.k === 'image' && !s.bg.asset) return pickBgImage();
+    if (b.dataset.k === 'video' && !s.bg.media) return pickBgVideo();
+    s.bg.kind = b.dataset.k; s.elements.forEach((e) => (e.color = 'auto')); refresh(); renderTab(); }; });
   body.appendChild(bgs);
   if (s.bg.kind === 'color') {
     const cs = h(`<div class="swatches" style="margin-top:12px"></div>`);
@@ -344,7 +354,72 @@ function tabDesign(body) {
     body.appendChild(dim);
     const ch = h(`<button class="btn ghost block">${icon('photo', 18)}Choose another photo</button>`); ch.onclick = pickBgImage; body.appendChild(ch);
   }
+  if (s.bg.kind === 'video') {
+    const dim = h(`<label class="field" style="margin-top:12px"><span>Darken animation for readability</span><input type="range" min="0" max="0.75" step="0.01"></label>`);
+    $('input', dim).value = s.bg.dim ?? 0.25; $('input', dim).oninput = (e) => { s.bg.dim = +e.target.value; refresh(); };
+    body.appendChild(dim);
+    const fr = h(`<div class="field"><span>Gold frame</span><div class="seg"><button data-v="1">On</button><button data-v="0">Off</button></div></div>`);
+    $$('button', fr).forEach((b) => { b.classList.toggle('on', (b.dataset.v === '1') === (s.bg.frame !== false)); b.onclick = () => { s.bg.frame = b.dataset.v === '1'; refresh(); renderTab(); }; });
+    body.appendChild(fr);
+    const ch = h(`<button class="btn ghost block">${icon('video', 18)}Choose another animation</button>`); ch.onclick = pickBgVideo; body.appendChild(ch);
+    body.appendChild(h(`<p class="note">Text colour and contrast are checked on several moments of the animation, so it stays readable while it moves.</p>`));
+  }
   const next = h(`<button class="btn primary block">${icon('eye', 18)}Preview</button>`); next.onclick = openPreview; body.appendChild(next);
+}
+
+/** Puts a new decoration where it covers the least text: tries corners and the top and bottom bands at a few sizes. */
+function placeClear(s, el) {
+  layoutScene(s);
+  const { W, H } = FORMATS[s.format], safe = safeRect(s.format);
+  const inks = s.elements.filter((e) => e.type === 'text' && !e.hidden && e._ink).map((e) => e._ink);
+  const keep = tplById(s.template).keepOut(W, H) || [];
+  const ratio = el.h / el.w;
+  let best = null;
+  for (const f of [1, 0.75, 0.55, 0.4]) {
+    const w = el.w * f, h = w * ratio;
+    const spots = [[(W - w) / 2, safe.y], [(W - w) / 2, safe.y + safe.h - h], [safe.x, safe.y], [safe.x + safe.w - w, safe.y], [safe.x, safe.y + safe.h - h], [safe.x + safe.w - w, safe.y + safe.h - h]];
+    for (const [x, y] of spots) {
+      const r = { x, y, w, h };
+      const cost = inks.reduce((a, i) => a + overlapArea(r, i), 0) * 10 + keep.reduce((a, k) => a + overlapArea(r, k), 0) + (1 - f) * 2000;
+      if (!best || cost < best.cost) best = { cost, x, y, w, h };
+    }
+    if (best && best.cost < 2000 * (1 - f) + 1) break;
+  }
+  Object.assign(el, { x: best.x, y: best.y, w: best.w, h: best.h });
+}
+
+function pickBgVideo() {
+  pickMedia('background', (id) => {
+    const s = S.scene; s.bg = { ...s.bg, kind: 'video', media: id, dim: s.bg.dim ?? 0.25 };
+    if (s.bg.dim > 0.6) s.bg.dim = 0.25;
+    s.elements.forEach((e) => (e.color = 'auto')); refresh(); renderTab();
+  });
+}
+
+/** Library + upload picker. use: 'background' or 'decor'. */
+async function pickMedia(use, onPick) {
+  const lib = (await loadLibrary()).filter((it) => !it.use || it.use === use || it.use === 'any');
+  const m = document.createElement('div'); m.className = 'modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+  m.innerHTML = `<div class="sheet wide"><button class="icon-btn close" aria-label="Close">${icon('close')}</button>
+    <h2>${use === 'background' ? 'Animated backgrounds' : 'Images and animations'}</h2>
+    <p class="muted">${use === 'background' ? 'Choose a looping animation for the whole card, or upload your own MP4.' : 'Choose a decoration to place on the card, or upload your own PNG or MP4.'}</p>
+    <button class="btn primary" data-up>${icon('plus', 18)}Upload ${use === 'background' ? 'an MP4' : 'a PNG or MP4'}</button>
+    <div class="media-grid">${lib.length ? '' : '<p class="muted">No built-in ones yet. Upload your own above.</p>'}</div></div>`;
+  document.body.appendChild(m);
+  const close = () => { m.querySelectorAll('video').forEach((v) => v.pause()); m.remove(); };
+  $('.close', m).onclick = close; m.onclick = (e) => { if (e.target === m) close(); };
+  const grid = $('.media-grid', m);
+  for (const it of lib) {
+    const b = document.createElement('button'); b.className = 'media-item'; b.title = it.name || it.file;
+    const url = mediaUrl('lib:' + it.file);
+    b.innerHTML = (it.kind === 'image' ? `<img alt="" loading="lazy">` : `<video muted loop playsinline autoplay preload="metadata"></video>`) + `<span>${esc(it.name || it.file)}</span>`;
+    const el = b.firstElementChild; el.src = url;
+    b.onclick = async () => { const id = addLibraryMedia(S.scene, it); close(); toast('Loading…'); await prepareMedia(S.scene); onPick(id); };
+    grid.appendChild(b);
+  }
+  $('[data-up]', m).onclick = () => pickFile(use === 'background' ? 'video/mp4,video/webm,video/quicktime' : 'image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm', async (f) => {
+    try { const id = await addUploadedMedia(S.scene, f); close(); onPick(id); } catch (e) { toast(e.message, 'bad'); }
+  });
 }
 
 function pickFile(accept, cb) {
@@ -407,6 +482,13 @@ function tabPhoto(body) {
 
 function tabDecor(body) {
   const s = S.scene;
+  body.appendChild(h(`<h3>Images and animations</h3>`));
+  const addMedia = h(`<button class="btn primary block" style="margin-top:0">${icon('video', 18)}Add a PNG or animation</button>`);
+  addMedia.onclick = () => pickMedia('decor', (id) => {
+    const { W } = FORMATS[s.format], safe = safeRect(s.format);
+    const el = newMediaEl(s, id, W); placeClear(s, el); s.elements.push(el); S.sel = el.id; refresh(); setTab('text');
+  });
+  body.appendChild(addMedia);
   body.appendChild(h(`<h3>Decorations</h3>`));
   body.appendChild(h(`<p class="note">Dividers join the text flow; other ornaments can be dragged anywhere. The layout check warns if one covers your words.</p>`));
   const g = h(`<div class="decor-grid"></div>`);

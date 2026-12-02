@@ -1,6 +1,6 @@
 // Builds Quick Invite Studio into one self-contained page: dist/index.html
 // Usage:  npm run build   (writes dist/index.html)
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,4 +21,6 @@ const out = html
 const target = process.argv[2] || join(here, 'dist', 'index.html');
 mkdirSync(dirname(target), { recursive: true });
 writeFileSync(target, out);
+// built-in animations and images (media/library.json + files) are served next to the page
+if (existsSync(join(here, 'media'))) cpSync(join(here, 'media'), join(dirname(target), 'media'), { recursive: true });
 console.log(`studio.html: ${(out.length / 1024).toFixed(0)} KB from ${files.length} modules -> ${target}`);

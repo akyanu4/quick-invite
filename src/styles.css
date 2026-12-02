@@ -310,3 +310,8 @@ input[type=range] { width: 100%; accent-color: var(--emerald); height: 30px }
 @media (max-width: 420px) { .hide-xs { display: none } .etool { gap: 2px; padding: 6px } .etool .icon-btn { width: 40px } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important } }
 @media (max-width: 640px) { .maker-bar span { display: none } .maker-bar { padding: 4px 8px } }
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-top: 16px }
+.media-item { display: grid; gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper2); cursor: pointer; font: 600 13px Lato, sans-serif; color: var(--ink); text-align: left }
+.media-item:hover { border-color: var(--gold) }
+.media-item img, .media-item video { width: 100%; aspect-ratio: 9/16; object-fit: cover; border-radius: 8px; background: #1E1A14; display: block }
+.media-item span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 2px }

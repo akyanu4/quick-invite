@@ -12,6 +12,9 @@ South Asian wedding styles.
 - Export PNG, JPG, print-ready 5×7 PDF, and a multi-scene video (MP4 where the browser supports it, otherwise WebM)
 - Share to WhatsApp / Instagram / Facebook through the phone's share sheet
 - Projects are saved in the visitor's browser (localStorage)
+- **Animations and images**: MP4/WebM loops as animated backgrounds or decorations, PNG (transparent) or JPG decorations.
+  They play live in the editor and in video exports; picture/PDF exports use the current frame. Contrast is checked on
+  6 frames across each loop. Visitors can upload their own (videos are kept in the browser's IndexedDB).
 - **Video invitations** page (`#videos`) runs the full Quick Invitations app (quickinvitations.vercel.app) inside
   the site: same designs, sorting, story designs, card upload, ordering, payment and downloads. Visitors stay on Quick Invite.
 
@@ -28,6 +31,7 @@ src/js/01-util.js … 14-main.js
   03-ornaments      drawn motifs
   04-templates      templates, palettes, text columns, keep-out zones
   05-content        events, text roles, sample wording, scene model
+  05b-media         MP4/PNG media: library, uploads (IndexedDB), live video frames, frame sampling
   06-render         layout engine + canvas renderer (preview, exports and video share it)
   07-validate       layout checks, QA score, auto-fix
   08-store          saved projects, undo history
@@ -37,6 +41,7 @@ src/js/01-util.js … 14-main.js
   11-assistant      AI assistant + fallback
   12-video          scenes, animation, music, recording
   13-export         PNG/JPG/PDF and sharing
+media/              built-in animations and images + library.json (copied to dist/media by the build)
 api/assist.js       Vercel Function: Claude suggestions
 build.mjs           inlines everything into dist/index.html
 ```
@@ -59,3 +64,11 @@ The AI route only runs on Vercel (or `vercel dev`); locally the studio uses its 
 
 - Fonts load from Google Fonts (all OFL licensed).
 - Video is recorded in real time in the visitor's browser; keep the tab open while it records.
+
+## Adding built-in animations
+
+1. Copy the files into `media/` (keep MP4 loops short, 1080 px wide or less, ideally under 10 MB each).
+2. List each one in `media/library.json`:
+   `{ "file": "petals.mp4", "name": "Falling petals", "kind": "video", "use": "background" }`
+   (`kind`: `video` or `image`; `use`: `background`, `decor` or `any`).
+3. Commit and push; Vercel redeploys and every visitor sees them in the pickers.

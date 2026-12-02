@@ -15,7 +15,7 @@ const CHECKS = [
   'Enough contrast', 'Nothing clipped', 'Even spacing', 'Long names fit', 'Inside safe margins',
 ];
 
-const roleName = (el) => (el.type === 'text' ? (ROLES[el.role] || ROLES.custom).label : el.type === 'photo' ? 'Photo' : (DECOR[el.kind] || {}).label || 'Decoration');
+const roleName = (el) => (el.type === 'text' ? (ROLES[el.role] || ROLES.custom).label : el.type === 'photo' ? 'Photo' : el.type === 'media' ? (S.scene?.media?.[el.media]?.kind === 'video' ? 'Animation' : 'Image') : (DECOR[el.kind] || {}).label || 'Decoration');
 
 function validateScene(scene, opts = {}) {
   layoutScene(scene); resolveColors(scene);

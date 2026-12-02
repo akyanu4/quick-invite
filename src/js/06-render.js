@@ -202,6 +202,7 @@ function layoutScene(scene) {
 const bgCache = new Map();
 function bgKey(scene, scale) { const b = scene.bg; return [scene.template, scene.variant, scene.format, b.kind, b.color, b.asset, b.dim, scale].join('|'); }
 function drawBackground(c, scene, scale) {
+  if (scene.bg.kind === 'video') return drawVideoBackground(c, scene);
   const key = bgKey(scene, scale);
   let cv = bgCache.get(key);
   if (!cv) {
@@ -225,6 +226,17 @@ function drawBackground(c, scene, scale) {
     if (scene.bg.kind !== 'image' || getImage(scene.assets[scene.bg.asset])) bgCache.set(key, cv);
   }
   c.drawImage(cv, 0, 0, cv.width / scale, cv.height / scale);
+}
+
+/** Animated background: the video fills the card (never cached), then a soft dim and a fine frame. */
+function drawVideoBackground(c, scene) {
+  const { W, H } = FORMATS[scene.format];
+  const p = paletteOf(tplById(scene.template), scene.variant);
+  c.fillStyle = p.bg || '#111'; c.fillRect(0, 0, W, H);
+  const src = mediaSource(scene, scene.bg.media);
+  if (src) drawFit(c, src, { x: 0, y: 0, w: W, h: H }, true);
+  if (scene.bg.dim) { c.fillStyle = `rgba(0,0,0,${scene.bg.dim})`; c.fillRect(0, 0, W, H); }
+  if (scene.bg.frame !== false) O.frame(c, W, H, W * 0.04, p.line || '#D8BC84', 2, 10);
 }
 
 function decorColor(scene, el) {
@@ -278,15 +290,22 @@ let sampleKey = '', sampleData = null;
 const SAMPLE_SCALE = 0.25;
 function underlaySample(scene) {
   const { W, H } = FORMATS[scene.format];
-  const key = bgKey(scene, SAMPLE_SCALE) + JSON.stringify(scene.elements.filter((e) => e.type !== 'text').map((e) => [e.id, e._box, e.color, e.kind, e.shape, e.asset]));
+  const vids = hasVideo(scene);
+  const key = bgKey(scene, SAMPLE_SCALE) + JSON.stringify(scene.elements.filter((e) => e.type !== 'text').map((e) => [e.id, e._box, e.color, e.kind, e.shape, e.asset, e.media])) + (vids ? JSON.stringify(Object.values(scene.media).map((m) => [m.src, !!MEDIA.frames.get(m.src)])) : '');
   if (key === sampleKey && sampleData) return sampleData;
   sampleCv.width = Math.round(W * SAMPLE_SCALE); sampleCv.height = Math.round(H * SAMPLE_SCALE);
   const c = sampleCv.getContext('2d', { willReadFrequently: true });
-  c.setTransform(SAMPLE_SCALE, 0, 0, SAMPLE_SCALE, 0, 0);
-  drawBackground(c, scene, SAMPLE_SCALE);
-  for (const el of scene.elements) if (!el.hidden && el._box && el.type !== 'text') drawNonText(c, scene, el, el._box);
-  sampleData = { data: c.getImageData(0, 0, sampleCv.width, sampleCv.height), w: sampleCv.width, h: sampleCv.height };
-  sampleKey = key;
+  // with animation, judge contrast on several frames across the loop
+  const n = vids ? FRAME_SAMPLES : 1, out = [];
+  for (let k = 0; k < n; k++) {
+    MEDIA.sampleFrame = vids ? k : -1;
+    c.setTransform(SAMPLE_SCALE, 0, 0, SAMPLE_SCALE, 0, 0);
+    drawBackground(c, scene, SAMPLE_SCALE);
+    for (const el of scene.elements) if (!el.hidden && el._box && el.type !== 'text') drawNonText(c, scene, el, el._box);
+    out.push({ data: c.getImageData(0, 0, sampleCv.width, sampleCv.height), w: sampleCv.width, h: sampleCv.height });
+  }
+  MEDIA.sampleFrame = -1;
+  sampleData = out; sampleKey = key;
   return sampleData;
 }
 function lumsIn(sample, r) {
@@ -311,7 +330,7 @@ function resolveColors(scene) {
   const p = paletteOf(tplById(scene.template), scene.variant);
   for (const el of scene.elements) {
     if (el.type !== 'text' || el.hidden || !el._ink) continue;
-    const lums = lumsIn(sample, el._ink);
+    const lums = sample.flatMap((smp) => lumsIn(smp, el._ink)); // every sampled frame counts
     const avg = lums.reduce((a, b) => a + b, 0) / (lums.length || 1);
     const panel = el.panel ? { l: avg > 0.35 ? 1 : 0.02, a: 0.72 } : null;
     el._panelColor = panel ? (panel.l > 0.5 ? 'rgba(255,255,255,0.72)' : 'rgba(10,10,10,0.6)') : null;
@@ -328,13 +347,14 @@ function resolveColors(scene) {
     el._contrast = worstContrast(lums, chosen, panel);
     el._bgLum = avg;
     // a whisper of shadow on busy photo backgrounds only
-    el._shadow = scene.bg.kind === 'image' && !el.panel ? (relLum(hexToRgb(chosen)) > 0.5 ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.5)') : null;
+    el._shadow = (scene.bg.kind === 'image' || scene.bg.kind === 'video') && !el.panel ? (relLum(hexToRgb(chosen)) > 0.5 ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.5)') : null;
   }
 }
 
 function drawNonText(c, scene, el, b) {
   if (el.type === 'photo') drawPhoto(c, scene, el, b);
   else if (el.type === 'decor') { const d = DECOR[el.kind]; if (d) d.draw(c, b, decorColor(scene, el)); }
+  else if (el.type === 'media') { const src = mediaSource(scene, el.media); if (src) drawFit(c, src, b, false); }
 }
 
 /**

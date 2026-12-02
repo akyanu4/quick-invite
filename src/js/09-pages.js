@@ -178,7 +178,8 @@ function openProject(id) {
   if (!s) return toast('That invitation could not be opened.', 'bad');
   S.scene = s; S.sel = null; S.tab = 'details'; S.dirty = false;
   S.hist.reset(s);
-  loadSceneImages(s).then(() => { bgCache.clear(); go('editor'); });
+  s.media = s.media || {};
+  Promise.all([loadSceneImages(s), prepareMedia(s)]).then(() => { bgCache.clear(); go('editor'); });
 }
 
 // ── dialogs ──

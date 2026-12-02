@@ -1,0 +1,170 @@
+// ───────────────────────────── animations and images (MP4 + PNG) ─────────────────────────────
+// Media used on a card lives in scene.media: { id: { kind: 'video'|'image', src, name } }.
+//   src 'lib:<file>'  built-in library file, served from /media/<file> (see media/library.json)
+//   src 'idb:<id>'    a visitor's own upload, kept in this browser's IndexedDB (videos are too big for localStorage)
+//   src 'data:...'    a visitor's own PNG/JPG, stored inside the project
+// Videos play live in the editor and in video exports. For the readability check, a few frames of
+// each video are captured so contrast is judged across the whole loop, not one moment.
+
+const MEDIA = { lib: null, urls: new Map(), videos: new Map(), frames: new Map(), images: new Map(), sampleFrame: -1 };
+const FRAME_SAMPLES = 6;
+
+function mediaUrl(src) {
+  if (!src) return null;
+  if (src.startsWith('lib:')) return 'media/' + src.slice(4).replace(/[^\w.\-]/g, '');
+  if (src.startsWith('idb:')) return MEDIA.urls.get(src) || null;
+  return src;
+}
+
+// ── IndexedDB for uploaded files ──
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('quickinvite-media', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('files');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function idbPut(key, blob) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('files', 'readwrite'); t.objectStore('files').put(blob, key); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+async function idbGet(key) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('files'); const q = t.objectStore('files').get(key); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); }); }
+
+/** Makes every media item of a scene usable: loads uploads from IndexedDB, starts videos, captures frames. */
+async function prepareMedia(scene) {
+  const jobs = [];
+  for (const m of Object.values(scene.media || {})) {
+    if (m.src.startsWith('idb:') && !MEDIA.urls.has(m.src)) {
+      jobs.push(idbGet(m.src.slice(4)).then((b) => { if (b) MEDIA.urls.set(m.src, URL.createObjectURL(b)); }).catch(() => {}));
+    }
+  }
+  await Promise.all(jobs);
+  await Promise.all(Object.values(scene.media || {}).map((m) => (m.kind === 'video' ? videoReady(m.src) : imageReady(m.src))));
+  for (const m of Object.values(scene.media || {})) if (m.kind === 'video') captureFrames(m.src);
+}
+
+function imageReady(src) {
+  const url = mediaUrl(src); if (!url) return Promise.resolve(null);
+  let im = MEDIA.images.get(src);
+  if (im && im.complete) return Promise.resolve(im);
+  im = new Image(); MEDIA.images.set(src, im);
+  return new Promise((res) => { im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
+}
+function getMediaImage(src) { const im = MEDIA.images.get(src); if (!im) imageReady(src); return im && im.complete && im.naturalWidth ? im : null; }
+
+function getVideo(src) {
+  let v = MEDIA.videos.get(src);
+  if (!v) {
+    const url = mediaUrl(src); if (!url) return null;
+    v = document.createElement('video');
+    Object.assign(v, { muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto' });
+    v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+    v.src = url; MEDIA.videos.set(src, v);
+    v.play().catch(() => {});
+  }
+  return v;
+}
+function videoReady(src) {
+  const v = getVideo(src); if (!v) return Promise.resolve(null);
+  if (v.readyState >= 2) return Promise.resolve(v);
+  return new Promise((res) => { const done = () => res(v); v.addEventListener('loadeddata', done, { once: true }); v.addEventListener('error', () => res(null), { once: true }); setTimeout(done, 8000); });
+}
+
+/** A few evenly spaced frames, small, for contrast checks and still previews. */
+async function captureFrames(src) {
+  if (MEDIA.frames.has(src)) return MEDIA.frames.get(src);
+  MEDIA.frames.set(src, null);
+  const url = mediaUrl(src); if (!url) return null;
+  const v = document.createElement('video'); Object.assign(v, { muted: true, playsInline: true, preload: 'auto', src: url });
+  try {
+    await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = rej; setTimeout(rej, 10000); });
+    const out = [], d = v.duration && isFinite(v.duration) ? v.duration : 1;
+    for (let i = 0; i < FRAME_SAMPLES; i++) {
+      v.currentTime = Math.min(d - 0.05, (d * (i + 0.5)) / FRAME_SAMPLES);
+      await new Promise((res) => { v.onseeked = res; setTimeout(res, 1500); });
+      const k = Math.min(1, 360 / Math.max(v.videoWidth, v.videoHeight));
+      const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(v.videoWidth * k)); cv.height = Math.max(1, Math.round(v.videoHeight * k));
+      cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+      out.push(cv);
+    }
+    MEDIA.frames.set(src, out);
+    if (window.studioRefresh) window.studioRefresh();
+    return out;
+  } catch { MEDIA.frames.delete(src); return null; }
+}
+
+/** The picture to draw for a video right now: a captured frame while sampling, else the live frame. */
+function videoSource(src) {
+  const fr = MEDIA.frames.get(src);
+  if (MEDIA.sampleFrame >= 0 && fr) return fr[MEDIA.sampleFrame % fr.length];
+  const v = getVideo(src);
+  if (v && v.readyState >= 2) return v;
+  return fr ? fr[0] : null;
+}
+const srcSize = (s) => (s instanceof HTMLVideoElement ? [s.videoWidth, s.videoHeight] : s instanceof HTMLImageElement ? [s.naturalWidth, s.naturalHeight] : [s.width, s.height]);
+
+function drawFit(c, source, b, cover) {
+  const [w, h] = srcSize(source); if (!w || !h) return;
+  const k = cover ? Math.max(b.w / w, b.h / h) : Math.min(b.w / w, b.h / h);
+  c.save(); c.beginPath(); c.rect(b.x, b.y, b.w, b.h); c.clip();
+  c.drawImage(source, b.x + (b.w - w * k) / 2, b.y + (b.h - h * k) / 2, w * k, h * k);
+  c.restore();
+}
+
+function mediaSource(scene, id) {
+  const m = scene.media?.[id]; if (!m) return null;
+  return m.kind === 'video' ? videoSource(m.src) : getMediaImage(m.src);
+}
+
+function hasVideo(scene) {
+  if (!scene?.media) return false;
+  const used = new Set(scene.elements.filter((e) => e.type === 'media' && !e.hidden).map((e) => e.media));
+  if (scene.bg.kind === 'video') used.add(scene.bg.media);
+  return [...used].some((id) => scene.media[id]?.kind === 'video');
+}
+
+function newMediaEl(scene, id, W) {
+  const src = mediaSource(scene, id);
+  const [w, h] = src ? srcSize(src) : [1, 1];
+  const bw = Math.min(W * 0.4, 420), bh = bw * (h / w || 1);
+  return { id: uid('m'), type: 'media', media: id, x: (W - bw) / 2, y: 0, w: bw, h: bh, scale: 1, auto: false };
+}
+
+// ── built-in library ──
+async function loadLibrary() {
+  if (MEDIA.lib) return MEDIA.lib;
+  try { const r = await fetch('media/library.json', { cache: 'no-cache' }); MEDIA.lib = r.ok ? (await r.json()).items || [] : []; }
+  catch { MEDIA.lib = []; }
+  return MEDIA.lib;
+}
+
+/** Adds a file the visitor picked. PNGs keep their transparency; videos go to IndexedDB. */
+async function addUploadedMedia(scene, file) {
+  const id = uid('md');
+  if (/^video\//.test(file.type) || /\.(mp4|webm|mov)$/i.test(file.name)) {
+    if (file.size > 60 * 1024 * 1024) throw new Error('That video is over 60 MB. Please use a shorter or smaller loop.');
+    const src = 'idb:' + id;
+    try { await idbPut(id, file); } catch { /* still usable for this visit */ }
+    MEDIA.urls.set(src, URL.createObjectURL(file));
+    scene.media[id] = { kind: 'video', src, name: file.name };
+  } else if (/^image\//.test(file.type)) {
+    const png = file.type === 'image/png' || file.type === 'image/webp' || file.type === 'image/gif';
+    const url = await new Promise((res, rej) => {
+      const fr = new FileReader(); fr.onerror = () => rej(new Error('Could not read the file.'));
+      fr.onload = () => { const im = new Image(); im.onerror = () => rej(new Error('That picture could not be opened.')); im.onload = () => {
+        const k = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight));
+        const cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+        res(png ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', 0.88));
+      }; im.src = fr.result; };
+      fr.readAsDataURL(file);
+    });
+    scene.media[id] = { kind: 'image', src: url, name: file.name };
+  } else throw new Error('Please choose an MP4 video or a PNG/JPG picture.');
+  await prepareMedia(scene);
+  return id;
+}
+function addLibraryMedia(scene, item) {
+  const existing = Object.entries(scene.media).find(([, m]) => m.src === 'lib:' + item.file);
+  if (existing) return existing[0];
+  const id = uid('md');
+  scene.media[id] = { kind: item.kind === 'image' ? 'image' : 'video', src: 'lib:' + item.file, name: item.name || item.file };
+  return id;
+}

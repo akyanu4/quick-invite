@@ -25,8 +25,8 @@ function buildPlan(scene, mode = 'story', pace = 1) {
     if (!sub.elements.some((e) => !e.hidden && e.type === 'text' && e.text.trim())) return;
     autoFixSilently(sub, final);
     const vis = sub.elements.filter((e) => !e.hidden);
-    const order = vis.filter((e) => e.type !== 'decor' || e.inFlow).sort((a, b) => a._box.y - b._box.y);
-    const free = vis.filter((e) => e.type === 'decor' && !e.inFlow);
+    const order = vis.filter((e) => (e.type !== 'decor' || e.inFlow) && e.type !== 'media').sort((a, b) => a._box.y - b._box.y);
+    const free = vis.filter((e) => (e.type === 'decor' && !e.inFlow) || e.type === 'media');
     const step = (final && mode === 'story' ? 0.3 : 0.55) * pace;
     const t0 = new Map();
     free.forEach((e) => t0.set(e.id, 0.2));
@@ -38,7 +38,7 @@ function buildPlan(scene, mode = 'story', pace = 1) {
     scenes.push({ name, sub, t0, dur, lastIn, read, final });
   };
   if (mode === 'story') {
-    for (const g of GROUPS) mk(g.name, (el) => (el.type === 'text' ? g.roles.includes(el.role) : el.type === 'photo' ? !!g.photos : el.type === 'decor' && el.inFlow && g.dividers && el.kind === 'divider'), false);
+    for (const g of GROUPS) mk(g.name, (el) => (el.type === 'text' ? g.roles.includes(el.role) : el.type === 'media' ? true : el.type === 'photo' ? !!g.photos : el.type === 'decor' && el.inFlow && g.dividers && el.kind === 'divider'), false);
     // drop dividers that ended up first/last in a group (they only make sense between lines)
   }
   mk('Full invitation', () => true, true);
@@ -220,6 +220,8 @@ async function renderVideoBlob(plan, music, buffer, onProgress) {
   drawFrame(ctx, plan, 0, 1);
   const mime = pickMime();
   if (!mime || !cv.captureStream) throw new Error('This browser cannot record video. Try Chrome on Android or a computer, or Safari 17+ on iPhone.');
+  // restart every animation so the video always begins at the start of each loop
+  for (const v of MEDIA.videos.values()) { try { v.currentTime = 0; v.play(); } catch {} }
   const stream = cv.captureStream(30);
   let actx, stop;
   if (music !== 'none') {
