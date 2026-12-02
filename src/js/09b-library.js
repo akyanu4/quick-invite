@@ -8,5 +8,7 @@ const QI_APP = 'https://quickinvitations.vercel.app/';
 function showVideoApp() {
   const f = $('#maker-frame');
   if (!f.dataset.src) { f.dataset.src = QI_APP; f.src = QI_APP; }
+  const a = $('#side-a'), b = $('#side-b');
+  if (!a.dataset.done) { a.dataset.done = b.dataset.done = '1'; queueThumb(a, 'nikah_arch', 'nikah', 0, 220); queueThumb(b, 'royal_nizami', 'wedding', 0, 220); }
 }
 $('#maker-frame').addEventListener('load', () => { if ($('#maker-frame').dataset.src) $('#maker-loading').hidden = true; });
