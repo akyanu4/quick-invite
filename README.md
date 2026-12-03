@@ -64,7 +64,7 @@ The AI route only runs on Vercel (or `vercel dev`); locally the studio uses its 
 ## Deploy on Vercel
 
 1. Push this folder to a new GitHub repo and import it in Vercel (no framework preset; `vercel.json` sets the build).
-2. Settings → Environment Variables: `ANTHROPIC_API_KEY` (and optionally `INVITE_AI_MODEL` for card reading, default claude-sonnet-5-5, and `INVITE_AI_MODEL_FAST`, default claude-haiku-5-5). Without the key, card reading shows a message and people type their details.
+2. Settings → Environment Variables: `ANTHROPIC_API_KEY` (and optionally `INVITE_AI_MODEL` for card reading, default claude-sonnet-5-5, and `INVITE_AI_MODEL_FAST`, default claude-haiku-5-5). Without the key, cards are read on the device. AI card reading also needs a promo code: set `AI_PROMO_CODES` (comma separated, case doesn't matter) — codes are never stored in this repo.
 3. Deploy. The site is `dist/index.html`; the assistant is `/api/assist`.
 
 ## Notes

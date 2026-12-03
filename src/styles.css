@@ -412,3 +412,12 @@ input[type=range] { width: 100%; accent-color: var(--emerald); height: 30px }
 .cr-warn span { flex: 1 }
 .cr-warn .btn { flex: none; background: var(--paper) }
 @media (max-width: 760px) { .cr-warn { flex-wrap: wrap } .cr-warn .btn { margin-left: 28px } }
+.cr-promo { margin: 10px 0 0 30px }
+.cr-promo[hidden], .cr-promo-ok[hidden] { display: none }
+.cr-promo .field { margin: 0 }
+.cr-promo-row { display: flex; gap: 8px }
+.cr-promo-row input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: 1px }
+.cr-promo-msg { min-height: 1em; margin: 6px 0 0; font-size: 13px; color: #9b1c1c }
+.cr-promo-msg:empty { display: none }
+.cr-promo-ok { display: flex; align-items: center; gap: 8px; margin: 10px 0 0 30px; font-size: 14px; color: var(--emerald) }
+.cr-promo-ok .link { margin-left: 4px; background: none; border: 0; padding: 8px 4px; font: inherit; color: var(--gold); text-decoration: underline; cursor: pointer }

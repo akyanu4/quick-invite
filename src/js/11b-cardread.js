@@ -8,7 +8,7 @@ const CARD_TPL = {
   housewarming: 'house_sage', corporate: 'corporate_navy', custom: 'minimal_ivory',
 };
 const COUPLE_EVENTS = ['wedding', 'nikah', 'walima', 'engagement'];
-const CR = { photos: [], card: null, mode: 'new', ai: null, useAI: (() => { try { return localStorage.getItem('qi.cardAI') === '1'; } catch { return false; } })(), quality: 'accurate' }; // ai: Claude reading available on this site? // mode: 'new' project, or 'fill' the open one
+const CR = { photos: [], card: null, mode: 'new', ai: null, useAI: (() => { try { return localStorage.getItem('qi.cardAI') === '1'; } catch { return false; } })(), quality: 'accurate', promo: (() => { try { return localStorage.getItem('qi.promo') || ''; } catch { return ''; } })() }; // ai: Claude reading available on this site? // mode: 'new' project, or 'fill' the open one
 
 /** A phone photo shrunk to a sensible size for reading (long side 1600px, JPEG). */
 async function cardPhotoData(file) {
@@ -48,18 +48,36 @@ function cardPick(body) {
   const thumbs = h(`<div class="cr-thumbs"></div>`);
   const err = h(`<p class="cr-err" role="alert" hidden></p>`);
   const aiBox = h(`<div class="cr-ai"><label class="check-row"><input type="checkbox"><span><b>Read with AI</b><small></small></span></label>
+    <div class="cr-promo"><label class="field"><span>Promo code</span><div class="cr-promo-row"><input type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter your code"><button class="btn ghost">Apply</button></div></label><p class="cr-promo-msg" role="status"></p></div>
+    <div class="cr-promo-ok">${icon('check', 16)}<span>Promo code applied</span><button class="link">Change</button></div>
     <div class="seg cr-speed" role="group" aria-label="AI reading"><button data-q="accurate">Most accurate</button><button data-q="approximate">Faster</button></div></div>`);
-  const aiIn = $('input', aiBox), speed = $('.cr-speed', aiBox);
+  const aiIn = $('.check-row input', aiBox), speed = $('.cr-speed', aiBox);
+  const promo = $('.cr-promo', aiBox), promoIn = $('.cr-promo input', aiBox), promoMsg = $('.cr-promo-msg', aiBox), promoOkRow = $('.cr-promo-ok', aiBox);
+  const applyCode = async () => {
+    const code = promoIn.value.trim();
+    if (!code) { promoMsg.textContent = 'Enter your promo code.'; return; }
+    promoMsg.textContent = 'Checking…';
+    const res = await fetch('/api/read-card', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ check: true, code }) }).catch(() => null);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    if (res && res.ok && data.ok) { CR.promo = code; try { localStorage.setItem('qi.promo', code); } catch {} promoMsg.textContent = ''; drawAI(); }
+    else promoMsg.textContent = !res ? 'No connection. Try again.' : data.error || "That promo code isn't valid.";
+  };
+  $('.cr-promo button', aiBox).onclick = (e) => { e.preventDefault(); applyCode(); };
+  promoIn.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); applyCode(); } };
+  $('.cr-promo-ok button', aiBox).onclick = () => { CR.promo = ''; try { localStorage.removeItem('qi.promo'); } catch {} drawAI(); promoIn.focus(); };
   const drawAI = () => {
     aiIn.checked = aiOn(); aiIn.disabled = CR.ai === false;
     $('small', aiBox).textContent = CR.ai === false ? "AI reading isn't switched on for this site yet."
       : 'Better for names in fancy script lettering. Takes 10–20 seconds.';
-    speed.hidden = !aiOn();
+    promo.hidden = !aiOn() || !!CR.promo; promoOkRow.hidden = !aiOn() || !CR.promo;
+    speed.hidden = !aiOn() || !CR.promo;
+    go.disabled = !CR.photos.length || (aiOn() && !CR.promo);
     $$('button', speed).forEach((b) => b.classList.toggle('on', b.dataset.q === CR.quality));
     const n = $('.cr-how', body); if (n) n.textContent = howText();
   };
   CR.redrawAI = () => { if (aiBox.isConnected) drawAI(); };
-  aiIn.onchange = () => { CR.useAI = aiIn.checked; try { localStorage.setItem('qi.cardAI', CR.useAI ? '1' : '0'); } catch {} drawAI(); };
+  aiIn.onchange = () => { CR.useAI = aiIn.checked; try { localStorage.setItem('qi.cardAI', CR.useAI ? '1' : '0'); } catch {} drawAI(); if (aiOn() && !CR.promo) promoIn.focus(); };
+  CR.focusPromo = () => { if (!CR.promo) promoIn.focus(); };
   $$('button', speed).forEach((b) => (b.onclick = () => { CR.quality = b.dataset.q; drawAI(); }));
   const go = h(`<button class="btn primary lg block">${icon('wand', 18)}Read my card</button>`);
   const typeInstead = h(`<button class="btn ghost block">Type the details myself</button>`);
@@ -71,7 +89,7 @@ function cardPick(body) {
       $('button', t).onclick = () => { CR.photos.splice(i, 1); show(); };
       thumbs.appendChild(t);
     });
-    go.disabled = !CR.photos.length;
+    go.disabled = !CR.photos.length || (aiOn() && !CR.promo);
     drop.hidden = CR.photos.length >= 4;
   };
   inp.onchange = async () => {
@@ -105,10 +123,11 @@ async function runRead(useAI, from) {
     let card = null;
     if (useAI) {
       status('Reading your card with AI…');
-      const res = await fetch('/api/read-card', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ images: CR.photos, quality: CR.quality }) }).catch(() => null);
+      const res = await fetch('/api/read-card', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ images: CR.photos, quality: CR.quality, code: CR.promo }) }).catch(() => null);
       if (!res) return fail('No connection. Check your internet and try again.');
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.card) card = data.card;
+      else if (data.code === 'bad_promo') { CR.promo = ''; try { localStorage.removeItem('qi.promo'); } catch {} return fail(`${data.error || "That promo code isn't valid."} Enter a valid code, or untick “Read with AI”.`); }
       else if (data.code === 'no_key') { CR.ai = false; return fail("AI reading isn't switched on for this site yet. Untick “Read with AI” to read on this device."); }
       else return fail(data.error || "We couldn't read this card. Try a clearer photo, or type your details instead.");
     } else {
@@ -142,7 +161,11 @@ function cardReview(body) {
     const warn = h(`<div class="cr-warn">${icon('alert', 18)}<span>Read on this device. Please check every line against your card. Names in fancy script lettering often can't be read, so type them in if they're missing.</span></div>`);
     if (CR.ai) {
       const again = h(`<button class="btn ghost sm">${icon('wand', 16)}Try AI reading</button>`);
-      again.onclick = () => { CR.useAI = true; try { localStorage.setItem('qi.cardAI', '1'); } catch {} runRead(true, 'review'); };
+      again.onclick = () => {
+        CR.useAI = true; try { localStorage.setItem('qi.cardAI', '1'); } catch {}
+        if (CR.promo) runRead(true, 'review');
+        else { cardStep('pick'); setTimeout(() => CR.focusPromo && CR.focusPromo(), 50); }
+      };
       warn.appendChild(again);
     }
     body.appendChild(warn);

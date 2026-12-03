@@ -94,7 +94,22 @@ const noForce = new Set(); // models that refuse a forced tool_choice
 
 /** Lets the studio know whether Claude reading is switched on (otherwise it reads on the device). */
 export function GET() {
-  return json({ ai: !!process.env.ANTHROPIC_API_KEY });
+  return json({ ai: !!process.env.ANTHROPIC_API_KEY, promo: true });
+}
+
+/** AI reading needs a promo code. Codes live only in the AI_PROMO_CODES setting (comma separated), never in this public code. */
+export function promoOk(code) {
+  const norm = (v) => String(v || '').trim().toUpperCase().replace(/\s+/g, '');
+  const want = norm(code);
+  if (!want) return false;
+  const codes = (process.env.AI_PROMO_CODES || '').split(',').map(norm).filter(Boolean);
+  return codes.includes(want);
+}
+const promoTries = new Map();
+function promoLimited(ip) {
+  const now = Date.now(), list = (promoTries.get(ip) || []).filter((t) => now - t < 10 * 60_000);
+  list.push(now); promoTries.set(ip, list);
+  return list.length > 10;
 }
 
 export async function POST(request) {
@@ -105,6 +120,11 @@ export async function POST(request) {
 
   let x;
   try { x = await request.json(); } catch { return json({ error: 'The request was not valid.' }, 400); }
+  if (!promoOk(x.code)) {
+    if (promoLimited(ip)) return json({ error: 'Too many tries. Please wait a few minutes.', code: 'bad_promo' }, 429);
+    return json({ error: x.code ? "That promo code isn't valid." : 'Enter a promo code to use AI reading.', code: 'bad_promo' }, 403);
+  }
+  if (x.check) return json({ ok: true }); // the studio checking a code before reading
   const images = (Array.isArray(x.images) ? x.images : []).slice(0, 4)
     .map((u) => (typeof u === 'string' ? u.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/) : null))
     .filter((m) => m && m[2].length < 3_000_000);
