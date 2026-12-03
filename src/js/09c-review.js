@@ -79,6 +79,7 @@ function reviewCard(t, state) {
   const main = $('.rv-main canvas', el), phone = $('.rv-phone canvas', el);
   const mainFmt = tplFormats(t).includes('card') ? 'card' : tplFormats(t)[0];
   const draw = () => {
+    if (!artReady(t)) { setTimeout(draw, 150); return; } // painted design: wait for its picture
     const s1 = reviewScene(t, mainFmt, variant), s2 = reviewScene(t, 'story', variant);
     if (RV.long) { autoFix(s1, 4); autoFix(s2, 4); }
     drawInto(main, s1, 340);

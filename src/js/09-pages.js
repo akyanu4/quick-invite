@@ -52,6 +52,9 @@ function pumpThumbs() {
   if (!fontState.ready) { setTimeout(pumpThumbs, 120); return; } // canvas can't draw web fonts before they load
   const job = thumbQueue.shift();
   if (!job) { thumbBusy = false; return; }
+  if (!artReady(tplById(job.tid))) { // painted design: wait for its picture
+    if ((job.tries = (job.tries || 0) + 1) < 200) { thumbQueue.push(job); setTimeout(pumpThumbs, thumbQueue.length > 1 ? 0 : 100); return; }
+  }
   if (job.canvas.isConnected) {
     const s = sampleScene(job.tid, job.event, job.variant, job.format || 'card');
     const { W, H } = FORMATS[s.format];

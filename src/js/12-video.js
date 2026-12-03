@@ -33,7 +33,7 @@ function buildPlan(scene, mode = 'story', pace = 1) {
     order.forEach((e, i) => t0.set(e.id, 0.45 + i * step));
     const lastIn = 0.45 + Math.max(0, order.length - 1) * step + FADE_IN;
     // reading time ~3 words/s; the full card repeats what earlier scenes showed, so it holds for a fixed time
-    const read = (final && mode === 'story' ? 4.5 : clamp(vis.reduce((s, e) => s + words(e), 0) / 3, 2, 7)) * pace;
+    const read = (final && mode === 'story' ? 4.5 : clamp(sub.elements.filter((e) => !e.hidden).reduce((s, e) => s + words(e), 0) / 3, 2, 7)) * pace;
     const dur = Math.max(3.4, lastIn + read + (final ? 1.2 : 0) + FADE_OUT);
     scenes.push({ name, sub, t0, dur, lastIn, read, final });
   };

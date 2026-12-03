@@ -210,7 +210,7 @@ function layoutScene(scene) {
 
 // ───── background (cached) ─────
 const bgCache = new Map();
-function bgKey(scene, scale) { const b = scene.bg; return [scene.template, scene.variant, scene.format, b.kind, b.color, b.asset, b.dim, scale].join('|'); }
+function bgKey(scene, scale) { const b = scene.bg; return [scene.template, scene.variant, scene.format, b.kind, b.color, b.asset, b.dim, scale, artReady(tplById(scene.template)) ? 1 : 0].join('|'); }
 function drawBackground(c, scene, scale) {
   if (scene.bg.kind === 'video') return drawVideoBackground(c, scene);
   const key = bgKey(scene, scale);
@@ -233,7 +233,7 @@ function drawBackground(c, scene, scale) {
       t.paint(x, W, H, p);
     }
     if (bgCache.size > 40) bgCache.delete(bgCache.keys().next().value);
-    if (scene.bg.kind !== 'image' || getImage(scene.assets[scene.bg.asset])) bgCache.set(key, cv);
+    if ((scene.bg.kind !== 'image' || getImage(scene.assets[scene.bg.asset])) && (scene.bg.kind !== 'template' || artReady(tplById(scene.template)))) bgCache.set(key, cv);
   }
   c.drawImage(cv, 0, 0, cv.width / scale, cv.height / scale);
 }

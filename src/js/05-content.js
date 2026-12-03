@@ -151,6 +151,7 @@ function makeScene(eventId, templateId, format = 'card') {
   const rows = SAMPLES[eventId] || SAMPLES.custom;
   const els = rows.map(([role, text]) => (role === 'divider' ? newDecorEl('divider', true) : newTextEl(role, text)));
   els.forEach((e) => styleForTemplate(e, t.id));
+  if (t.monogram) { const i = els.findIndex((e) => e.type === 'text' && e.role !== 'arabic'); els.splice(Math.max(0, i), 0, newDecorEl('monogram', true)); }
   if (!tplFormats(t).includes(format)) format = tplFormats(t)[0];
   return {
     v: 1, id: uid('p'), name: '', event: eventId, template: t.id, variant: 0, format,
