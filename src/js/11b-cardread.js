@@ -120,12 +120,7 @@ function cardReview(body) {
   body.appendChild(h(`<div><h2 id="m-card-title">Check the details</h2><p class="muted">This is what we read from your card. Correct anything that's wrong. Fields we couldn't find are marked; leave them empty to skip them.</p></div>`));
   if (c.onDevice) body.appendChild(h(`<p class="cr-warn">${icon('alert', 18)}<span>Read on this device. Please check every line against your card. Names in fancy script lettering often can't be read, so type them in if they're missing.</span></p>`));
   const wrap = h(`<div class="cr-review"></div>`);
-  const left = h(`<div class="cr-photos"></div>`);
-  CR.photos.forEach((p) => {
-    const im = new Image(); im.src = p; im.alt = 'Your card · tap to enlarge'; im.tabIndex = 0;
-    im.onclick = () => im.classList.toggle('big');
-    left.appendChild(im);
-  });
+  const left = cardViewer(CR.photos);
   const form = h(`<div class="cr-form"></div>`);
   wrap.append(left, form);
   body.appendChild(wrap);
@@ -264,4 +259,87 @@ function applyCard(c, base) {
   else { S.hist.reset(projectState()); go('editor'); }
   CR.photos = [];
   setTimeout(() => toast(S.pages.length > 1 ? `Made ${S.pages.length} pages from your card. Check each page.` : 'Filled in from your card. Check the wording.'), 300);
+}
+
+
+/** The card photo beside the fields: zoom with buttons, wheel, pinch or double-tap; drag to move. */
+function cardViewer(photos) {
+  const box = h(`<div class="cr-photos">
+    <div class="cr-view" tabindex="0" aria-label="Your card photo. Use plus and minus to zoom, drag to move."><img alt="Your card" draggable="false"></div>
+    <div class="cr-zoom">
+      <button class="icon-btn" data-z="out" aria-label="Zoom out"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+      <span class="cr-pct" aria-live="polite">100%</span>
+      <button class="icon-btn" data-z="in" aria-label="Zoom in">${icon('plus', 18)}</button>
+      <button class="btn ghost sm" data-z="fit">Fit</button>
+    </div>
+    <div class="cr-pick"></div>
+  </div>`);
+  const view = $('.cr-view', box), img = $('img', view), pct = $('.cr-pct', box);
+  let z = 1, x = 0, y = 0; // zoom and offset (px, relative to the fitted picture)
+  const clampPan = () => {
+    const w = view.clientWidth, hh = view.clientHeight;
+    const fw = img.clientWidth * z, fh = img.clientHeight * z;
+    const mx = Math.max(0, (fw - w) / 2), my = Math.max(0, (fh - hh) / 2);
+    x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y));
+  };
+  const draw = () => {
+    clampPan();
+    img.style.transform = `translate(${x}px, ${y}px) scale(${z})`;
+    pct.textContent = `${Math.round(z * 100)}%`;
+    view.classList.toggle('zoomed', z > 1.01);
+  };
+  /** Zoom to nz, keeping the point (cx, cy) in the view where it is. */
+  const zoomAt = (nz, cx, cy) => {
+    nz = Math.max(1, Math.min(6, nz));
+    const r = view.getBoundingClientRect();
+    const px = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), py = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+    x = px - ((px - x) * nz) / z; y = py - ((py - y) * nz) / z; z = nz;
+    draw();
+  };
+  $$('[data-z]', box).forEach((b) => (b.onclick = () => {
+    if (b.dataset.z === 'fit') { z = 1; x = y = 0; draw(); } else zoomAt(z * (b.dataset.z === 'in' ? 1.5 : 1 / 1.5));
+  }));
+  view.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(z * Math.exp(-e.deltaY * 0.0022), e.clientX, e.clientY); }, { passive: false });
+  let touchZoomAt = 0;
+  view.addEventListener('dblclick', (e) => { if (Date.now() - touchZoomAt > 600) zoomAt(z > 1.5 ? 1 : 2.5, e.clientX, e.clientY); });
+  view.onkeydown = (e) => {
+    const k = { '+': 1.5, '=': 1.5, '-': 1 / 1.5 }[e.key];
+    if (k) { e.preventDefault(); zoomAt(z * k); }
+    const d = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] }[e.key];
+    if (d && z > 1) { e.preventDefault(); x += d[0]; y += d[1]; draw(); }
+  };
+  // drag to move, two fingers to pinch
+  const pts = new Map(); let pinch = null, lastTap = 0;
+  view.onpointerdown = (e) => {
+    try { view.setPointerCapture(e.pointerId); } catch {}
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z }; }
+    if (e.pointerType === 'touch' && pts.size === 1) {
+      const now = Date.now();
+      if (now - lastTap < 300) { zoomAt(z > 1.5 ? 1 : 2.5, e.clientX, e.clientY); touchZoomAt = now; lastTap = 0; } else lastTap = now;
+    }
+  };
+  view.onpointermove = (e) => {
+    const p = pts.get(e.pointerId); if (!p) return;
+    if (pts.size === 2 && pinch) {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const [a, b] = [...pts.values()];
+      zoomAt(pinch.z * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.d), (a.x + b.x) / 2, (a.y + b.y) / 2);
+      return;
+    }
+    x += e.clientX - p.x; y += e.clientY - p.y; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); draw();
+  };
+  view.onpointerup = view.onpointercancel = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+  // several cards: small buttons to switch between them
+  const pick = $('.cr-pick', box);
+  const show = (i) => {
+    img.src = photos[i]; z = 1; x = y = 0; draw();
+    $$('button', pick).forEach((b, j) => b.classList.toggle('on', j === i));
+  };
+  if (photos.length > 1) photos.forEach((p, i) => {
+    const b = h(`<button aria-label="Card ${i + 1}"><img alt=""></button>`); $('img', b).src = p; b.onclick = () => show(i); pick.appendChild(b);
+  });
+  img.onload = draw;
+  show(0);
+  return box;
 }
