@@ -8,7 +8,7 @@ const CARD_TPL = {
   housewarming: 'house_sage', corporate: 'corporate_navy', custom: 'minimal_ivory',
 };
 const COUPLE_EVENTS = ['wedding', 'nikah', 'walima', 'engagement'];
-const CR = { photos: [], card: null, mode: 'new', ai: null }; // ai: Claude reading available on this site? // mode: 'new' project, or 'fill' the open one
+const CR = { photos: [], card: null, mode: 'new', ai: null, useAI: (() => { try { return localStorage.getItem('qi.cardAI') === '1'; } catch { return false; } })(), quality: 'accurate' }; // ai: Claude reading available on this site? // mode: 'new' project, or 'fill' the open one
 
 /** A phone photo shrunk to a sensible size for reading (long side 1600px, JPEG). */
 async function cardPhotoData(file) {
@@ -25,7 +25,7 @@ function openCardReader(mode = 'new') {
   cardStep('pick');
   if (CR.ai === null) {
     fetch('/api/read-card').then((r) => (r.ok ? r.json() : { ai: false })).catch(() => ({ ai: false }))
-      .then((x) => { CR.ai = !!x.ai; const sp = $('#m-card .cr-speed-wrap'); if (sp) sp.hidden = !CR.ai; const n = $('#m-card .cr-how'); if (n) n.textContent = howText(); });
+      .then((x) => { CR.ai = !!x.ai; if (CR.redrawAI) CR.redrawAI(); });
   }
   openModal('m-card');
 }
@@ -35,7 +35,7 @@ function cardStep(step) {
   body.innerHTML = '';
   if (step === 'pick') return cardPick(body);
   if (step === 'reading') {
-    body.appendChild(h(`<div class="cr-reading"><div class="spin" aria-hidden="true"></div><h2 class="cr-status" aria-live="polite">Reading your card…</h2><p class="muted">${CR.ai ? 'This takes about 10–20 seconds. Names, dates and places are copied exactly as printed.' : 'Reading happens on this device. It takes a few seconds per photo.'}</p></div>`));
+    body.appendChild(h(`<div class="cr-reading"><div class="spin" aria-hidden="true"></div><h2 class="cr-status" aria-live="polite">Reading your card…</h2><p class="muted">${aiOn() ? 'This takes about 10–20 seconds. Names, dates and places are copied exactly as printed.' : 'Reading happens on this device. It takes a few seconds per photo.'}</p></div>`));
     return;
   }
   if (step === 'review') return cardReview(body);
@@ -47,11 +47,20 @@ function cardPick(body) {
   const inp = $('input', drop);
   const thumbs = h(`<div class="cr-thumbs"></div>`);
   const err = h(`<p class="cr-err" role="alert" hidden></p>`);
-  const speedWrap = h(`<div class="cr-speed-wrap"><p class="field-label">Reading</p><div class="seg cr-speed" role="group" aria-label="Reading"><button data-q="accurate" class="on">Most accurate</button><button data-q="approximate">Faster</button></div></div>`);
-  speedWrap.hidden = !CR.ai;
-  const speed = $('.cr-speed', speedWrap);
-  let quality = 'accurate';
-  $$('button', speed).forEach((b) => (b.onclick = () => { quality = b.dataset.q; $$('button', speed).forEach((x) => x.classList.toggle('on', x === b)); }));
+  const aiBox = h(`<div class="cr-ai"><label class="check-row"><input type="checkbox"><span><b>Read with AI</b><small></small></span></label>
+    <div class="seg cr-speed" role="group" aria-label="AI reading"><button data-q="accurate">Most accurate</button><button data-q="approximate">Faster</button></div></div>`);
+  const aiIn = $('input', aiBox), speed = $('.cr-speed', aiBox);
+  const drawAI = () => {
+    aiIn.checked = aiOn(); aiIn.disabled = CR.ai === false;
+    $('small', aiBox).textContent = CR.ai === false ? "AI reading isn't switched on for this site yet."
+      : 'Better for names in fancy script lettering. Takes 10–20 seconds.';
+    speed.hidden = !aiOn();
+    $$('button', speed).forEach((b) => b.classList.toggle('on', b.dataset.q === CR.quality));
+    const n = $('.cr-how', body); if (n) n.textContent = howText();
+  };
+  CR.redrawAI = () => { if (aiBox.isConnected) drawAI(); };
+  aiIn.onchange = () => { CR.useAI = aiIn.checked; try { localStorage.setItem('qi.cardAI', CR.useAI ? '1' : '0'); } catch {} drawAI(); };
+  $$('button', speed).forEach((b) => (b.onclick = () => { CR.quality = b.dataset.q; drawAI(); }));
   const go = h(`<button class="btn primary lg block">${icon('wand', 18)}Read my card</button>`);
   const typeInstead = h(`<button class="btn ghost block">Type the details myself</button>`);
   const show = () => {
@@ -72,37 +81,48 @@ function cardPick(body) {
     }
     inp.value = ''; show();
   };
-  go.onclick = async () => {
-    cardStep('reading');
-    const status = (t) => { const el = $('#m-card .cr-status'); if (el) el.textContent = t; };
-    try {
-      let card = null;
-      if (CR.ai !== false) {
-        const res = await fetch('/api/read-card', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ images: CR.photos, quality }) }).catch(() => null);
-        const data = res ? await res.json().catch(() => ({})) : {};
-        if (res && res.ok && data.card) card = data.card;
-        else if (res && data.code !== 'no_key' && res.status !== 503 && res.status !== 404) throw new Error(data.error || "We couldn't read this card. Try a clearer photo, or type your details instead.");
-        else CR.ai = false; // no AI on this site: read on the device instead
-      }
-      if (!card) {
-        card = parseCardLines(await readOnDevice(CR.photos, status));
-        if (!card.functions.length && !card.hosts && !card.message && !card.person_name && !card.groom_name) {
-          throw new Error("We couldn't read the words on this card. Try a straight photo in good light, without glare, or type your details instead.");
-        }
-      }
-      CR.card = card;
-      cardStep('review');
-    } catch (e) {
-      cardStep('pick');
-      const m = $('#m-card-body .cr-err'); m.textContent = /fetch|network/i.test(e.message) ? 'No connection. Check your internet and try again.' : e.message; m.hidden = false;
-    }
-  };
+  go.onclick = () => runRead(aiOn(), 'pick');
   typeInstead.onclick = () => { closeModal('m-card'); if (CR.mode === 'new') { S.gal.event = ''; go_('events'); } };
-  body.append(drop, thumbs, err, speedWrap, go, typeInstead, h(`<p class="muted cr-small cr-how">${howText()}</p>`));
+  body.append(drop, thumbs, err, aiBox, go, typeInstead, h(`<p class="muted cr-small cr-how">${howText()}</p>`));
+  drawAI();
   show();
 }
 const go_ = (v) => go(v);
-const howText = () => (CR.ai ? 'Photos are sent to our AI only to read the words, and are not kept.' : 'Your photos are read on this device and are not uploaded.');
+const aiOn = () => CR.ai === true && CR.useAI;
+const howText = () => (aiOn() ? 'Photos are sent to our AI only to read the words, and are not kept.' : 'Your photos are read on this device and are not uploaded.');
+
+/** Reads the photos with Claude (useAI) or on the device, then shows the review. from: the step to go back to on failure. */
+async function runRead(useAI, from) {
+  const keep = CR.card;
+  cardStep('reading');
+  const status = (t) => { const el = $('#m-card .cr-status'); if (el) el.textContent = t; };
+  const fail = (msg) => {
+    if (from === 'review' && keep) { CR.card = keep; cardStep('review'); toast(msg); return; }
+    cardStep('pick');
+    const m = $('#m-card-body .cr-err'); m.textContent = msg; m.hidden = false;
+  };
+  try {
+    let card = null;
+    if (useAI) {
+      status('Reading your card with AI…');
+      const res = await fetch('/api/read-card', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ images: CR.photos, quality: CR.quality }) }).catch(() => null);
+      if (!res) return fail('No connection. Check your internet and try again.');
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.card) card = data.card;
+      else if (data.code === 'no_key') { CR.ai = false; return fail("AI reading isn't switched on for this site yet. Untick “Read with AI” to read on this device."); }
+      else return fail(data.error || "We couldn't read this card. Try a clearer photo, or type your details instead.");
+    } else {
+      card = parseCardLines(await readOnDevice(CR.photos, status));
+      if (!card.functions.length && !card.hosts && !card.message && !card.person_name && !card.groom_name) {
+        return fail("We couldn't read the words on this card. Try a straight photo in good light, without glare, or type your details instead.");
+      }
+    }
+    CR.card = card;
+    cardStep('review');
+  } catch (e) {
+    fail(/fetch|network/i.test(e.message) ? 'No connection. Check your internet and try again.' : e.message);
+  }
+}
 
 /** One editable field bound to an object key. */
 function crField(obj, key, label, opts = {}) {
@@ -118,7 +138,15 @@ function cardReview(body) {
   const c = CR.card;
   if (!c.functions.length) c.functions.push({ name: '', date: '', time: '', venue: '', address: '' });
   body.appendChild(h(`<div><h2 id="m-card-title">Check the details</h2><p class="muted">This is what we read from your card. Correct anything that's wrong. Fields we couldn't find are marked; leave them empty to skip them.</p></div>`));
-  if (c.onDevice) body.appendChild(h(`<p class="cr-warn">${icon('alert', 18)}<span>Read on this device. Please check every line against your card. Names in fancy script lettering often can't be read, so type them in if they're missing.</span></p>`));
+  if (c.onDevice) {
+    const warn = h(`<div class="cr-warn">${icon('alert', 18)}<span>Read on this device. Please check every line against your card. Names in fancy script lettering often can't be read, so type them in if they're missing.</span></div>`);
+    if (CR.ai) {
+      const again = h(`<button class="btn ghost sm">${icon('wand', 16)}Try AI reading</button>`);
+      again.onclick = () => { CR.useAI = true; try { localStorage.setItem('qi.cardAI', '1'); } catch {} runRead(true, 'review'); };
+      warn.appendChild(again);
+    }
+    body.appendChild(warn);
+  }
   const wrap = h(`<div class="cr-review"></div>`);
   const left = cardViewer(CR.photos);
   const form = h(`<div class="cr-form"></div>`);
