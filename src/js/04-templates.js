@@ -295,6 +295,7 @@ function styleForTemplate(el, templateId) {
   if (el.type !== 'text') return;
   const r = roleOf(templateId, el.role);
   el.fontKey = r.fontKey; el.weight = r.weight; el.ls = r.ls || 0; el.lh = r.lh; el.upper = !!r.upper;
+  if (el.role === 'date') el.block = r.block || false;
 }
 /** Design status: 'live' (in the gallery) or 'review' (only on the review page until approved). */
 const isLive = (t) => (t.status || 'live') === 'live';

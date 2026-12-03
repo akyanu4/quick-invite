@@ -263,6 +263,7 @@ O.vine = (c, pts, color, leafColor, lw = 2, seed = 5) => {
 
 /** Decorations a user can add from the Decor tab. Each draws inside a w×h box. */
 const DECOR = {
+  monogram: { label: 'Initials monogram', w: 230, h: 230, draw: () => {} }, // drawn by drawMonogram (needs the names)
   divider: { label: 'Divider', w: 520, h: 40, draw: (c, b, col) => O.divider(c, b.x + b.w / 2, b.y + b.h / 2, b.w, col, 2) },
   rosette: { label: 'Rosette', w: 150, h: 150, draw: (c, b, col) => O.rosette(c, b.x + b.w / 2, b.y + b.h / 2, b.w * 0.4, col) },
   crescent: { label: 'Crescent & star', w: 140, h: 140, draw: (c, b, col) => O.crescent(c, b.x + b.w * 0.45, b.y + b.h / 2, b.w * 0.36, col) },

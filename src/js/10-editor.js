@@ -197,6 +197,16 @@ function tabDetails(body) {
       timeEl.text = rest && !/^\d/.test(rest) ? `${t} ${rest}` : t; refresh(); renderTab();
     };
     body.appendChild(row);
+    if (dateEl) {
+      const ds = h(`<div class="field"><span>Date style</span><div class="seg fmt-seg"><button data-b="0">One line</button><button data-b="1">Block <small>MONTH | 13 | TIME</small></button><button data-b="stack">Block <small>DAY | MONTH 13 YEAR | TIME</small></button></div></div>`);
+      const cur = dateEl.block === 'stack' ? 'stack' : dateEl.block ? '1' : '0';
+      $$('button', ds).forEach((b) => { b.classList.toggle('on', b.dataset.b === cur); b.onclick = () => {
+        dateEl.block = b.dataset.b === 'stack' ? 'stack' : b.dataset.b === '1';
+        if (dateEl.block && !parseDate(dateEl.text)) toast('Pick a date above so the block can read the day and month.');
+        refresh(); renderTab();
+      }; });
+      body.appendChild(ds);
+    }
   }
   for (const el of s.elements) {
     if (el.type !== 'text') continue;
@@ -291,6 +301,11 @@ function tabText(body) {
       body.appendChild(wr);
     }
   } else if (el.type === 'decor') {
+    if (el.kind === 'monogram') {
+      const mi = h(`<label class="field"><span>Initials</span><input type="text" maxlength="9" placeholder="${esc(initialsOf(S.scene, { text: '' }) || 'A | F')}"><small>Leave empty to take them from the names. Use | between two initials.</small></label>`);
+      $('input', mi).value = el.text || ''; $('input', mi).oninput = (e) => { el.text = e.target.value; commit(); };
+      body.appendChild(mi);
+    }
     const cf = h(`<div class="field"><span>Colour</span></div>`); cf.appendChild(colorSwatches(el, (c) => { el.color = c; commit(); renderTab(); })); body.appendChild(cf);
     const sz = h(`<label class="field"><span>Size</span><input type="range" min="0.3" max="2.5" step="0.02"></label>`);
     $('input', sz).value = el.scale || 1; $('input', sz).oninput = (e) => { el.scale = +e.target.value; commit(); }; body.appendChild(sz);
@@ -519,11 +534,14 @@ function tabDecor(body) {
     const c = $('canvas', b).getContext('2d');
     const k2 = Math.min(110 / d.w, 90 / d.h);
     c.save(); c.translate(60 - (d.w * k2) / 2, 50 - (d.h * k2) / 2); c.scale(k2, k2);
-    d.draw(c, { x: 0, y: 0, w: d.w, h: d.h }, '#B08D4C'); c.restore();
+    if (k === 'monogram') drawMonogram(c, s, null, { x: 0, y: 0, w: d.w, h: d.h }, '#B08D4C'); else d.draw(c, { x: 0, y: 0, w: d.w, h: d.h }, '#B08D4C'); c.restore();
     b.onclick = () => {
-      const inFlow = k === 'divider';
+      const inFlow = k === 'divider' || k === 'monogram';
       const el = newDecorEl(k, inFlow);
-      if (!inFlow) {
+      if (k === 'monogram') { // sits at the top of the wording, after any Bismillah
+        const first = s.elements.findIndex((e) => e.type === 'text' && !e.hidden && e.role !== 'arabic');
+        s.elements.splice(first >= 0 ? first : 0, 0, el);
+      } else if (!inFlow) {
         const { W } = FORMATS[s.format], safe = safeRect(s.format);
         el.x = W / 2 - el.w / 2; el.y = safe.y + 10;
         s.elements.push(el);

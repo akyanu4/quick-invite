@@ -60,6 +60,7 @@ function wrapWords(c, words, maxW) {
 
 /** Wraps and fits one text element into maxW. Long words and long names shrink instead of clipping. */
 function layoutText(c, scene, el, maxW, fitScale = 1) {
+  if (el.role === 'date' && el.block) { const B = layoutDateBlock(c, scene, el, maxW, fitScale); if (B) return B; }
   const fam = resolveFont(scene, el);
   const isAr = ARABIC_RE.test(el.text);
   const fm = FONTS[fam] || {};
@@ -144,7 +145,12 @@ function layoutScene(scene) {
   // never let the column leave the safe area
   const x0 = Math.max(colR.x, safe.x), y0 = Math.max(colR.y, safe.y);
   colR = { x: x0, y: y0, w: Math.min(colR.x + colR.w, safe.x + safe.w) - x0, h: Math.min(colR.y + colR.h, safe.y + safe.h) - y0 };
-  const flow = scene.elements.filter((e) => e.auto && !e.hidden && (e.type === 'text' || e.type === 'photo' || (e.type === 'decor' && e.inFlow)));
+  // a date shown as a block carries the time inside it, so the time line steps out of the layout
+  for (const e of scene.elements) e._absorbed = false;
+  const blockDate = scene.elements.find((e) => e.role === 'date' && e.block && !e.hidden && parseDate(e.text));
+  const timeEl = blockDate && scene.elements.find((e) => e.role === 'time' && !e.hidden && e.text.trim());
+  if (timeEl) { timeEl._absorbed = true; timeEl._L = timeEl._box = timeEl._ink = null; }
+  const flow = scene.elements.filter((e) => e.auto && !e.hidden && !e._absorbed && (e.type === 'text' || e.type === 'photo' || (e.type === 'decor' && e.inFlow)));
   let f = 1, g = scene.spacing ?? 1, total = 0, items = [];
   for (let iter = 0; iter < 10; iter++) {
     items = flow.map((el) => {
@@ -180,7 +186,7 @@ function layoutScene(scene) {
   });
   // manually placed elements
   for (const el of scene.elements) {
-    if (flow.includes(el) || el.hidden) continue;
+    if (flow.includes(el) || el.hidden || el._absorbed) continue;
     if (el.type === 'text') {
       const L = layoutText(c, scene, el, el.w || colR.w, 1);
       el._L = L; el._box = { x: el.x, y: el.y, w: el.w || colR.w, h: L.h };
@@ -189,7 +195,7 @@ function layoutScene(scene) {
   }
   // ink boxes: where the letters actually are (used for overlap and contrast checks)
   for (const el of scene.elements) {
-    if (el.hidden || !el._box) continue;
+    if (el.hidden || el._absorbed || !el._box) continue;
     if (el.type !== 'text') { el._ink = { ...el._box }; continue; }
     const L = el._L, b = el._box, al = L.rtl && alignOf(scene, el) === 'left' ? 'right' : alignOf(scene, el);
     let minX = Infinity, maxX = -Infinity;
@@ -282,6 +288,13 @@ function drawText(c, scene, el) {
   c.fillStyle = col;
   if (el._shadow) { c.shadowColor = el._shadow; c.shadowBlur = 10; c.shadowOffsetY = 1; }
   for (const ln of L.lines) {
+    if (ln.parts) { // date block: several runs of type and two hairline rules
+      for (const pt of ln.parts) {
+        if (pt.rule) { c.save(); c.globalAlpha = 0.65; c.fillRect(ln.x + pt.dx, b.y + pt.dy, Math.max(1, pt.w), pt.h); c.restore(); continue; }
+        setFont(c, pt.fam, pt.weight, pt.size, pt.ls, false); c.fillText(pt.text, ln.x + pt.dx, b.y + pt.dy);
+      }
+      continue;
+    }
     setFont(c, ln.conn ? connFont(scene) : L.fam, ln.conn ? 400 : L.weight, ln.size, L.ls, L.rtl);
     c.fillText(ln.text, ln.x + ln.left, b.y + L.padTop + ln.top + ln.base);
   }
@@ -365,7 +378,8 @@ function drawNonText(c, scene, el, b) {
   if (el.type === 'photo') drawPhoto(c, scene, el, b);
   else if (el.type === 'decor') {
     const t = tplById(scene.template);
-    if (el.kind === 'divider' && t.divider) t.divider(c, b.x + b.w / 2, b.y + b.h / 2, b.w, decorColor(scene, el), paletteOf(t, scene.variant));
+    if (el.kind === 'monogram') drawMonogram(c, scene, el, b, decorColor(scene, el));
+    else if (el.kind === 'divider' && t.divider) t.divider(c, b.x + b.w / 2, b.y + b.h / 2, b.w, decorColor(scene, el), paletteOf(t, scene.variant));
     else { const d = DECOR[el.kind]; if (d) d.draw(c, b, decorColor(scene, el)); }
   }
   else if (el.type === 'media') { const src = mediaSource(scene, el.media); if (src) drawFit(c, src, b, false); }
@@ -406,4 +420,102 @@ function renderToCanvas(scene, width) {
   const cv = document.createElement('canvas'); cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
   paint(cv.getContext('2d'), scene, { scale });
   return cv;
+}
+
+
+// ───── date block: MONTH | 13 | TIME, with WEEKDAY · YEAR below ─────
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** Reads a typed date ("Saturday, 13 February 2027", "13/02/2027", "Feb 13, 2027"); null if it can't. */
+function parseDate(text) {
+  const t = String(text || '');
+  let month = -1, day = null;
+  const mm = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?/i);
+  if (mm) month = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(mm[1].toLowerCase());
+  const year = (t.match(/\b(19|20)\d{2}\b/) || [])[0] || '';
+  const num = t.match(/\b(\d{1,2})(?:st|nd|rd|th)?\b(?!\s*[:.]\d)/);
+  if (mm && num) day = +num[1];
+  if (!mm) { const d = t.match(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\b/); if (d) { day = +d[1]; month = +d[2] - 1; } }
+  if (month < 0 || !day || day > 31) return null;
+  const wd = (t.match(/\b(mon|tues|wednes|thurs|fri|satur|sun)day\b/i) || [])[0] || '';
+  return { day: String(day), month: MONTH_NAMES[month], year, weekday: wd };
+}
+function layoutDateBlock(c, scene, el, maxW, fitScale) {
+  const d = parseDate(el.text);
+  if (!d) return null;
+  const p = pairingOf(scene), r = roleOf(scene.template, 'date');
+  const dispFam = p.display, labFam = p.body, labW = FONTS[labFam]?.weights?.includes(400) ? 400 : 300;
+  const timeEl = scene.elements.find((e) => e.role === 'time' && !e.hidden && e.text.trim());
+  // style 'stack' (as on many luxury cards): WEEKDAY | MONTH / 29 / YEAR | TIME; default: MONTH | 29 | TIME, WEEKDAY · YEAR below
+  const stack = el.block === 'stack';
+  const left = stack ? (d.weekday || d.month).toUpperCase() : d.month.toUpperCase(), right = timeEl ? timeEl.text.toUpperCase().replace(/^(\d)/, 'AT $1') : '';
+  const bottom = stack ? '' : [d.weekday.toUpperCase(), d.year].filter(Boolean).join(' · ');
+  const above = stack && d.weekday ? d.month.toUpperCase() : '', below = stack ? d.year : '';
+  const base = r.size * (el.scale || 1) * fitScale;
+  /** A side label longer than the day number wraps onto two lines (split near the middle at a space or "·"). */
+  const split = (txt, maxw) => {
+    if (!txt || measure(c, txt) <= maxw) return [txt].filter(Boolean);
+    const words = txt.split(' '); let best = null;
+    for (let i = 1; i < words.length; i++) { const a = words.slice(0, i).join(' ').replace(/\s*·$/, ''), b = words.slice(i).join(' ').replace(/^·\s*/, ''); const w = Math.max(measure(c, a), measure(c, b)); if (!best || w < best.w) best = { a, b, w }; }
+    return best ? [best.a, best.b] : [txt];
+  };
+  let k = 1, out = null;
+  for (let pass = 0; pass < 8 && !out; pass++) {
+    const big = base * 2.3 * k, lab = Math.max(ROLES.time.min, base * 0.6 * k), ls = lab * 0.14, gap = lab * 0.95;
+    setFont(c, dispFam, 400, big, 0); const md = c.measureText(d.day), wd = measure(c, d.day);
+    const asc = md.actualBoundingBoxAscent || big * 0.72, desc = md.actualBoundingBoxDescent || 0;
+    setFont(c, labFam, labW, lab, ls);
+    const L = split(left, big * 1.7), R = split(right, big * 1.7);
+    const wl = Math.max(0, ...L.map((x) => measure(c, x))), wr = Math.max(0, ...R.map((x) => measure(c, x))), wb = bottom ? measure(c, bottom) : 0;
+    const wa = above ? measure(c, above) : 0, wbl = below ? measure(c, below) : 0, wc = Math.max(wd, wa, wbl);
+    const side = Math.max(wl, wr), total = side * 2 + gap * 4 + wc;
+    if (total > maxW && pass < 7) { k *= Math.max(0.6, (maxW / total) * 0.99); continue; }
+    const labAsc = c.measureText('M').actualBoundingBoxAscent || lab * 0.7, llh = lab * 1.45;
+    const topPad = above ? labAsc + lab * 0.55 : 0, botPad = below ? lab * 0.5 + labAsc : 0;
+    const dayBase = topPad + asc, mid = dayBase - asc / 2, ruleH = asc * 1.08 + topPad + botPad, ruleY = mid - (asc * 1.08) / 2 - topPad;
+    const parts = [];
+    const stackLines = (lines, xOf) => { const h0 = (lines.length - 1) * llh; lines.forEach((t, i) => parts.push({ text: t, fam: labFam, weight: labW, size: lab, ls, dx: xOf(measure(c, t)), dy: mid - h0 / 2 + i * llh + labAsc / 2 })); };
+    stackLines(L, (w) => side - w);
+    parts.push({ rule: true, dx: side + gap, dy: ruleY, w: Math.max(1, lab * 0.06), h: ruleH });
+    const cx0 = side + gap * 2;
+    parts.push({ text: d.day, fam: dispFam, weight: 400, size: big, ls: 0, dx: cx0 + (wc - wd) / 2, dy: dayBase });
+    if (above) parts.push({ text: above, fam: labFam, weight: labW, size: lab, ls, dx: cx0 + (wc - wa) / 2, dy: labAsc });
+    if (below) parts.push({ text: below, fam: labFam, weight: labW, size: lab, ls, dx: cx0 + (wc - wbl) / 2, dy: dayBase + desc + lab * 0.5 + labAsc });
+    parts.push({ rule: true, dx: side + gap * 3 + wc, dy: ruleY, w: Math.max(1, lab * 0.06), h: ruleH });
+    stackLines(R, () => side + gap * 4 + wc);
+    let h = Math.max(dayBase + desc + botPad, mid + ((Math.max(L.length, R.length) - 1) * llh) / 2 + lab * 0.4);
+    if (bottom) { const bb = h + lab * 0.85 + labAsc; parts.push({ text: bottom, fam: labFam, weight: labW, size: lab, ls, dx: (total - wb) / 2, dy: bb }); h = bb + lab * 0.3; }
+    out = { fam: labFam, weight: labW, ls, fs: lab, lines: [{ text: [left, d.day, right, bottom].join(' '), parts, w: total, left: 0, top: 0, base: 0, size: lab }], h, w: total, rtl: false, shrunk: k, minOk: lab >= ROLES.time.min * 0.999, padTop: 0, inkTop: 0, inkH: h, block: true };
+  }
+  return out;
+}
+
+// ───── monogram: the couple's initials in a ring ─────
+const NAME_PREFIX = /^(syed|syeda|sayed|mohammed|mohammad|muhammad|mohd|md|sheikh|shaikh|mir|mirza|hafiz|hafiza|dr|mr|mrs|ms|miss)\.?$/i;
+function initialsOf(scene, el) {
+  if (el && el.text && el.text.trim()) return el.text.trim().slice(0, 5);
+  const n = scene.elements.find((e) => e.role === 'names' && !e.hidden);
+  if (!n) return '';
+  const people = n.text.split(/\n|\s+&\s+|\s+and\s+|\s+weds\s+/i).map((s) => s.trim()).filter((s) => s && !/^(&|and|weds|with)$/i.test(s));
+  const ini = people.slice(0, 2).map((p) => { const w = p.split(/\s+/).filter((x) => !NAME_PREFIX.test(x)); return ((w[0] || p)[0] || '').toUpperCase(); });
+  return ini.join(' | ');
+}
+function drawMonogram(c, scene, el, b, col) {
+  const s = Math.min(b.w, b.h), cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = s * 0.42;
+  c.save(); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = Math.max(1.2, s * 0.008);
+  c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke();
+  c.lineWidth = Math.max(1, s * 0.004); c.beginPath(); c.arc(cx, cy, r * 0.9, 0, Math.PI * 2); c.stroke();
+  O.laurel(c, cx, cy + r * 0.04, r * 1.02, col, Math.max(1, s * 0.005));
+  const text = initialsOf(scene, el), fam = pairingOf(scene).display;
+  const parts = text.split('|').map((x) => x.trim()).filter(Boolean);
+  let size = r * 0.62;
+  setFont(c, fam, 400, size, 0);
+  const wOf = () => parts.reduce((a, p) => a + measure(c, p), 0) + (parts.length > 1 ? size * 0.7 : 0);
+  if (wOf() > r * 1.5) { size *= (r * 1.5) / wOf(); setFont(c, fam, 400, size, 0); }
+  const m = c.measureText('M'), asc = m.actualBoundingBoxAscent || size * 0.7, base = cy + asc / 2;
+  if (parts.length > 1) {
+    const w0 = measure(c, parts[0]), gap = size * 0.35;
+    c.fillText(parts[0], cx - gap - w0, base); c.fillText(parts[1], cx + gap, base);
+    c.fillRect(cx - Math.max(0.6, s * 0.003), cy - asc * 0.75, Math.max(1.2, s * 0.006), asc * 1.5);
+  } else if (parts.length) { const w = measure(c, parts[0]); c.fillText(parts[0], cx - w / 2, base); }
+  c.restore();
 }

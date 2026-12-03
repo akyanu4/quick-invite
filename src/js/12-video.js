@@ -24,7 +24,7 @@ function buildPlan(scene, mode = 'story', pace = 1) {
     if (!final && sub.elements.filter((e) => !e.hidden && e.type === 'decor' && e.inFlow).length && !sub.elements.some((e) => !e.hidden && e.type === 'text')) return;
     if (!sub.elements.some((e) => !e.hidden && e.type === 'text' && e.text.trim())) return;
     autoFixSilently(sub, final);
-    const vis = sub.elements.filter((e) => !e.hidden);
+    const vis = sub.elements.filter((e) => !e.hidden && !e._absorbed && e._box); // a time inside a date block appears with the date
     const order = vis.filter((e) => (e.type !== 'decor' || e.inFlow) && e.type !== 'media').sort((a, b) => a._box.y - b._box.y);
     const free = vis.filter((e) => (e.type === 'decor' && !e.inFlow) || e.type === 'media');
     const step = (final && mode === 'story' ? 0.3 : 0.55) * pace;
