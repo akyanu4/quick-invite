@@ -8,7 +8,7 @@ TEMPLATES.push(
   // 1 ── Royal Gold Palace: night sky, gold-leaf palace along the bottom with its reflection; text above.
   {
     id: 'royal_gold_palace', name: 'Royal Gold Palace', collection: 'Royal Indian', style: 'Royal palace', layout: 'Text above a palace skyline',
-    colors: ['gold', 'purple', 'black'], events: ['wedding', 'engagement', 'walima', 'anniversary'], premium: true, status: 'review',
+    colors: ['gold', 'purple', 'black'], events: ['wedding', 'engagement', 'walima', 'anniversary'], premium: true, status: 'live',
     fonts: { display: 'Cinzel', script: 'Great Vibes', body: 'Cormorant Garamond', serifBody: 'Cormorant Garamond' },
     roles: { pre: { ls: 5, weight: 500 }, names: { size: 126 }, message: { size: 38 }, address: { weight: 400, size: 30 }, time: { weight: 500 }, note: { weight: 500, size: 28 } },
     formats: ['card', 'story', 'post'], pairing: 'traditional',
@@ -38,7 +38,7 @@ TEMPLATES.push(
   // 2 ── Ivory Maharaja: ivory paper, a tall cusped Mughal arch in gold with pavilions on its shoulders.
   {
     id: 'ivory_maharaja', name: 'Ivory Maharaja', collection: 'Royal Indian', style: 'Royal ivory', layout: 'Text inside a cusped arch',
-    colors: ['ivory', 'gold'], events: ['wedding', 'nikah', 'walima', 'engagement', 'anniversary'], premium: true, status: 'review',
+    colors: ['ivory', 'gold'], events: ['wedding', 'nikah', 'walima', 'engagement', 'anniversary'], premium: true, status: 'live',
     fonts: { display: 'Cormorant Garamond', script: 'Pinyon Script', body: 'Montserrat', serifBody: 'Cormorant Garamond' },
     roles: { heading: { ls: 6, weight: 500 }, pre: { ls: 4, size: 24, weight: 400 }, time: { size: 24, ls: 3 }, address: { size: 26 }, note: { size: 24 }, message: { size: 38 } },
     formats: ['card', 'story', 'post'], pairing: 'royal',
@@ -66,7 +66,7 @@ TEMPLATES.push(
   // 3 ── Antique Gold Heritage: aged parchment, a large gold medallion crest, filigree brackets and bands.
   {
     id: 'antique_gold_heritage', name: 'Antique Gold Heritage', collection: 'Royal Indian', style: 'Heritage parchment', layout: 'Medallion crest over the text',
-    colors: ['gold', 'beige', 'ivory'], events: ['wedding', 'walima', 'engagement', 'anniversary', 'custom'], premium: false, status: 'review',
+    colors: ['gold', 'beige', 'ivory'], events: ['wedding', 'walima', 'engagement', 'anniversary', 'custom'], premium: false, status: 'live',
     fonts: { display: 'EB Garamond', script: 'Alex Brush', body: 'EB Garamond', serifBody: 'EB Garamond' },
     roles: { pre: { upper: false, ls: 1, size: 30, fontKey: 'serifBody' }, time: { upper: false, ls: 1, size: 30 }, heading: { ls: 5 }, names: { size: 124 }, address: { weight: 400, size: 29 }, note: { size: 27 } },
     formats: ROYAL_FORMATS, pairing: 'traditional',
@@ -95,7 +95,7 @@ TEMPLATES.push(
   // 4 ── Royal Burgundy: burgundy velvet, gold damask side panels between gold rules; text in the clear centre.
   {
     id: 'royal_burgundy', name: 'Royal Burgundy', collection: 'Royal Indian', style: 'Velvet & damask', layout: 'Centre column between damask panels',
-    colors: ['burgundy', 'gold', 'red'], events: ['wedding', 'engagement', 'walima', 'anniversary', 'nikah'], premium: true, status: 'review',
+    colors: ['burgundy', 'gold', 'red'], events: ['wedding', 'engagement', 'walima', 'anniversary', 'nikah'], premium: true, status: 'live',
     fonts: { display: 'Playfair Display', script: 'Great Vibes', body: 'Lato', serifBody: 'Playfair Display' },
     roles: { pre: { ls: 4, size: 24 }, heading: { ls: 3, weight: 400 }, message: { size: 34 }, date: { weight: 400 }, venue: { weight: 400 }, time: { size: 25 }, address: { weight: 400, size: 26 }, note: { size: 24 } },
     formats: ROYAL_FORMATS, pairing: 'modern',
@@ -128,7 +128,7 @@ TEMPLATES.push(
   // 5 ── Mughal Garden: marble-inlay side panels of flowering plants, cypress trees and a fountain basin.
   {
     id: 'mughal_garden', name: 'Mughal Garden', collection: 'Royal Indian', style: 'Mughal garden', layout: 'Inlay panels framing the text',
-    colors: ['ivory', 'green', 'pink'], events: ['wedding', 'walima', 'nikah', 'engagement', 'anniversary'], premium: false, status: 'review',
+    colors: ['ivory', 'green', 'pink'], events: ['wedding', 'walima', 'nikah', 'engagement', 'anniversary'], premium: false, status: 'live',
     fonts: { display: 'Cormorant Garamond', script: 'Allura', body: 'Lato', serifBody: 'Lora' },
     roles: { names: { size: 128 }, pre: { ls: 3, size: 25 }, message: { size: 33 }, time: { size: 25 }, address: { size: 26, weight: 400 }, note: { size: 24 }, heading: { weight: 500, ls: 4 } },
     formats: ROYAL_FORMATS, pairing: 'soft',
@@ -167,7 +167,7 @@ TEMPLATES.push(
   // 6 ── Champagne Luxury: champagne silk, a crystal chandelier hanging from the top; names in spaced capitals.
   {
     id: 'champagne_luxury', name: 'Champagne Luxury', collection: 'Royal Indian', style: 'Champagne luxury', layout: 'Chandelier above, airy text below',
-    colors: ['champagne', 'gold', 'ivory'], events: ['wedding', 'walima', 'engagement', 'anniversary', 'corporate'], premium: true, status: 'review',
+    colors: ['champagne', 'gold', 'ivory'], events: ['wedding', 'walima', 'engagement', 'anniversary', 'corporate'], premium: true, status: 'live',
     fonts: { display: 'Cormorant Garamond', script: 'Pinyon Script', body: 'Montserrat', serifBody: 'Cormorant Garamond' },
     roles: { names: { fontKey: 'display', size: 120, weight: 400, upper: true, ls: 7, lh: 1.25 }, pre: { ls: 5, size: 25, weight: 400 }, heading: { ls: 7, weight: 400 }, date: { weight: 400, ls: 1 }, time: { size: 25, ls: 4, weight: 400 }, address: { size: 26, weight: 300 }, note: { size: 25, weight: 400 }, message: { size: 36, weight: 400 } },
     formats: ROYAL_FORMATS, pairing: 'royal',
@@ -193,7 +193,7 @@ TEMPLATES.push(
   // 7 ── Peacock Elegance: peacock-blue silk, feathers fanning in from the right; text set left.
   {
     id: 'peacock_elegance', name: 'Peacock Elegance', collection: 'Royal Indian', style: 'Peacock', layout: 'Left-aligned text, feathers on the right',
-    colors: ['teal', 'blue', 'green', 'gold'], events: ['wedding', 'engagement', 'anniversary', 'birthday', 'custom'], premium: true, status: 'review', align: 'left',
+    colors: ['teal', 'blue', 'green', 'gold'], events: ['wedding', 'engagement', 'anniversary', 'birthday', 'custom'], premium: true, status: 'live', align: 'left',
     fonts: { display: 'Playfair Display', script: 'Allura', body: 'Montserrat', serifBody: 'Playfair Display' },
     roles: { names: { size: 124, lh: 1.05 }, pre: { ls: 4, size: 23 }, message: { size: 32 }, date: { weight: 400 }, venue: { weight: 400 }, time: { size: 23 }, address: { size: 25 }, note: { size: 23 }, heading: { weight: 400, ls: 4 } },
     formats: ROYAL_FORMATS, pairing: 'modern',
@@ -222,7 +222,7 @@ TEMPLATES.push(
   // 8 ── Royal Marigold: cream card hung with marigold garlands (a swag across the top, strands down the sides).
   {
     id: 'royal_marigold', name: 'Royal Marigold', collection: 'Royal Indian', style: 'Festive marigold', layout: 'Garland curtain with a maroon base band',
-    colors: ['orange', 'maroon', 'ivory'], events: ['wedding', 'engagement', 'birthday', 'housewarming', 'custom'], premium: false, status: 'review',
+    colors: ['orange', 'maroon', 'ivory'], events: ['wedding', 'engagement', 'birthday', 'housewarming', 'custom'], premium: false, status: 'live',
     fonts: { display: 'Cinzel', script: 'Great Vibes', body: 'Lora', serifBody: 'Lora' },
     roles: { names: { size: 122 }, pre: { ls: 4, size: 27, fontKey: 'display' }, message: { size: 32 }, time: { size: 27, fontKey: 'display', ls: 2 }, address: { size: 26, weight: 400 }, note: { size: 24 }, heading: { ls: 4 } },
     formats: ROYAL_FORMATS, pairing: 'traditional',
@@ -252,7 +252,7 @@ TEMPLATES.push(
   // 9 ── Palace Arch: a window onto a moonlit palace at dusk, set in a gold ogee arch; text below.
   {
     id: 'palace_arch', name: 'Palace Arch', collection: 'Royal Indian', style: 'Palace at dusk', layout: 'Arched window scene above the text',
-    colors: ['navy', 'gold', 'peach'], events: ['wedding', 'walima', 'nikah', 'engagement', 'anniversary'], premium: true, status: 'review',
+    colors: ['navy', 'gold', 'peach'], events: ['wedding', 'walima', 'nikah', 'engagement', 'anniversary'], premium: true, status: 'live',
     fonts: { display: 'Cinzel', script: 'Pinyon Script', body: 'Lato', serifBody: 'Cormorant Garamond' },
     roles: { names: { size: 118 }, pre: { ls: 4, size: 23 }, message: { size: 34 }, time: { size: 24 }, address: { size: 25 }, note: { size: 23 }, heading: { ls: 5 } },
     formats: ['card', 'story', 'post'], pairing: 'traditional',
@@ -286,7 +286,7 @@ TEMPLATES.push(
   // 10 ── Vintage Royal: engraved sepia print, crown crest and an oval cartouche framing the names.
   {
     id: 'vintage_royal', name: 'Vintage Royal', collection: 'Royal Indian', style: 'Vintage engraving', layout: 'Engraved frame under a crown crest',
-    colors: ['beige', 'gold', 'ivory'], events: ['wedding', 'anniversary', 'engagement', 'walima', 'corporate'], premium: false, status: 'review',
+    colors: ['beige', 'gold', 'ivory'], events: ['wedding', 'anniversary', 'engagement', 'walima', 'corporate'], premium: false, status: 'live',
     fonts: { display: 'Libre Baskerville', script: 'Alex Brush', body: 'Libre Baskerville', serifBody: 'Libre Baskerville' },
     roles: { names: { size: 118 }, pre: { size: 25, ls: 3 }, heading: { size: 36, ls: 4, weight: 400 }, message: { size: 30 }, date: { size: 36, weight: 400 }, time: { size: 25, ls: 2 }, venue: { size: 34, weight: 400 }, address: { size: 25, weight: 400 }, note: { size: 25 } },
     formats: ROYAL_FORMATS, pairing: 'classic',
