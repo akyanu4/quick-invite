@@ -20,12 +20,12 @@ Validation: every size × (sample wording, long names + long message + long addr
 | 8 | `royal_marigold` | Royal Marigold | Royal Indian | orange, maroon, ivory | Cinzel / Great Vibes / Lora | Garland curtain with a maroon base band | Card 5×7, Story 9:16, Post 4:5, Square 1:1 | Cream, Maroon, Haldi yellow | live | 8 | 96 | 0 |
 | 9 | `palace_arch` | Palace Arch | Royal Indian | navy, gold, peach | Cinzel / Pinyon Script / Lato | Arched window scene above the text | Card 5×7, Story 9:16, Post 4:5 | Dusk, Rose dawn, Emerald night | live | 6 | 100 | 0 |
 | 10 | `vintage_royal` | Vintage Royal | Royal Indian | beige, gold, ivory | Libre Baskerville / Alex Brush / Libre Baskerville | Engraved frame under a crown crest | Card 5×7, Story 9:16, Post 4:5, Square 1:1 | Sepia, Ink blue, Oxblood | live | 8 | 96 | 0 |
-| 11 | `emerald_arch_nikah` | Emerald Arch | Islamic & Nikah | emerald, gold, ivory | Cinzel / Great Vibes / Cormorant Garamond | Ivory arch panel in an emerald and gold jaali wall | Card 5×7, Story 9:16, Post 4:5 | Original | review | 6 | 96 | 0 |
-| 12 | `ivory_jasmine_arch` | Ivory Jasmine Arch | Islamic & Nikah | ivory, gold, white | Cormorant Garamond / Pinyon Script / Montserrat | Marble arch with roses, jasmine and lanterns | Card 5×7, Story 9:16, Post 4:5 | Original | review | 6 | 96 | 0 |
-| 13 | `black_velvet_roses` | Velvet Rose & Lantern | Islamic & Nikah | black, gold, burgundy, ivory | Cinzel / Great Vibes / EB Garamond | Ivory card on black velvet with roses and a lantern | Card 5×7, Story 9:16, Post 4:5 | Original | review | 6 | 96 | 0 |
-| 14 | `midnight_octagon` | Midnight Octagon | Islamic & Nikah | navy, gold, red, ivory | Playfair Display / Allura / Lato | Octagon card under a crescent moon | Card 5×7, Story 9:16, Post 4:5 | Original | review | 6 | 100 | 0 |
-| 15 | `watercolour_lanterns` | Watercolour Lanterns | Islamic & Nikah | pink, purple, ivory, gold | Lora / Alex Brush / Lato | Deckled paper with blush florals and lanterns | Card 5×7, Story 9:16, Post 4:5 | Original | review | 6 | 96 | 0 |
-| 16 | `pearl_crescent` | Pearl Crescent | Islamic & Nikah | white, ivory, gold | Cormorant Garamond / Pinyon Script / Montserrat | White panel under a hanging gold crescent | Card 5×7, Story 9:16, Post 4:5 | Original | review | 6 | 100 | 0 |
+| 11 | `emerald_arch_nikah` | Emerald Arch | Islamic & Nikah | emerald, gold, ivory | Cinzel / Great Vibes / Cormorant Garamond | Ivory arch panel in an emerald and gold jaali wall | Card 5×7, Story 9:16, Post 4:5 | Original | live | 6 | 96 | 0 |
+| 12 | `ivory_jasmine_arch` | Ivory Jasmine Arch | Islamic & Nikah | ivory, gold, white | Cormorant Garamond / Pinyon Script / Montserrat | Marble arch with roses, jasmine and lanterns | Card 5×7, Story 9:16, Post 4:5 | Original | live | 6 | 96 | 0 |
+| 13 | `black_velvet_roses` | Velvet Rose & Lantern | Islamic & Nikah | black, gold, burgundy, ivory | Cinzel / Great Vibes / EB Garamond | Ivory card on black velvet with roses and a lantern | Card 5×7, Story 9:16, Post 4:5 | Original | live | 6 | 96 | 0 |
+| 14 | `midnight_octagon` | Midnight Octagon | Islamic & Nikah | navy, gold, red, ivory | Playfair Display / Allura / Lato | Octagon card under a crescent moon | Card 5×7, Story 9:16, Post 4:5 | Original | live | 6 | 100 | 0 |
+| 15 | `watercolour_lanterns` | Watercolour Lanterns | Islamic & Nikah | pink, purple, ivory, gold | Lora / Alex Brush / Lato | Deckled paper with blush florals and lanterns | Card 5×7, Story 9:16, Post 4:5 | Original | live | 6 | 96 | 0 |
+| 16 | `pearl_crescent` | Pearl Crescent | Islamic & Nikah | white, ivory, gold | Cormorant Garamond / Pinyon Script / Montserrat | White panel under a hanging gold crescent | Card 5×7, Story 9:16, Post 4:5 | Original | live | 6 | 100 | 0 |
 
 Total new designs so far: 16 of 100.
 
@@ -34,7 +34,7 @@ Total new designs so far: 16 of 100.
 | Batch | Collection | Designs | State |
 |---|---|---|---|
 | 1 | Royal Indian | 10 | Approved 2026-12-02, live |
-| 2 | Islamic & Nikah | 6 of 10 (painted) | Built and checked; waiting for review |
+| 2 | Islamic & Nikah | 6 of 10 (painted) | 6 approved 2026-12-02, live; 4 to come |
 | 3 | Hyderabadi Heritage | 10 | Not started |
 | 4 | Minimalist Luxury | 10 | Not started |
 | 5 | Floral Romance | 10 | Not started |

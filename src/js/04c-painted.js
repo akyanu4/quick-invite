@@ -19,7 +19,7 @@ function artFit(W, H, iw = 1024, ih = 1536) { const k = Math.max(W / iw, H / ih)
 
 function painted(cfg) {
   return {
-    collection: 'Islamic & Nikah', premium: true, status: 'review', formats: ['card', 'story', 'post'], painted: true,
+    collection: 'Islamic & Nikah', premium: true, status: 'live', formats: ['card', 'story', 'post'], painted: true,
     variants: [{ name: 'Original', p: {} }],
     ...cfg,
     art: `media/art/${cfg.file}.jpg`,
