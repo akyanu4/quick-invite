@@ -8,5 +8,12 @@
     "build": "node build.mjs",
     "dev": "node build.mjs && npx --yes serve dist -l 3000"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "tesseract.js": "5.1.1",
+    "tesseract.js-core": "5.1.1",
+    "@tesseract.js-data/eng": "1.0.0"
+  }
 }

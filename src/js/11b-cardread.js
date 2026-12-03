@@ -8,7 +8,7 @@ const CARD_TPL = {
   housewarming: 'house_sage', corporate: 'corporate_navy', custom: 'minimal_ivory',
 };
 const COUPLE_EVENTS = ['wedding', 'nikah', 'walima', 'engagement'];
-const CR = { photos: [], card: null, mode: 'new' }; // mode: 'new' project, or 'fill' the open one
+const CR = { photos: [], card: null, mode: 'new', ai: null }; // ai: Claude reading available on this site? // mode: 'new' project, or 'fill' the open one
 
 /** A phone photo shrunk to a sensible size for reading (long side 1600px, JPEG). */
 async function cardPhotoData(file) {
@@ -23,6 +23,10 @@ async function cardPhotoData(file) {
 function openCardReader(mode = 'new') {
   CR.mode = mode; CR.card = null;
   cardStep('pick');
+  if (CR.ai === null) {
+    fetch('/api/read-card').then((r) => (r.ok ? r.json() : { ai: false })).catch(() => ({ ai: false }))
+      .then((x) => { CR.ai = !!x.ai; const sp = $('#m-card .cr-speed-wrap'); if (sp) sp.hidden = !CR.ai; const n = $('#m-card .cr-how'); if (n) n.textContent = howText(); });
+  }
   openModal('m-card');
 }
 
@@ -31,7 +35,7 @@ function cardStep(step) {
   body.innerHTML = '';
   if (step === 'pick') return cardPick(body);
   if (step === 'reading') {
-    body.appendChild(h(`<div class="cr-reading"><div class="spin" aria-hidden="true"></div><h2>Reading your card…</h2><p class="muted">This takes about 10–20 seconds. Names, dates and places are copied exactly as printed.</p></div>`));
+    body.appendChild(h(`<div class="cr-reading"><div class="spin" aria-hidden="true"></div><h2 class="cr-status" aria-live="polite">Reading your card…</h2><p class="muted">${CR.ai ? 'This takes about 10–20 seconds. Names, dates and places are copied exactly as printed.' : 'Reading happens on this device. It takes a few seconds per photo.'}</p></div>`));
     return;
   }
   if (step === 'review') return cardReview(body);
@@ -43,7 +47,9 @@ function cardPick(body) {
   const inp = $('input', drop);
   const thumbs = h(`<div class="cr-thumbs"></div>`);
   const err = h(`<p class="cr-err" role="alert" hidden></p>`);
-  const speed = h(`<div class="seg cr-speed" role="group" aria-label="Reading"><button data-q="accurate" class="on">Most accurate</button><button data-q="approximate">Faster</button></div>`);
+  const speedWrap = h(`<div class="cr-speed-wrap"><p class="field-label">Reading</p><div class="seg cr-speed" role="group" aria-label="Reading"><button data-q="accurate" class="on">Most accurate</button><button data-q="approximate">Faster</button></div></div>`);
+  speedWrap.hidden = !CR.ai;
+  const speed = $('.cr-speed', speedWrap);
   let quality = 'accurate';
   $$('button', speed).forEach((b) => (b.onclick = () => { quality = b.dataset.q; $$('button', speed).forEach((x) => x.classList.toggle('on', x === b)); }));
   const go = h(`<button class="btn primary lg block">${icon('wand', 18)}Read my card</button>`);
@@ -68,11 +74,23 @@ function cardPick(body) {
   };
   go.onclick = async () => {
     cardStep('reading');
+    const status = (t) => { const el = $('#m-card .cr-status'); if (el) el.textContent = t; };
     try {
-      const res = await fetch('/api/read-card', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ images: CR.photos, quality }) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.card) throw new Error(data.error || "We couldn't read this card. Try a clearer photo, or type your details instead.");
-      CR.card = data.card;
+      let card = null;
+      if (CR.ai !== false) {
+        const res = await fetch('/api/read-card', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ images: CR.photos, quality }) }).catch(() => null);
+        const data = res ? await res.json().catch(() => ({})) : {};
+        if (res && res.ok && data.card) card = data.card;
+        else if (res && data.code !== 'no_key' && res.status !== 503 && res.status !== 404) throw new Error(data.error || "We couldn't read this card. Try a clearer photo, or type your details instead.");
+        else CR.ai = false; // no AI on this site: read on the device instead
+      }
+      if (!card) {
+        card = parseCardLines(await readOnDevice(CR.photos, status));
+        if (!card.functions.length && !card.hosts && !card.message && !card.person_name && !card.groom_name) {
+          throw new Error("We couldn't read the words on this card. Try a straight photo in good light, without glare, or type your details instead.");
+        }
+      }
+      CR.card = card;
       cardStep('review');
     } catch (e) {
       cardStep('pick');
@@ -80,11 +98,11 @@ function cardPick(body) {
     }
   };
   typeInstead.onclick = () => { closeModal('m-card'); if (CR.mode === 'new') { S.gal.event = ''; go_('events'); } };
-  body.append(drop, thumbs, err, h(`<p class="field-label">Reading</p>`), speed, go, typeInstead,
-    h(`<p class="muted cr-small">Photos are sent to our AI only to read the words, and are not kept.</p>`));
+  body.append(drop, thumbs, err, speedWrap, go, typeInstead, h(`<p class="muted cr-small cr-how">${howText()}</p>`));
   show();
 }
 const go_ = (v) => go(v);
+const howText = () => (CR.ai ? 'Photos are sent to our AI only to read the words, and are not kept.' : 'Your photos are read on this device and are not uploaded.');
 
 /** One editable field bound to an object key. */
 function crField(obj, key, label, opts = {}) {
@@ -100,6 +118,7 @@ function cardReview(body) {
   const c = CR.card;
   if (!c.functions.length) c.functions.push({ name: '', date: '', time: '', venue: '', address: '' });
   body.appendChild(h(`<div><h2 id="m-card-title">Check the details</h2><p class="muted">This is what we read from your card. Correct anything that's wrong. Fields we couldn't find are marked; leave them empty to skip them.</p></div>`));
+  if (c.onDevice) body.appendChild(h(`<p class="cr-warn">${icon('alert', 18)}<span>Read on this device. Please check every line against your card. Names in fancy script lettering often can't be read, so type them in if they're missing.</span></p>`));
   const wrap = h(`<div class="cr-review"></div>`);
   const left = h(`<div class="cr-photos"></div>`);
   CR.photos.forEach((p) => {
@@ -126,7 +145,7 @@ function cardReview(body) {
         h(`<div class="two"></div>`),
       );
       const [r1, r2] = $$('.two', people);
-      r1.append(crField(c, 'groom_name', "Groom's name", { flag: true }), crField(c, 'bride_name', "Bride's name", { hint: 'Often not printed: leave empty to skip' }));
+      r1.append(crField(c, 'groom_name', "Groom's name", { flag: true }), crField(c, 'bride_name', "Bride's name", { flag: !!c.onDevice, hint: 'Leave empty if not printed' }));
       r2.append(crField(c, 'groom_parents', "Groom's parents", { hint: 'e.g. S/O Mr. Saleem Khan' }), crField(c, 'bride_parents', "Bride's parents", { hint: 'e.g. D/O Mr. Imran Hussain' }));
       const side = h(`<label class="field"><span>Name first</span><select><option value="groom">Groom's name first</option><option value="bride">Bride's name first</option></select></label>`);
       $('select', side).value = c.host_side; $('select', side).onchange = (e) => { c.host_side = e.target.value; };

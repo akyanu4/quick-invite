@@ -9,7 +9,7 @@ South Asian wedding styles.
 - Layout validation on every edit (overlaps, bounds, decorations, alignment, readable sizes, contrast against the real pixels,
   clipping, spacing, long names, safe margins), a 100-point score and one-tap fixes; critical problems block export
 - AI assistant (`/api/assist`, Claude) with a built-in rule-based fallback
-- Read a printed card (`/api/read-card`, Claude vision): upload up to 4 card photos, check the details it read, and get one page per function (same reading rules as the Quick Invitations worker)
+- Read a printed card (`/api/read-card`, Claude vision): upload up to 4 card photos, check the details it read, and get one page per function (same reading rules as the Quick Invitations worker). Without an API key, cards are read on the device instead (Tesseract, served from /vendor/tess): free and private, but names in script fonts usually need typing
 - Export PNG, JPG, print-ready 5×7 PDF, and a multi-scene video (MP4 where the browser supports it, otherwise WebM)
 - Share to WhatsApp / Instagram / Facebook through the phone's share sheet
 - **Pages**: an invitation can have several pages, each with its own text, background or animation, decorations and
@@ -44,6 +44,7 @@ src/js/01-util.js … 14-main.js
   10b-pagesbar      pages: add, copy, reorder, delete, page length
   11-assistant      AI assistant + fallback
   11b-cardread      card photo → review form → pages
+  11c-ocr           on-device card reading (Tesseract) + sorting lines into details
   12-video          scenes, animation, music, recording
   13-export         PNG/JPG/PDF and sharing
 media/              built-in animations and images + library.json (copied to dist/media by the build)

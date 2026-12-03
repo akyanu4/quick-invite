@@ -92,6 +92,11 @@ function jsonFromText(text) {
 
 const noForce = new Set(); // models that refuse a forced tool_choice
 
+/** Lets the studio know whether Claude reading is switched on (otherwise it reads on the device). */
+export function GET() {
+  return json({ ai: !!process.env.ANTHROPIC_API_KEY });
+}
+
 export async function POST(request) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return json({ error: 'Card reading is not switched on for this site yet. Please type your details instead.', code: 'no_key' }, 503);

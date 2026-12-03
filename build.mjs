@@ -22,5 +22,16 @@ const target = process.argv[2] || join(here, 'dist', 'index.html');
 mkdirSync(dirname(target), { recursive: true });
 writeFileSync(target, out);
 // built-in animations and images (media/library.json + files) are served next to the page
+// the on-device card reader (Tesseract, Apache-2.0) is served from our own site, loaded only when someone reads a card
+const tess = join(dirname(target), 'vendor', 'tess'), nm = join(here, 'node_modules');
+if (existsSync(join(nm, 'tesseract.js'))) {
+  mkdirSync(tess, { recursive: true });
+  for (const [from, to] of [
+    ['tesseract.js/dist/tesseract.min.js', 'tesseract.min.js'], ['tesseract.js/dist/worker.min.js', 'worker.min.js'],
+    ['tesseract.js-core/tesseract-core-lstm.wasm.js', 'tesseract-core-lstm.wasm.js'],
+    ['tesseract.js-core/tesseract-core-simd-lstm.wasm.js', 'tesseract-core-simd-lstm.wasm.js'],
+    ['@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz', 'eng.traineddata.gz'],
+  ]) cpSync(join(nm, from), join(tess, to));
+} else console.warn('note: run npm install to include the on-device card reader');
 if (existsSync(join(here, 'media'))) cpSync(join(here, 'media'), join(dirname(target), 'media'), { recursive: true });
 console.log(`studio.html: ${(out.length / 1024).toFixed(0)} KB from ${files.length} modules -> ${target}`);
