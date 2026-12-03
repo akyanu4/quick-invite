@@ -72,10 +72,12 @@ const RX = {
   blessing: /\b(blessings? of|almighty|inshallah|insha ?allah)\b/i,
 };
 const titleCase = (s) => (s === s.toUpperCase() ? s.toLowerCase().replace(/\b[a-z]/g, (m) => m.toUpperCase()).replace(/\b(Of|And|The|At|In|With|To)\b/g, (m) => m.toLowerCase()).replace(/^\w/, (m) => m.toUpperCase()).replace(/\b(Ii|Iii|Iv|Vi|Vii|Viii|Ix)\b/g, (m) => m.toUpperCase()) : s);
-const cleanLine = (t) => t.replace(/^\$\/[oO0]/, 'S/O').replace(/\s*[|¦]\s*/g, ' · ').replace(/\s+/g, ' ').replace(/^[^\w&'"(]+|[^\w.)'"!]+$/g, '').trim();
+const cleanLine = (t) => t.replace(/^\$\/[oO0]/, 'S/O').replace(/\s*[|¦]\s*/g, ' · ').replace(/\s+/g, ' ').replace(/^[^\w&'"(]+|[^\w&.)'"!]+$/g, '').trim();
 const looksLikeWords = (t) => {
   const letters = (t.match(/[a-z]/gi) || []).length;
-  return t.length && (RX.join.test(t) || (letters >= 3 && letters / t.replace(/\s/g, '').length > 0.6));
+  if (!t.length) return false;
+  if (RX.join.test(t) || ((RX.date.test(t) || RX.time.test(t)) && letters >= 2)) return true; // dates and times are mostly digits
+  return letters >= 3 && letters / t.replace(/\s/g, '').length > 0.6;
 };
 
 function parseCardLines(raw) {
@@ -140,8 +142,13 @@ function parseCardLines(raw) {
   // names: the remaining lines before the first function, split at "&" / "with"
   const couple = ['wedding', 'nikah', 'walima', 'engagement'].includes(card.event);
   if (couple) {
-    const groups = [[]];
+    let groups = [[]];
     for (const l of names) { if (RX.join.test(l.text)) groups.push([]); else groups[groups.length - 1].push(l); }
+    // no "&" read between two big full names: they are still two people
+    if (groups.length === 1) {
+      const big = groups[0].filter((l) => l.h >= tallest * 0.7 && l.text.trim().split(/\s+/).length >= 2);
+      if (big.length === 2) groups = big.map((l) => [l]);
+    }
     const pick = (g) => (g.length ? titleCase(g.sort((a, b) => b.h - a.h).slice(0, 2).sort((a, b) => a.i - b.i).map((l) => l.text).join(' ')) : '');
     const [a, b] = [pick(groups[0] || []), pick(groups[1] || [])];
     const first = card.host_side === 'bride' ? 'bride' : 'groom', second = first === 'bride' ? 'groom' : 'bride';
