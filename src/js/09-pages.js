@@ -1,10 +1,10 @@
 // ───────────────────────────── app state, routing, home, events, gallery, projects ─────────────────────────────
 const S = {
   view: 'home', event: '', scene: null, pages: [], page: 0, sel: null, tab: 'details', hist: new History(), report: null,
-  gal: { event: '', style: '', price: '', q: '' }, dirty: false,
+  gal: { event: '', style: '', price: '', q: '', col: '', colour: '' }, dirty: false,
 };
 
-const VIEWS = ['home', 'events', 'templates', 'videos', 'projects', 'editor'];
+const VIEWS = ['home', 'events', 'templates', 'videos', 'projects', 'editor', 'review'];
 function go(name) { if (location.hash !== '#' + name) location.hash = name; else route(); }
 function route() {
   let v = (location.hash || '#home').slice(1);
@@ -20,6 +20,7 @@ function route() {
   if (v === 'events') renderEvents();
   if (v === 'templates') renderGallery();
   if (v === 'projects') renderProjects();
+  if (v === 'review') renderReview();
   if (v === 'videos') showVideoApp();
   if (v === 'editor') enterEditor();
   if (v !== 'editor') window.scrollTo(0, 0);
@@ -34,9 +35,17 @@ function sampleScene(tid, event, variant = 0, format = 'card') {
   const s = makeScene(ev, tid, format); s.variant = variant;
   return s;
 }
-function queueThumb(canvas, tid, event, variant = 0, width = 300) {
-  thumbQueue.push({ canvas, tid, event, variant, width });
+function queueThumb(canvas, tid, event, variant = 0, width = 300, format = 'card') {
+  thumbQueue.push({ canvas, tid, event, variant, width, format });
   if (!thumbBusy) pumpThumbs();
+}
+// gallery previews are drawn only when they scroll near the screen (100+ designs)
+const thumbSeen = 'IntersectionObserver' in window ? new IntersectionObserver((list) => {
+  for (const en of list) if (en.isIntersecting) { thumbSeen.unobserve(en.target); const j = en.target._thumb; if (j) queueThumb(en.target, ...j); }
+}, { rootMargin: '600px 0px' }) : null;
+function lazyThumb(canvas, ...args) {
+  if (!thumbSeen) return queueThumb(canvas, ...args);
+  canvas._thumb = args; thumbSeen.observe(canvas);
 }
 function pumpThumbs() {
   thumbBusy = true;
@@ -44,7 +53,7 @@ function pumpThumbs() {
   const job = thumbQueue.shift();
   if (!job) { thumbBusy = false; return; }
   if (job.canvas.isConnected) {
-    const s = sampleScene(job.tid, job.event, job.variant);
+    const s = sampleScene(job.tid, job.event, job.variant, job.format || 'card');
     const { W, H } = FORMATS[s.format];
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const scale = (job.width * dpr) / W;
@@ -59,9 +68,9 @@ function tplCard(t, event) {
   const el = document.createElement('article');
   el.className = 'tcard';
   el.innerHTML = `<div class="pic" role="button" tabindex="0" aria-label="Preview ${esc(t.name)}"><canvas></canvas><span class="badge ${t.premium ? 'premium' : ''}">${t.premium ? icon('crown', 13) + 'Premium' : 'Free'}</span></div>
-    <div class="meta"><b>${esc(t.name)}</b><span>${esc(t.style)} · ${t.variants.length} colours</span></div>
+    <div class="meta"><b>${esc(t.name)}</b><span>${esc(t.collection || t.style)} · ${t.variants.length} colours</span></div>
     <div class="acts"><button class="btn ghost" data-a="preview">${icon('eye', 16)}Preview</button><button class="btn primary" data-a="custom">Customise</button></div>`;
-  queueThumb($('canvas', el), t.id, ev, 0, 260);
+  lazyThumb($('canvas', el), t.id, ev, 0, 260);
   const open = () => openTemplate(t.id, ev);
   $('.pic', el).addEventListener('click', open);
   $('.pic', el).addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
@@ -116,14 +125,20 @@ function renderGallery() {
     b.onclick = () => { S.gal.event = e.id; S.event = e.id || S.event; renderGallery(); };
     chips.appendChild(b);
   }
-  const styles = [...new Set(TEMPLATES.map((t) => t.style))];
+  const live = TEMPLATES.filter(isLive);
+  const styles = [...new Set(live.map((t) => t.style))];
   const sel = $('#gal-style');
   sel.innerHTML = '<option value="">All styles</option>' + styles.map((s) => `<option ${s === S.gal.style ? 'selected' : ''}>${esc(s)}</option>`).join('');
+  const cols = COLLECTIONS.filter((c) => live.some((t) => t.collection === c));
+  $('#gal-col').innerHTML = '<option value="">All collections</option>' + cols.map((c) => `<option ${c === S.gal.col ? 'selected' : ''}>${esc(c)}</option>`).join('');
+  const colours = COLOURS.filter((c) => live.some((t) => (t.colors || []).includes(c)));
+  $('#gal-colour').innerHTML = '<option value="">Any colour</option>' + colours.map((c) => `<option value="${c}" ${c === S.gal.colour ? 'selected' : ''}>${esc(c[0].toUpperCase() + c.slice(1))}</option>`).join('');
   $('#gal-price').value = S.gal.price;
   $('#gal-search').value = S.gal.q;
   const q = S.gal.q.trim().toLowerCase();
-  const list = TEMPLATES.filter((t) => (!ev || t.events.includes(ev)) && (!S.gal.style || t.style === S.gal.style) && (!S.gal.price || (S.gal.price === 'premium') === !!t.premium)
-    && (!q || [t.name, t.style, t.blurb, ...t.events, ...t.variants.map((v) => v.name)].join(' ').toLowerCase().includes(q)));
+  const list = live.filter((t) => (!ev || t.events.includes(ev)) && (!S.gal.style || t.style === S.gal.style) && (!S.gal.price || (S.gal.price === 'premium') === !!t.premium)
+    && (!S.gal.col || t.collection === S.gal.col) && (!S.gal.colour || (t.colors || []).includes(S.gal.colour))
+    && (!q || [t.name, t.style, t.blurb, t.collection, ...(t.colors || []), ...t.events, ...t.variants.map((v) => v.name)].join(' ').toLowerCase().includes(q)));
   const g = $('#gal-grid'); g.innerHTML = '';
   list.forEach((t) => g.appendChild(tplCard(t, ev)));
   $('#gal-empty').hidden = !!list.length;
@@ -146,8 +161,8 @@ function openTemplate(tid, ev) {
   const t = tplById(tid); let variant = 0;
   $('#m-tpl-title').textContent = t.name;
   $('#m-tpl-blurb').textContent = t.blurb;
-  const p = PAIRINGS[t.pairing];
-  $('#m-tpl-meta').innerHTML = `<dl class="kv"><dt>Style</dt><dd>${esc(t.style)}</dd><dt>Fonts</dt><dd>${esc(p.display)} · ${esc(p.script)} · ${esc(p.body)}</dd><dt>Suits</dt><dd>${t.events.map((e) => esc(eventById(e).label)).join(', ')}</dd><dt>Price</dt><dd>${t.premium ? 'Premium' : 'Free'}</dd></dl>`;
+  const p = t.fonts || PAIRINGS[t.pairing];
+  $('#m-tpl-meta').innerHTML = `<dl class="kv">${t.collection ? `<dt>Collection</dt><dd>${esc(t.collection)}</dd>` : ''}<dt>Style</dt><dd>${esc(t.style)}</dd><dt>Fonts</dt><dd>${esc(p.display)} · ${esc(p.script)} · ${esc(p.body)}</dd><dt>Suits</dt><dd>${t.events.map((e) => esc(eventById(e).label)).join(', ')}</dd><dt>Price</dt><dd>${t.premium ? 'Premium' : 'Free'}</dd></dl>`;
   const draw = () => {
     const s = sampleScene(tid, ev, variant);
     const cv = $('#tpl-big'); const W = 1080, scale = 520 * Math.min(2, devicePixelRatio || 1) / W;

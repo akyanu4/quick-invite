@@ -309,7 +309,7 @@ function tabDesign(body) {
   const s = S.scene, t = tplById(s.template);
   body.appendChild(h(`<h3>Design</h3>`));
   const thumbs = h(`<div class="thumbs"></div>`);
-  const order = [...TEMPLATES].sort((a, b) => (b.events.includes(s.event) ? 1 : 0) - (a.events.includes(s.event) ? 1 : 0));
+  const order = TEMPLATES.filter((x) => isLive(x) || x.id === s.template).sort((a, b) => (b.events.includes(s.event) ? 1 : 0) - (a.events.includes(s.event) ? 1 : 0));
   for (const tt of order) {
     const b = h(`<button class="${tt.id === s.template ? 'on' : ''}" title="${esc(tt.name)}" aria-label="${esc(tt.name)}"><canvas></canvas></button>`);
     queueThumb($('canvas', b), tt.id, s.event, 0, 90);
@@ -326,11 +326,18 @@ function tabDesign(body) {
     vs.appendChild(b);
   });
   body.appendChild(vs);
-  const fmt = h(`<div class="field" style="margin-top:14px"><span>Size${S.pages.length > 1 ? ' (all pages)' : ''}</span><div class="seg"><button data-f="card">Card 5×7 (print & WhatsApp)</button><button data-f="story">Story 9:16 (status & video)</button></div></div>`);
+  const fmts = tplFormats(t);
+  const fmt = h(`<div class="field" style="margin-top:14px"><span>Size${S.pages.length > 1 ? ' (all pages)' : ''}</span><div class="seg fmt-seg">${fmts.map((f) => `<button data-f="${f}">${esc(FORMATS[f].label)} <small>(${FORMAT_HINT[f]})</small></button>`).join('')}</div></div>`);
   $$('button', fmt).forEach((b) => { b.classList.toggle('on', b.dataset.f === s.format); b.onclick = () => { for (const pg of S.pages) { pg.format = b.dataset.f; pg.elements.forEach((e) => { if (e.type === 'text') e.auto = true; }); } fitStage(); refresh(); renderTab(); }; });
   body.appendChild(fmt);
   const pairs = h(`<div class="field"><span>Font pairing</span><div class="chips" style="flex-wrap:wrap"></div></div>`);
-  const cur = s.pairing || t.pairing;
+  const cur = s.pairing || (t.fonts ? '' : t.pairing);
+  if (t.fonts) {
+    const b = h(`<button class="chip ${!s.pairing ? 'on' : ''}" style="min-height:40px">This design's fonts</button>`);
+    b.title = `${t.fonts.display} + ${t.fonts.script} + ${t.fonts.body}`;
+    b.onclick = () => { s.pairing = null; s.elements.forEach((e) => { if (e.type === 'text') { e.font = null; styleForTemplate(e, s.template); } }); refresh(); renderTab(); };
+    $('.chips', pairs).appendChild(b);
+  }
   for (const [k, p] of Object.entries(PAIRINGS)) {
     const b = h(`<button class="chip ${k === cur ? 'on' : ''}" style="min-height:40px">${esc(p.label)}</button>`);
     b.title = `${p.display} + ${p.script} + ${p.body}`;

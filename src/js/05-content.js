@@ -150,6 +150,8 @@ function makeScene(eventId, templateId, format = 'card') {
   const t = tplById(templateId);
   const rows = SAMPLES[eventId] || SAMPLES.custom;
   const els = rows.map(([role, text]) => (role === 'divider' ? newDecorEl('divider', true) : newTextEl(role, text)));
+  els.forEach((e) => styleForTemplate(e, t.id));
+  if (!tplFormats(t).includes(format)) format = tplFormats(t)[0];
   return {
     v: 1, id: uid('p'), name: '', event: eventId, template: t.id, variant: 0, format,
     pairing: null, spacing: 1, bg: { kind: 'template', color: '#F8F4EC', asset: null, dim: 0.35 },
@@ -160,8 +162,9 @@ function makeScene(eventId, templateId, format = 'card') {
 /** Change design while keeping every word and photo the person entered. */
 function applyTemplate(scene, templateId, variant = 0) {
   scene.template = templateId; scene.variant = variant; scene.pairing = null;
+  const fm = tplFormats(tplById(templateId)); if (!fm.includes(scene.format)) scene.format = fm.includes('story') && scene.format !== 'card' ? 'story' : fm[0];
   if (scene.bg.kind !== 'image') scene.bg.kind = 'template';
-  for (const el of scene.elements) if (el.type === 'text') { el.font = null; el.color = 'auto'; el.align = 'auto'; el.auto = true; el.panel = false; }
+  for (const el of scene.elements) if (el.type === 'text') { el.font = null; el.color = 'auto'; el.align = 'auto'; el.auto = true; el.panel = false; styleForTemplate(el, templateId); }
     else { el.color = 'auto'; if (el.type === 'decor' && el.inFlow) el.auto = true; }
 }
 

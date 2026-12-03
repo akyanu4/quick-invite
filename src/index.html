@@ -133,7 +133,9 @@
       <div class="chips scroll" id="gal-events" role="group" aria-label="Occasion"></div>
       <div class="filter-row">
         <label class="search sm">${'search'}<input id="gal-search" type="search" placeholder="Search" autocomplete="off"></label>
+        <select id="gal-col" aria-label="Collection"></select>
         <select id="gal-style" aria-label="Style"></select>
+        <select id="gal-colour" aria-label="Colour"></select>
         <select id="gal-price" aria-label="Price"><option value="">Free and premium</option><option value="free">Free only</option><option value="premium">Premium only</option></select>
       </div>
     </div>
@@ -173,6 +175,20 @@
   </section>
 
   <!-- MY PROJECTS -->
+  <section class="view band" id="v-review" hidden>
+    <div class="rv-top">
+      <div><p class="steps-mini"><b>Design review</b> · approve new designs before they go live</p><h1>New designs</h1><p class="muted" id="rv-counts"></p></div>
+      <button class="btn primary" id="rv-copy">${'copy'}Copy summary</button>
+    </div>
+    <div class="filter-row rv-tools">
+      <div class="seg" id="rv-filter" role="group" aria-label="Show"><button data-f="waiting">Waiting</button><button data-f="approved">Approved</button><button data-f="changes">Needs changes</button><button data-f="all">All</button></div>
+      <select id="rv-col" aria-label="Collection"></select>
+      <label class="check-row"><input type="checkbox" id="rv-long"> Try long names and address</label>
+    </div>
+    <div id="rv-summary" class="note" hidden><p>Copy this and paste it into the chat:</p><textarea rows="6" readonly></textarea></div>
+    <div id="rv-list"></div>
+  </section>
+
   <section class="view band" id="v-projects" hidden>
     <h1>My invitations</h1>
     <p class="muted">Saved in this browser on this device.</p>

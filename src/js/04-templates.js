@@ -6,12 +6,19 @@
 const FORMATS = {
   card: { id: 'card', label: 'Card 5×7', W: 1080, H: 1512, pdf: [360, 504] },
   story: { id: 'story', label: 'Story 9:16', W: 1080, H: 1920, pdf: [288, 512] },
+  post: { id: 'post', label: 'Post 4:5', W: 1080, H: 1350, pdf: [288, 360] },
+  square: { id: 'square', label: 'Square 1:1', W: 1080, H: 1080, pdf: [360, 360] },
 };
+const FORMAT_HINT = { card: 'print & WhatsApp', story: 'status & video', post: 'Instagram post', square: 'square post' };
+/** Sizes a design was drawn and checked for (older designs: card and story). */
+const tplFormats = (t) => t.formats || ['card', 'story'];
 
 /** Safe area: margins every text element must stay inside (story leaves room for phone UI overlays). */
 function safeRect(fmt) {
   const { W, H } = FORMATS[fmt];
-  return fmt === 'story' ? { x: W * 0.07, y: H * 0.085, w: W * 0.86, h: H * 0.81 } : { x: W * 0.065, y: H * 0.05, w: W * 0.87, h: H * 0.9 };
+  if (fmt === 'story') return { x: W * 0.07, y: H * 0.085, w: W * 0.86, h: H * 0.81 };
+  if (fmt === 'square') return { x: W * 0.06, y: H * 0.06, w: W * 0.88, h: H * 0.88 };
+  return { x: W * 0.065, y: H * 0.05, w: W * 0.87, h: H * 0.9 };
 }
 
 const col = (W, H, x0, y0, x1, y1) => ({ x: W * x0, y: H * y0, w: W * (x1 - x0), h: H * (y1 - y0) });
@@ -278,4 +285,29 @@ const TEMPLATES = [
 ];
 
 const tplById = (id) => TEMPLATES.find((t) => t.id === id) || TEMPLATES[0];
+/** A text role as this design styles it: the design may change size, spacing, capitals, weight, font slot or colour. */
+function roleOf(templateId, role) {
+  const t = tplById(templateId);
+  return { ...(ROLES[role] || ROLES.custom), ...((t.roles || {})[role] || {}) };
+}
+/** Gives a text line this design's own styling (used when a design is first made or switched to). */
+function styleForTemplate(el, templateId) {
+  if (el.type !== 'text') return;
+  const r = roleOf(templateId, el.role);
+  el.fontKey = r.fontKey; el.weight = r.weight; el.ls = r.ls || 0; el.lh = r.lh; el.upper = !!r.upper;
+}
+/** Design status: 'live' (in the gallery) or 'review' (only on the review page until approved). */
+const isLive = (t) => (t.status || 'live') === 'live';
 function paletteOf(t, variant = 0) { return { ...t.p, ...((t.variants[variant] || {}).p || {}) }; }
+
+// ── catalog: collections and colour tags (new designs set these themselves) ──
+const COLLECTIONS = ['Royal Indian', 'Islamic & Nikah', 'Hyderabadi Heritage', 'Minimalist Luxury', 'Floral Romance', 'Modern Cinematic', 'Traditional Indian', 'Destination', 'Engagement & Celebrations', 'Contemporary Editorial', 'Family & Events'];
+const COLOURS = ['gold', 'ivory', 'champagne', 'emerald', 'green', 'burgundy', 'red', 'maroon', 'pink', 'peach', 'purple', 'blue', 'navy', 'teal', 'black', 'white', 'beige', 'orange'];
+const CLASSIC_TAGS = {
+  royal_nizami: ['Hyderabadi Heritage', 'emerald gold'], mughal_royal: ['Royal Indian', 'burgundy gold ivory'], traditional_indian: ['Traditional Indian', 'maroon ivory gold'],
+  modern_luxury: ['Modern Cinematic', 'navy gold'], minimal_ivory: ['Minimalist Luxury', 'ivory champagne'], floral_blush: ['Floral Romance', 'pink'],
+  emerald_lantern: ['Islamic & Nikah', 'emerald gold'], nikah_arch: ['Islamic & Nikah', 'emerald gold ivory'], walima_champagne: ['Hyderabadi Heritage', 'champagne ivory'],
+  engagement_rings: ['Engagement & Celebrations', 'ivory gold'], birthday_confetti: ['Family & Events', 'pink white'], anniversary_laurel: ['Engagement & Celebrations', 'navy gold'],
+  baby_clouds: ['Family & Events', 'blue white'], house_sage: ['Family & Events', 'green beige'], corporate_navy: ['Family & Events', 'navy white'],
+};
+for (const t of TEMPLATES) if (CLASSIC_TAGS[t.id]) { t.collection = t.collection || CLASSIC_TAGS[t.id][0]; t.colors = t.colors || CLASSIC_TAGS[t.id][1].split(' '); }

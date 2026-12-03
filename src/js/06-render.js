@@ -13,7 +13,11 @@ function loadSceneImages(scene) {
   return Promise.all(srcs.map((s) => new Promise((res) => { const im = new Image(); im.onload = im.onerror = () => { imgCache.set(s, im); res(); }; im.src = s; })));
 }
 
-const pairingOf = (scene) => PAIRINGS[scene.pairing || tplById(scene.template).pairing] || PAIRINGS.royal;
+const pairingOf = (scene) => {
+  if (scene.pairing) return PAIRINGS[scene.pairing] || PAIRINGS.royal;
+  const t = tplById(scene.template);
+  return t.fonts ? { label: 'Design', ...t.fonts } : PAIRINGS[t.pairing] || PAIRINGS.royal;
+};
 const CONNECTOR = /^(&|and|weds|with|×)$/i;
 const connFont = (scene) => { const p = pairingOf(scene); return FONTS[p.display]?.kind === 'serif' ? p.display : 'Cormorant Garamond'; };
 
@@ -32,7 +36,7 @@ function resolveFont(scene, el) {
 }
 
 function baseSize(scene, el, fam) {
-  const r = ROLES[el.role] || ROLES.custom;
+  const r = roleOf(scene.template, el.role);
   let s = r.size;
   const kind = FONTS[fam]?.kind;
   if (el.role === 'names' && kind !== 'script') s *= 0.72;
@@ -342,7 +346,7 @@ function resolveColors(scene) {
     if (panel) panel.a = Math.min(0.92, panel.a);
     el._panelColor = panel ? (panel.l > 0.5 ? `rgba(255,255,255,${panel.a})` : `rgba(10,10,10,${panel.a})`) : null;
     const need = needContrast(el);
-    const role = ROLES[el.role] || ROLES.custom;
+    const role = roleOf(scene.template, el.role);
     let chosen;
     if (el.color && el.color !== 'auto') chosen = el.color;
     else {
@@ -359,7 +363,11 @@ function resolveColors(scene) {
 
 function drawNonText(c, scene, el, b) {
   if (el.type === 'photo') drawPhoto(c, scene, el, b);
-  else if (el.type === 'decor') { const d = DECOR[el.kind]; if (d) d.draw(c, b, decorColor(scene, el)); }
+  else if (el.type === 'decor') {
+    const t = tplById(scene.template);
+    if (el.kind === 'divider' && t.divider) t.divider(c, b.x + b.w / 2, b.y + b.h / 2, b.w, decorColor(scene, el), paletteOf(t, scene.variant));
+    else { const d = DECOR[el.kind]; if (d) d.draw(c, b, decorColor(scene, el)); }
+  }
   else if (el.type === 'media') { const src = mediaSource(scene, el.media); if (src) drawFit(c, src, b, false); }
 }
 

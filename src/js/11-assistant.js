@@ -111,7 +111,7 @@ function localAssist(prompt, scene) {
   const islamic = /muslim|islamic|nikah|walima|bismillah|urdu|arabic|eid|nizami/.test(q) || ['nikah', 'walima'].includes(ev);
   const colors = Object.keys(COLOR_WORDS).filter((w) => new RegExp(`\\b${w}\\b`).test(q));
   const words = q.split(/[^a-z]+/).filter((w) => w.length > 2);
-  const ranked = TEMPLATES.map((t) => {
+  const ranked = TEMPLATES.filter(isLive).map((t) => {
     let sc = t.events.includes(ev) ? 4 : 0, why = [];
     const tags = TPL_TAGS[t.id] || '';
     const tagSet = new Set(tags.split(' '));
@@ -147,7 +147,7 @@ function localAssist(prompt, scene) {
 }
 
 async function askAssistant(prompt, scene) {
-  const catalog = TEMPLATES.map((t) => ({ id: t.id, name: t.name, style: t.style, events: t.events, variants: t.variants.map((v) => v.name), blurb: t.blurb }));
+  const catalog = TEMPLATES.filter(isLive).map((t) => ({ id: t.id, name: t.name, style: t.style, events: t.events, variants: t.variants.map((v) => v.name), blurb: t.blurb }));
   try {
     const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 15000);
     const res = await fetch('/api/assist', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt, event: scene?.event, catalog, pairings: Object.keys(PAIRINGS), current: scene ? { template: scene.template, texts: scene.elements.filter((e) => e.type === 'text').map((e) => ({ role: e.role, text: e.text })) } : null }), signal: ctl.signal });

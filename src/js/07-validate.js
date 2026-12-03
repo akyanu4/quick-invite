@@ -87,8 +87,8 @@ function validateScene(scene, opts = {}) {
     const flow = texts.filter((e) => e.auto);
     add(6, 'readability', 'critical', `The text doesn't fit the design (${Math.round(scene._fit.total - scene._fit.col.h)}px too tall). Shorten the message or use the taller 9:16 size.`, flow,
       canSplit && (bgTextArea(scene) || ((scene.spacing || 1) <= 0.7 && scene.format === 'story')) ? split
-        : () => { if ((scene.spacing || 1) > 0.7) scene.spacing = Math.max(0.6, (scene.spacing || 1) - 0.2); else if (scene.format === 'card' && !bgTextArea(scene)) { for (const pg of (S.pages && S.pages.includes(scene) ? S.pages : [scene])) pg.format = 'story'; } else flow.filter((e) => ['message', 'note', 'address'].includes(e.role)).forEach((e) => (e.scale = (e.scale || 1) * 0.92)); },
-      canSplit && (bgTextArea(scene) || ((scene.spacing || 1) <= 0.7 && scene.format === 'story')) ? 'Split into 2 pages' : (scene.spacing || 1) > 0.7 ? 'Tighten spacing' : scene.format === 'card' && !bgTextArea(scene) ? 'Switch to 9:16' : 'Reduce details');
+        : () => { if ((scene.spacing || 1) > 0.7) scene.spacing = Math.max(0.6, (scene.spacing || 1) - 0.2); else if (scene.format !== 'story' && tplFormats(tplById(scene.template)).includes('story') && !bgTextArea(scene)) { for (const pg of (S.pages && S.pages.includes(scene) ? S.pages : [scene])) { pg.format = 'story'; pg.elements.forEach((e) => { if (e.type === 'text') { e.panel = false; e.panelA = 0; } }); } } else flow.filter((e) => ['message', 'note', 'address'].includes(e.role)).forEach((e) => (e.scale = (e.scale || 1) * 0.92)); },
+      canSplit && (bgTextArea(scene) || ((scene.spacing || 1) <= 0.7 && scene.format === 'story')) ? 'Split into 2 pages' : (scene.spacing || 1) > 0.7 ? 'Tighten spacing' : scene.format !== 'story' && tplFormats(tplById(scene.template)).includes('story') && !bgTextArea(scene) ? 'Switch to 9:16' : 'Reduce details');
   }
   for (const e of texts) {
     if (e.role !== 'names' && FONTS[e._L.fam]?.kind === 'script' && e.text.split(/\s+/).length > 9)

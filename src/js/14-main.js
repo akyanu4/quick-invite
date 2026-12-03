@@ -15,6 +15,8 @@ function bind() {
   $('#stage').addEventListener('pointerdown', (e) => { if (e.target.id === 'stage' || e.target.id === 'cv') { S.sel = null; drawOverlay(); if (S.tab === 'text') renderTab(); } });
   $('#gal-search').addEventListener('input', debounce((e) => { S.gal.q = e.target.value; renderGallery(); }, 200));
   $('#gal-style').onchange = (e) => { S.gal.style = e.target.value; renderGallery(); };
+  $('#gal-col').onchange = (e) => { S.gal.col = e.target.value; renderGallery(); };
+  $('#gal-colour').onchange = (e) => { S.gal.colour = e.target.value; renderGallery(); };
   $('#gal-price').onchange = (e) => { S.gal.price = e.target.value; renderGallery(); };
   $('#home-search').addEventListener('keydown', (e) => { if (e.key === 'Enter') { S.gal.q = e.target.value; S.gal.event = ''; go('templates'); } });
   window.addEventListener('hashchange', route);
@@ -23,6 +25,7 @@ function bind() {
 
 async function main() {
   bind();
+  initReview();
   route();
   await loadFonts();
   bgCache.clear();
@@ -31,5 +34,5 @@ async function main() {
 }
 
 // test hooks for automated QA
-window.QI = { S, TEMPLATES, EVENTS, FORMATS, makeScene, applyTemplate, validateScene, autoFix, layoutScene, renderToCanvas, buildPlan, buildProjectPlan, checkPlan, addPage, switchPage, drawFrame, localAssist, makePdf, underlaySample, layoutScene2: layoutScene, resolveColors, startProject, newTextEl, openCardReader, applyCard, cardRows, readOnDevice, parseCardLines, prepareMedia, fontState, fontLoaded, setTab, refresh, go };
+window.QI = { O, TEMPLATES, FORMATS, tplFormats, paletteOf, isLive, roleOf, S, TEMPLATES, EVENTS, FORMATS, makeScene, applyTemplate, validateScene, autoFix, layoutScene, renderToCanvas, buildPlan, buildProjectPlan, checkPlan, addPage, switchPage, drawFrame, localAssist, makePdf, underlaySample, layoutScene2: layoutScene, resolveColors, startProject, newTextEl, openCardReader, applyCard, cardRows, readOnDevice, parseCardLines, prepareMedia, fontState, fontLoaded, setTab, refresh, go };
 main();

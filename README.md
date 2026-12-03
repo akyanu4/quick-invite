@@ -84,3 +84,10 @@ The AI route only runs on Vercel (or `vercel dev`); locally the studio uses its 
 
 The current library (from the AI-made set): 34 illustrated/animated backgrounds (17 animated MP4 loops, 720×1280,
 re-encoded without sound) and 10 transparent decorations (couples, doors, lantern, arch, rose corner, mehndi hand).
+
+## Design library (100 new designs, in batches)
+
+- New designs live in `src/js/04b-<collection>.js` (batch 1: `04b-royal-indian.js`); shared new ornaments in `src/js/03b-ornaments-royal.js`.
+- A design can set its own `fonts` (display / script / body), per-line `roles` styling, its own `divider`, the `formats` it was checked for (`card`, `story`, `post` 4:5, `square` 1:1), a `collection`, `colors` tags and a `layout` description.
+- New designs start with `status: 'review'`: they appear only on the review page (`/#review`), not in the gallery, editor list or AI suggestions. Approve them there, press **Copy summary**, and switch approved designs to `status: 'live'` (or remove the line).
+- `TEMPLATES.md` is the inventory, generated from the code with validation results.
