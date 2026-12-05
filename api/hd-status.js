@@ -1,0 +1,31 @@
+// GET /api/hd-status?id=…&t=…  — where an HD video order is: waiting, being made (with %), ready (with link) or failed.
+
+import { HttpError, fail, json, one, sha256 } from './_lib/hd.js';
+
+export async function GET(request) {
+  try {
+    const u = new URL(request.url);
+    const id = (u.searchParams.get('id') || '').slice(0, 40), t = (u.searchParams.get('t') || '').slice(0, 64);
+    if (!id || !t) throw new HttpError(400, 'Missing order number.');
+    const j = await one(
+      `SELECT id, token_hash, status, progress, video_url, seconds, error, created_at, finished_at,
+         (SELECT count(*)::int FROM hd_jobs p WHERE p.status = 'PENDING' AND p.created_at < hd_jobs.created_at) AS ahead,
+         (SELECT max(seen_at) FROM hd_workers) AS worker_seen
+       FROM hd_jobs WHERE id = $1`, [id]);
+    if (!j || !j.token_hash.split(' ').includes(sha256(t))) throw new HttpError(404, 'Order not found.');
+    const seen = j.worker_seen ? new Date(j.worker_seen).getTime() : 0;
+    return json({
+      id: j.id,
+      status: j.status,
+      progress: j.progress,
+      ahead: j.status === 'PENDING' ? j.ahead : 0,
+      video_url: j.status === 'COMPLETED' ? j.video_url : null,
+      seconds: j.seconds,
+      error: j.status === 'FAILED' ? j.error : null,
+      // the rendering PC checks in at least every few minutes while it is on
+      worker_online: Date.now() - seen < 20 * 60_000,
+    });
+  } catch (e) {
+    return fail(e);
+  }
+}

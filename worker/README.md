@@ -23,6 +23,23 @@ The studio's own **Video → Record** (in-browser recording) is unchanged; this 
 
 Chrome is found automatically (Chrome or Edge in the usual folders); otherwise pass `--chrome "C:\path\chrome.exe"`.
 
+## Run it as the HD worker (takes orders from the studio)
+
+1. Copy `worker\.env.example` to `worker\.env` and fill in `QI_API_URL`, `WORKER_SECRET` (same value as in Vercel)
+   and `CLOUDINARY_URL` (Cloudinary dashboard → API Keys; the Quick Invitations account is fine, videos go to the
+   `quick-invite/hd` folder).
+2. Test one order: `node worker.mjs --once`
+3. Keep it running: `node worker.mjs` (Ctrl+C hands the current order back to the queue). To start it with Windows and
+   restart it after a crash, install it as a service with NSSM:
+   ```
+   nssm install QuickInviteHD "C:\Program Files\nodejs\node.exe" "C:\invitation-renderer\quick-invite\worker\worker.mjs"
+   nssm set QuickInviteHD AppDirectory "C:\invitation-renderer\quick-invite\worker"
+   nssm set QuickInviteHD AppExit Default Restart
+   nssm start QuickInviteHD
+   ```
+It runs at lower priority than everything else (the Quick Invitations worker always wins the CPU), checks for orders
+every 15 minutes when idle and every 10 seconds for 5 minutes after an order. Logs: `worker\logs\worker.log`.
+
 ## Try it
 
 ```
@@ -54,6 +71,15 @@ Options: `--crf 20` `--maxrate 3.5M` `--preset medium` `--quality 0.95` `--chrom
 
 Video backgrounds are converted once into an every-frame-a-keyframe copy (`worker/cache/`) so Chrome can jump to any
 frame; that conversion happens on first use. Expect a home i5 without a graphics card to be 1.5–2× slower. Measure there first.
+
+## Tested (Dec 2026, cloud test machine)
+
+- Order from the studio's "Get HD video" button → queued → claimed → rendered → uploaded → "HD video ready" with Download/WhatsApp, no page errors.
+- Worker killed mid-render (power cut): the order goes back to the queue when heartbeats stop (3 min) and is made on the next run.
+- Worker stopped with Ctrl+C: the order is handed back at once and the restart does not use up one of its 3 attempts.
+- Duplicate order of the same design within 10 minutes returns the same order; a second PC cannot complete another PC's order;
+  requests without the worker secret are refused; links to outside files and non-9:16 designs are refused.
+- The studio's own "Create video file" recording still works unchanged.
 
 ## Known limits (pilot)
 

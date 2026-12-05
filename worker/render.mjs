@@ -137,7 +137,7 @@ export async function renderVideo(manifest, outFile, opts = {}, onProgress = () 
     if (manifest.sample) manifest = { ...manifest, pages: await page.evaluate(buildSample, manifest.sample) };
     for (const [k, v] of await seekableCopies(dist, libVideos(manifest), ffmpeg, opts.cache || join(here, 'cache'))) swap.set(k, v);
     const info = await page.evaluate((m) => window.QI_RENDER.load(m), manifest);
-    if (!info.ok && !opts.force) throw new Error('The design has problems that must be fixed first:\n- ' + info.critical.join('\n- '));
+    if (!info.ok && !opts.force) { const e = new Error('The design has problems that must be fixed first:\n- ' + info.critical.join('\n- ')); e.designProblem = true; throw e; }
     const audio = manifest.music === 'none' ? null : await page.evaluate(() => window.QI_RENDER.audio());
     const wav = audio ? join(work, 'music.wav') : null;
     if (audio) writeFileSync(wav, Buffer.from(audio, 'base64'));
@@ -156,6 +156,7 @@ export async function renderVideo(manifest, outFile, opts = {}, onProgress = () 
       const b64 = await page.evaluate(([n, q]) => window.QI_RENDER.frame(n, q), [i, quality]);
       if (!ff.stdin.write(Buffer.from(b64, 'base64'))) await new Promise((ok) => ff.stdin.once('drain', ok));
       onProgress(i + 1, info.frames);
+      if (opts.shouldStop && opts.shouldStop()) { ff.kill(); const e = new Error('Stopped'); e.stopped = true; throw e; }
     }
     ff.stdin.end();
     await ffDone;

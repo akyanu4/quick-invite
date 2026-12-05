@@ -202,6 +202,7 @@ function openVideo() {
   };
   $('#v-play').onclick = () => (V.playing ? pauseVideo() : playVideo());
   $('#v-record').onclick = recordVideo;
+  hdInit();
   $('#m-video').addEventListener('closed', () => pauseVideo(), { once: true });
   rebuildVideo();
 }
@@ -220,6 +221,7 @@ function rebuildVideo() {
   const score = Math.round(q.scenes.reduce((s, x) => s + x.score, 0) / q.scenes.length);
   $('#v-checks').innerHTML = `<p class="note" style="margin-top:12px"><b>${S.pages.length > 1 ? S.pages.length + ' pages' : q.scenes.length + ' scene' + (q.scenes.length > 1 ? 's' : '')} · ${fmtTime(V.plan.total)}</b> · average layout score ${score}</p>` + q.scenes.map((s) => `<div class="issue ${s.critical.length ? 'critical' : s.warn.length ? 'warn' : 'info'}" style="grid-template-columns:auto 1fr auto">${icon(s.critical.length || s.warn.length ? 'alert' : 'check', 16)}<span><b>${esc(s.name)}</b> · ${s.dur.toFixed(1)}s${s.critical.length ? '<br>' + s.critical.map(esc).join('<br>') : ''}${s.warn.length ? '<br>' + s.warn.map(esc).join('<br>') : ''}</span><b>${s.score}</b></div>`).join('');
   $('#v-record').disabled = !q.ok;
+  $('#v-hd').disabled = !q.ok;
   if (!q.ok) $('#v-checks').insertAdjacentHTML('beforeend', '<p class="note">Fix the problems above in the editor (Check tab) to enable the video.</p>');
 }
 

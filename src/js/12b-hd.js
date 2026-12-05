@@ -1,0 +1,143 @@
+// ───────────────────────────── HD video (made on the studio's rendering PC) ─────────────────────────────
+// A second way to get the video, next to "Create video file" (in-browser recording, unchanged).
+// The design is sent to /api/hd-order; the rendering PC draws it frame by frame with this same code and returns an
+// MP4 (H.264, 1080×1920). Orders are remembered in this browser so people can close the page and come back.
+
+const HD = { key: 'quickinvite.hd.v1', timer: 0, busy: false };
+
+function hdOrders() { try { return JSON.parse(localStorage.getItem(HD.key) || '[]'); } catch { return []; } }
+function hdSave(list) { try { localStorage.setItem(HD.key, JSON.stringify(list.slice(0, 12))); } catch {} }
+
+function hdManifest() {
+  return { pages: S.pages.map(clean), mode: S.pages.length > 1 ? 'story' : V.mode, pace: V.pace, music: V.music === 'none' ? 'none' : 'pad' };
+}
+
+/** Wires the HD part of the Video window. Called each time the window opens. */
+function hdInit() {
+  const box = $('#v-hd-box'), btn = $('#v-hd');
+  btn.onclick = () => hdForm(box);
+  hdRenderList();
+  hdPoll();
+  $('#m-video').addEventListener('closed', () => { clearTimeout(HD.timer); HD.timer = 0; }, { once: true });
+}
+
+function hdForm(box) {
+  if (!V.check?.ok) { toast('Fix the problems shown above first (Check tab in the editor).', 'bad'); return; }
+  const usesOwnVideo = S.pages.some((p) => Object.values(p.media || {}).some((m) => m.src.startsWith('idb:')));
+  if (usesOwnVideo) { box.innerHTML = `<p class="gate bad">Your own uploaded animations can't be made in HD yet. Please choose an animation from the library, or use "Create video file".</p>`; return; }
+  // HD videos are phone-screen size (9:16, 1080×1920), the size WhatsApp shows full screen
+  if (S.pages.some((p) => p.format !== 'story')) {
+    const ok = S.pages.every((p) => tplFormats(tplById(p.template)).includes('story'));
+    box.innerHTML = ok
+      ? `<p class="gate">HD videos are made in phone size (Story 9:16), so they fill the screen on WhatsApp. Your design is ${esc(FORMATS[S.scene.format].label)}.</p><button class="btn primary block" id="hd-story">Switch to Story 9:16 and check it</button>`
+      : `<p class="gate bad">This design has no phone-size (9:16) version, so it can't be made in HD. Use "Create video file", or pick another design.</p>`;
+    const b = $('#hd-story');
+    if (b) b.onclick = () => {
+      for (const pg of S.pages) { pg.format = 'story'; pg.elements.forEach((e) => { if (e.type === 'text') e.auto = true; }); }
+      if (typeof fitStage === 'function') fitStage();
+      refresh(); rebuildVideo(); box.innerHTML = '';
+      toast(V.check?.ok ? 'Switched to Story 9:16. Play the preview, then press "Get HD video" again.' : 'Switched to Story 9:16. Fix the problems shown, then press "Get HD video" again.');
+    };
+    return;
+  }
+  const me = (() => { try { return JSON.parse(localStorage.getItem('quickinvite.hd.me') || '{}'); } catch { return {}; } })();
+  box.innerHTML = `<div class="hd-form">
+    <p class="note" style="margin-top:12px">${icon('crown', 16)} <b>HD video</b>: a sharp MP4 made on our studio computer, the same as the preview. It usually takes a few minutes. You can close this page and come back here to download it.${V.music === 'upload' ? '<br><b>Note:</b> HD videos use the built-in music for now.' : ''}</p>
+    <label class="field"><span>Your name</span><input type="text" id="hd-name" maxlength="60" autocomplete="name" value="${esc(me.name || '')}"></label>
+    <label class="field"><span>Mobile number</span><input type="text" id="hd-phone" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="+91 98765 43210" value="${esc(me.phone || '')}"></label>
+    <button class="btn primary block" id="hd-send">${icon('video', 18)}Send for HD video</button>
+  </div>`;
+  $('#hd-send').onclick = () => hdSend(box);
+}
+
+async function hdSend(box) {
+  if (HD.busy) return;
+  const name = $('#hd-name').value.trim(), phone = $('#hd-phone').value.trim();
+  if (!name) return toast('Enter your name.', 'bad');
+  if (phone.replace(/\D/g, '').length < 10) return toast('Enter a valid mobile number.', 'bad');
+  HD.busy = true; $('#hd-send').disabled = true;
+  try {
+    const r = await fetch('/api/hd-order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, phone, manifest: hdManifest() }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'The order could not be sent. Please try again.');
+    try { localStorage.setItem('quickinvite.hd.me', JSON.stringify({ name, phone })); } catch {}
+    const list = hdOrders().filter((o) => o.id !== j.id);
+    list.unshift({ id: j.id, token: j.token, title: sceneTitle(S.pages[0]), at: Date.now(), status: 'PENDING' });
+    hdSave(list);
+    box.innerHTML = '';
+    toast(j.duplicate ? 'This video was already ordered. Showing it below.' : 'Sent. Your HD video is in the queue.');
+    hdRenderList(); hdPoll(true);
+  } catch (e) {
+    toast(e.message, 'bad');
+    const b = $('#hd-send'); if (b) b.disabled = false;
+  } finally { HD.busy = false; }
+}
+
+function hdRow(o) {
+  const t = `<b>${esc(o.title || 'Invitation')}</b>`;
+  if (o.status === 'COMPLETED' && o.video_url) {
+    return `<div class="issue info hd-row" style="grid-template-columns:auto 1fr">${icon('check', 16)}<span>${t} · HD video ready${o.seconds ? ` (${Math.round(o.seconds)} s)` : ''}
+      <span class="share-row" style="margin-top:8px"><button class="btn primary sm" data-hd-dl="${esc(o.id)}">${icon('download', 16)}Download</button>
+      <button class="btn ghost sm" data-hd-wa="${esc(o.id)}">${icon('whatsapp', 16)}WhatsApp</button>
+      <a class="btn ghost sm" href="${esc(o.video_url)}" target="_blank" rel="noopener">${icon('play', 16)}Open</a></span></span></div>`;
+  }
+  if (o.status === 'FAILED') return `<div class="issue critical hd-row" style="grid-template-columns:auto 1fr">${icon('alert', 16)}<span>${t} · could not be made.${o.error ? '<br>' + esc(o.error) : ''}</span></div>`;
+  if (o.status === 'PROCESSING') {
+    return `<div class="issue warn hd-row" style="grid-template-columns:auto 1fr">${icon('video', 16)}<span>${t} · being made… ${o.progress || 0}%
+      <span style="display:block;height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden"><i style="display:block;height:100%;width:${o.progress || 0}%;background:var(--emerald)"></i></span></span></div>`;
+  }
+  const where = o.ahead ? `${o.ahead} video${o.ahead > 1 ? 's' : ''} ahead of yours` : 'next in line';
+  const off = o.worker_online === false ? '<br>The studio computer is off right now; your video starts as soon as it is back on. It will not be lost.' : '';
+  return `<div class="issue info hd-row" style="grid-template-columns:auto 1fr">${icon('video', 16)}<span>${t} · in the queue (${where})${off}</span></div>`;
+}
+
+function hdRenderList() {
+  const el = $('#v-hd-list'); if (!el) return;
+  const list = hdOrders();
+  el.innerHTML = list.length ? `<p class="muted" style="font-size:13px;margin:14px 0 6px"><b>Your HD videos</b></p>` + list.map(hdRow).join('') : '';
+  $$('[data-hd-dl]', el).forEach((b) => (b.onclick = () => hdDownload(b.dataset.hdDl, b)));
+  $$('[data-hd-wa]', el).forEach((b) => (b.onclick = () => hdShare(b.dataset.hdWa, b)));
+}
+
+async function hdFetchBlob(o, btn) {
+  btn.disabled = true;
+  try { const r = await fetch(o.video_url); if (!r.ok) throw 0; return await r.blob(); }
+  catch { return null; } finally { btn.disabled = false; }
+}
+async function hdDownload(id, btn) {
+  const o = hdOrders().find((x) => x.id === id); if (!o) return;
+  const blob = await hdFetchBlob(o, btn);
+  const name = `${slug(o.title)}-invitation-hd.mp4`;
+  if (!blob || !downloadBlob(new Blob([blob], { type: 'video/mp4' }), name)) window.open(o.video_url, '_blank', 'noopener');
+}
+async function hdShare(id, btn) {
+  const o = hdOrders().find((x) => x.id === id); if (!o) return;
+  const blob = await hdFetchBlob(o, btn);
+  if (blob) {
+    const file = new File([blob], `${slug(o.title)}-invitation-hd.mp4`, { type: 'video/mp4' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: o.title }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  }
+  window.open('https://wa.me/?text=' + encodeURIComponent(`${o.title || 'Our invitation'}\n${o.video_url}`), '_blank', 'noopener');
+}
+
+/** Asks the server about unfinished orders: every 8 s while the Video window is open. */
+async function hdPoll(now = false) {
+  clearTimeout(HD.timer);
+  const open = hdOrders().filter((o) => !['COMPLETED', 'FAILED'].includes(o.status));
+  if (!open.length || $('#m-video').hidden) return;
+  if (!now) {
+    const list = hdOrders();
+    await Promise.all(open.map(async (o) => {
+      try {
+        const r = await fetch(`/api/hd-status?id=${encodeURIComponent(o.id)}&t=${encodeURIComponent(o.token)}`);
+        const j = await r.json();
+        const x = list.find((y) => y.id === o.id);
+        if (r.status === 404) { x.status = 'FAILED'; x.error = 'This order was not found.'; return; }
+        if (r.ok) Object.assign(x, { status: j.status, progress: j.progress, ahead: j.ahead, video_url: j.video_url, seconds: j.seconds, error: j.error, worker_online: j.worker_online });
+      } catch {}
+    }));
+    hdSave(list);
+    hdRenderList();
+  }
+  HD.timer = setTimeout(() => hdPoll(), now ? 1500 : 8000);
+}
