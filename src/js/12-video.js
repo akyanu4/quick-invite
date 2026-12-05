@@ -95,7 +95,7 @@ function checkPlan(plan) {
     const r = validateScene(sc.sub, { fonts: false });
     layoutScene(sc.sub); resolveColors(sc.sub);
     const safe = safeRect(sc.sub.format);
-    const warn = [];
+    const warn = r.issues.filter((i) => i.sev === 'warn').map((i) => i.msg); // the layout check's warnings travel with the report
     for (const e of sc.sub.elements) {
       if (e.hidden || e.type !== 'text' || !e._ink) continue;
       if (e._ink.y + e._ink.h + RISE > safe.y + safe.h + 40) warn.push(`${roleName(e)} could touch the edge while rising in`);

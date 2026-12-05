@@ -58,7 +58,9 @@ function validateScene(scene, opts = {}) {
     for (const o of others) {
       if (o.type === 'decor' && o.inFlow) continue;
       if (o.behind) continue; // a soft light or wash behind the words is what they sit on (the contrast check covers it)
-      if (overlapArea(e._ink, o._box) > 120) add(2, 'positioning', important(e) ? 'critical' : 'warn', `${roleName(e)} overlaps the ${roleName(o).toLowerCase()}.`, [e, o], () => { if (!e.auto) toFlow([e])(); else { o.auto = false; o.x = clamp(o.x, safe.x, safe.x + safe.w - o._box.w); o.y = e._ink.y + e._ink.h + 30 > H - o._box.h ? Math.max(safe.y, e._ink.y - o._box.h - 30) : e._ink.y + e._ink.h + 30; } }, 'Separate');
+      // words on a picture (calligraphy, an illustration, a photo) can't be read: always critical; on a decoration, only for key lines
+      const solid = o.type === 'media' || o.type === 'photo';
+      if (overlapArea(e._ink, o._box) > 120) add(2, 'positioning', solid || important(e) ? 'critical' : 'warn', `${roleName(e)} overlaps the ${roleName(o).toLowerCase()}.`, [e, o], () => { if (!e.auto) toFlow([e])(); else { o.auto = false; o.x = clamp(o.x, safe.x, safe.x + safe.w - o._box.w); o.y = e._ink.y + e._ink.h + 30 > H - o._box.h ? Math.max(safe.y, e._ink.y - o._box.h - 30) : e._ink.y + e._ink.h + 30; } }, 'Separate');
     }
   }
   // 4 names and headings aligned
