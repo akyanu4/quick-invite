@@ -99,7 +99,9 @@ function storyPage(t, sd, fields, ev) {
     const id = uid('md');
     const behind = pic.kind === 'wash' || pic.kind === 'pop';
     p.media[id] = { kind: 'image', src: 'lib:' + pic.file, name: pic.kind === 'art' ? 'Calligraphy' : behind ? 'Soft light' : 'Illustration', w: pic.w, h: pic.h };
-    const el = { id: uid('m'), type: 'media', media: id, x: pic.x, y: pic.y, w: pic.w, h: pic.h, scale: 1, auto: false, story: pic.kind };
+    // calligraphy and pictures sit fully inside the frame (the text area steps around them)
+    const { W: FW, H: FH } = FORMATS.story, py = behind ? pic.y : clamp(pic.y, FH * 0.045, FH - pic.h - FH * 0.045), px = behind ? pic.x : clamp(pic.x, 0, FW - pic.w);
+    const el = { id: uid('m'), type: 'media', media: id, x: px, y: py, w: pic.w, h: pic.h, scale: 1, auto: false, story: pic.kind };
     if (behind) { el.behind = true; under.push(el); } else els.push(el);
   }
   els.unshift(...under); // drawn first, under the words

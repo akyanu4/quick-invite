@@ -49,7 +49,7 @@ TEMPLATES.push(
     fonts: { display: 'Cormorant Garamond', script: 'Pinyon Script', body: 'Montserrat', serifBody: 'Cormorant Garamond' },
     roles: { date: { block: true }, pre: { ls: 4, size: 25 }, heading: { ls: 5 }, message: { size: 36 }, names: { size: 112 }, time: { size: 25 }, address: { size: 26, weight: 400 }, note: { size: 26 } },
     blurb: 'A white marble arch dressed in cream roses and jasmine, lanterns glowing either side.',
-    area: [0.27, 0.2, 0.73, 0.755],
+    area: [0.25, 0.17, 0.75, 0.765],
     p: { bg: '#EFE6DA', bg2: '#E2D6C6', panel: '#EDE3D9', line: '#A9803A', ink: '#33291E', accent: '#7A5A22', muted: '#6A5A44', light: '#FFFFFF', dark: '#1E1912' },
   }),
   painted({

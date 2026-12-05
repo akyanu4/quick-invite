@@ -35,6 +35,7 @@ function resolveFont(scene, el) {
   return FONTS[fam]?.arabic ? p.display : fam;
 }
 
+const PHONE_FLOOR = { pre: 31, heading: 46, message: 42, date: 44, time: 31, venue: 42, address: 32, note: 31, custom: 38 };
 function baseSize(scene, el, fam) {
   const r = roleOf(scene.template, el.role);
   let s = r.size;
@@ -42,6 +43,8 @@ function baseSize(scene, el, fam) {
   if (el.role === 'names' && kind !== 'script') s *= 0.72;
   if (el.role !== 'names' && kind === 'script') s *= 1.35; // scripts read small at the same size
   if (fam === 'Cinzel' && el.upper) s *= 0.92;
+  // 9:16 videos are watched on a phone: small lines never start below a readable size
+  if (scene.format === 'story' && PHONE_FLOOR[el.role]) s = Math.max(s, PHONE_FLOOR[el.role] * (kind === 'script' && el.role !== 'names' ? 1.3 : 1));
   return s * (el.scale || 1);
 }
 
@@ -83,7 +86,7 @@ function layoutText(c, scene, el, maxW, fitScale = 1) {
       const sep = fm.kind === 'script' && !conn && !isAr ? '\u2002' : ' ';
       if (sep !== ' ') para = para.split(/\s+/).join(sep);
       const whole = measure(c, para);
-      if (el.role === 'names' && !conn && whole > maxW && whole * 0.7 <= maxW && (size * maxW) / whole >= r.min * 1.15) { worst = Math.min(worst, maxW / whole); lines.push({ text: para, size, w: whole }); continue; }
+      if (el.role === 'names' && !conn && !scene._growing && whole > maxW && whole * 0.7 <= maxW && (size * maxW) / whole >= r.min * 1.15) { worst = Math.min(worst, maxW / whole); lines.push({ text: para, size, w: whole }); continue; }
       const words = para.split(/\s+/);
       for (const w of words) { const ww = measure(c, w); if (ww > maxW) worst = Math.min(worst, maxW / ww); }
       let rows = wrapWords(c, words, maxW, sep);
@@ -148,26 +151,86 @@ function layoutScene(scene) {
   // never let the column leave the safe area
   const x0 = Math.max(colR.x, safe.x), y0 = Math.max(colR.y, safe.y);
   colR = { x: x0, y: y0, w: Math.min(colR.x + colR.w, safe.x + safe.w) - x0, h: Math.min(colR.y + colR.h, safe.y + safe.h) - y0 };
+  // a fixed picture at the top or bottom of the text area (calligraphy, a monogram) shortens it, so words start clear of it
+  for (const e of scene.elements) {
+    if (e.hidden || e.behind || e.auto || (e.type !== 'media' && e.type !== 'photo') || !e.w || !e.h) continue;
+    const o = { x: e.x, y: e.y, w: e.w * (e.scale || 1), h: e.h * (e.scale || 1) };
+    if (o.x + o.w <= colR.x || o.x >= colR.x + colR.w || o.y + o.h <= colR.y || o.y >= colR.y + colR.h) continue;
+    const mid = o.y + o.h / 2, gap = 24;
+    if (mid < colR.y + colR.h * 0.4) { const ny = o.y + o.h + gap; if (colR.y + colR.h - ny > colR.h * 0.45) { colR.h -= ny - colR.y; colR.y = ny; } }
+    else if (mid > colR.y + colR.h * 0.6) { const nb = o.y - gap; if (nb - colR.y > colR.h * 0.45) colR.h = nb - colR.y; }
+  }
   // a date shown as a block carries the time inside it, so the time line steps out of the layout
   for (const e of scene.elements) e._absorbed = false;
   const blockDate = scene.elements.find((e) => e.role === 'date' && e.block && !e.hidden && parseDate(e.text));
   const timeEl = blockDate && scene.elements.find((e) => e.role === 'time' && !e.hidden && e.text.trim());
   if (timeEl) { timeEl._absorbed = true; timeEl._L = timeEl._box = timeEl._ink = null; }
   const flow = scene.elements.filter((e) => e.auto && !e.hidden && !e._absorbed && (e.type === 'text' || e.type === 'photo' || (e.type === 'decor' && e.inFlow)));
-  let f = 1, g = scene.spacing ?? 1, total = 0, items = [];
-  for (let iter = 0; iter < 10; iter++) {
+  const size = clamp(+scene.textSize || 1, 0.7, 1.6); // the Design tab's Text size slider
+  let f = size, g = scene.spacing ?? 1, total = 0, items = [];
+  let rows = null; // while growing, each line keeps the number of rows it had at its normal size
+  // names may take an extra row each ("Syed Imran / Hussain"); sentences may re-wrap freely;
+  // short lines (Bismillah, the title, the date) keep their row count
+  const FREE = new Set(['message', 'note', 'address', 'custom']);
+  const rowCap = (el) => rows.get(el) + (FREE.has(el.role) ? 4 : el.role === 'names' ? el.text.split('\n').filter((x) => !CONNECTOR.test(x.trim())).length : el.role === 'pre' || el.role === 'heading' || el.role === 'venue' ? 1 : 0);
+  const place = () => {
     items = flow.map((el) => {
-      const L = el.type === 'text' ? layoutText(c, scene, el, colR.w, f) : null;
+      // while growing, names grow from the size they really had (often shrunk to keep one line)
+      let L = el.type === 'text' ? layoutText(c, scene, el, colR.w, rows && rows.nf.has(el) ? (rows.nf.get(el) * f) / rows.f : f) : null;
+      if (L && rows && el.role !== 'names' && L.lines.length > rowCap(el)) {
+        let lo = rows.f, hi = f; // largest size that still fits on the same number of rows
+        const cap = rowCap(el);
+        for (let k = 0; k < 7; k++) { const mid = (lo + hi) / 2; if (layoutText(c, scene, el, colR.w, mid).lines.length > cap) hi = mid; else lo = mid; }
+        L = layoutText(c, scene, el, colR.w, lo);
+      }
       // a font may not shrink below its readable minimum; the validator reports overflow instead
       if (L && !L.minOk && f < 1) { const r = roleOf(scene.template, el.role); const base = baseSize(scene, el, L.fam); const fmin = Math.min(1, r.min / base); return { el, L: layoutText(c, scene, el, colR.w, Math.max(f, fmin)) }; }
       return { el, L };
     });
-    total = items.reduce((s, it, i) => s + (i ? (GAP[it.el.type === 'decor' ? 'divider' : it.el.type === 'photo' ? 'photo' : it.el.role] ?? 30) * g + (it.el.type === 'photo' || items[i - 1].el.type === 'photo' ? 36 * g : 0) : 0) + elHeight(scene, it.el, it.L) * (it.el.type === 'text' ? 1 : f), 0);
-    if (total <= colR.h) break;
+    total = items.reduce((s, it, i) => s + (i ? (GAP[it.el.type === 'decor' ? 'divider' : it.el.type === 'photo' ? 'photo' : it.el.role] ?? 30) * g + (it.el.type === 'photo' || items[i - 1].el.type === 'photo' ? 36 * g : 0) : 0) + elHeight(scene, it.el, it.L) * (it.el.type === 'text' ? 1 : Math.min(f, 1)), 0);
+  };
+  let grew = false;
+  for (let iter = 0; iter < 18; iter++) {
+    place();
+    if (total <= colR.h) {
+      // room to spare: words grow into the free space (to about 80% of the text area, at most 1.45x),
+      // so a page with a few lines never sits small in a big empty arch
+      if (iter === 0 && scene.fill !== false && scene.textSize == null && total < colR.h * 0.74) { // a size set by hand is kept
+        const f0 = f, g0 = g;
+        rows = new Map(items.filter((it) => it.L).map((it) => [it.el, it.L.lines.length])); rows.f = f0; rows.nf = new Map();
+        for (const it of items) if (it.L && it.el.role === 'names') rows.nf.set(it.el, (f0 * Math.max(...it.L.lines.filter((l) => !l.conn).map((l) => l.size))) / (baseSize(scene, it.el, it.L.fam) * f0));
+        scene._growing = true;
+        // fixed pictures in the text area (calligraphy, a monogram): the growing block must not reach them
+        const fixed = scene.elements.filter((e) => !flow.includes(e) && !e.hidden && !e.behind && e.type !== 'text' && e.type !== 'decor' && e.w && e.h)
+          .map((e) => ({ x: e.x, y: e.y, w: e.w * (e.scale || 1), h: e.h * (e.scale || 1) }));
+        const hits = () => { const y = colR.y + Math.max(0, (colR.h - total) / 2), r = { x: colR.x, y, w: colR.w, h: total }; return fixed.reduce((a, o) => a + overlapArea(r, o), 0); };
+        const hit0 = hits();
+        // largest size (up to 1.45x) whose page still uses at most ~82% of the text area
+        let lo = f0, hi = size * 1.45;
+        for (let k = 0; k < 7; k++) {
+          const mid = (lo + hi) / 2;
+          f = mid; g = g0 * Math.min(1.3, Math.sqrt(mid / f0)); place();
+          if (total <= colR.h * 0.82 && hits() <= hit0 + 1) lo = mid; else hi = mid;
+        }
+        f = lo; g = g0 * Math.min(1.3, Math.sqrt(lo / f0)); place();
+        if (total > colR.h) { f = f0; g = g0; rows = null; scene._growing = false; place(); }
+        scene._growing = false;
+        grew = f > f0;
+      }
+      break;
+    }
     const k = Math.pow(colR.h / total, 0.85);
-    f *= Math.max(0.75, k); g = Math.max(0.45, g * Math.max(0.7, k));
+    // tighten the gaps between sections first; the letters shrink only once the gaps are snug
+    if (g > (scene.spacing ?? 1) * 0.62) {
+      // shrink the gaps by just what is needed (gap space is the total minus the lines themselves)
+      const lines = items.reduce((s, it) => s + elHeight(scene, it.el, it.L) * (it.el.type === 'text' ? 1 : Math.min(f, 1)), 0);
+      const gaps = Math.max(1, total - lines), need = total - colR.h + 2;
+      g = Math.max((scene.spacing ?? 1) * 0.62, g * Math.max(0.5, 1 - need / gaps));
+      continue;
+    }
+    f *= Math.max(0.75, k); g = Math.max(0.45, g * Math.max(0.85, k));
   }
-  scene._fit = { f, g, overflow: total > colR.h + 1, col: colR, total };
+  scene._fit = { f, g, grew, overflow: total > colR.h + 1, col: colR, total };
   let y = colR.y + Math.max(0, (colR.h - total) / 2);
   items.forEach((it, i) => {
     const el = it.el;

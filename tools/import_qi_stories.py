@@ -156,6 +156,34 @@ def calm_band(busy, x0, x1, need, lo, hi, centre):
     return best_a, best_a + need, best
 
 
+def extend_calm(busy, x0, x1, y0, y1, lo, hi, max_grow=0.45):
+    """Pushes the band's bottom down (and top up) row by row while the picture stays as calm as inside the band.
+    Each side may add at most `max_grow` x the band's height."""
+    if busy is None:
+        return y0, y1
+    q = 4.0
+    xa, xb = int(max(0, x0) / q), int(min(W, x1) / q)
+    # a row counts as busy when a third of the text's width is busy: scattered stars and petals don't stop
+    # the growth, people, fireworks, flowers and chandeliers do
+    rows = np.percentile(busy[:, xa:xb], 67, axis=1)
+    inside = rows[int(y0 / q):int(y1 / q)]
+    if inside.size == 0:
+        return y0, y1
+    thr = max(float(np.percentile(inside, 75)) * 1.2, 5.0)
+    win = 6  # 24 px: one busy stripe stops the growth
+    h = y1 - y0
+    b = y1
+    while b + q * win < min(hi, y1 + h * max_grow) and float(rows[int(b / q):int(b / q) + win].mean()) <= thr:
+        b += q
+    t = y0
+    while t - q * win > max(lo, y0 - h * max_grow) and float(rows[int(t / q) - win:int(t / q)].mean()) <= thr:
+        t -= q
+    # keep a little air between the words and whatever stopped them
+    if b > y1: b = max(y1, b - 24)
+    if t < y0: t = min(y0, t + 24)
+    return t, b
+
+
 def art_file(src, kind, height, color):
     """Calligraphy masks are coloured in the scene's ink; illustrations are scaled to the height used (x1.25 for HD)."""
     path = QI / "art" / src
@@ -267,6 +295,7 @@ def scene_def(tpl, own, sc, look_over=None, bg_over=None, extra_slots=(), ev_fit
             lo = max(lo, pc["y"] + pc["h"] + 16)
     placed = fit or sc.get("auto_place") is False
     shift = 0
+    busy = None
     if not placed:
         busy = busy_map(name, (sc.get("bg_from") or 0) / FPS, dur)
         need = max(260.0, (y1 - y0) - 60)  # the words' own height (without the box's padding)
@@ -287,6 +316,13 @@ def scene_def(tpl, own, sc, look_over=None, bg_over=None, extra_slots=(), ev_fit
     for pc in pics:
         if pc["kind"] == "art":
             pc["y"] = round(pc["y"] + shift, 1)
+    # grow the area over calm background (open sky, plain plaster) so the words can be large;
+    # it stops at the first busy rows (fireworks, chandeliers, people) and at pictures
+    # (pages whose box the designer drew by hand keep it: painted faces on a dark picture can look 'calm')
+    if not fit:
+        if busy is None:
+            busy = busy_map(name, (sc.get("bg_from") or 0) / FPS, dur)
+        y0, y1 = extend_calm(busy, x0, x1, y0, y1, lo, hi)
     area = [round(max(0.04, x0 / W), 4), round(max(0.03, y0 / H), 4), round(min(0.96, x1 / W), 4), round(min(0.97, y1 / H), 4)]
     first_in = min((s.get("in", 0) for s in texts), default=0) / FPS
     reveal = sc.get("reveal") or tpl.get("text_reveal", "rise")

@@ -363,6 +363,18 @@ function tabDesign(body) {
   const sp = h(`<label class="field"><span>Spacing between lines of the invitation</span><input type="range" min="0.6" max="1.5" step="0.02"></label>`);
   $('input', sp).value = s.spacing ?? 1; $('input', sp).oninput = (e) => { s.spacing = +e.target.value; refresh(); };
   body.appendChild(sp);
+  // Auto: words grow to fill the free space; moving the slider sets the size by hand
+  const ts = h(`<div class="field"><span>Text size <b></b></span><div style="display:flex;gap:8px;align-items:center"><input type="range" min="0.7" max="1.6" step="0.05" style="flex:1"><button class="chip">Auto</button></div></div>`);
+  const tsShow = () => { $('b', ts).textContent = s.textSize == null ? '· Auto (fills the space)' : Math.round(s.textSize * 100) + '%'; $('button', ts).classList.toggle('on', s.textSize == null); };
+  $('input', ts).value = s.textSize ?? (s._fit?.f || 1); tsShow();
+  $('input', ts).oninput = (e) => { s.textSize = +e.target.value; tsShow(); refresh(); };
+  $('button', ts).onclick = () => { s.textSize = null; refresh(); $('input', ts).value = s._fit?.f || 1; tsShow(); };
+  body.appendChild(ts);
+  if (S.pages.length > 1) {
+    const all = h(`<button class="btn block">Use this text size on every page</button>`);
+    all.onclick = () => { for (const pg of S.pages) pg.textSize = s.textSize ?? null; refresh(); toast('Text size set on all pages.'); };
+    body.appendChild(all);
+  }
   body.appendChild(h(`<h3>Background</h3>`));
   const bgs = h(`<div class="seg"><button data-k="template">Design</button><button data-k="color">Colour</button><button data-k="image">Photo</button><button data-k="video">Illustrated</button></div>`);
   $$('button', bgs).forEach((b) => { b.classList.toggle('on', b.dataset.k === s.bg.kind); b.onclick = () => {
