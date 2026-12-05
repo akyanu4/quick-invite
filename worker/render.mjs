@@ -15,7 +15,7 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, createReadStream } from 'node:fs';
+import { existsSync, readdirSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, createReadStream, utimesSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,10 +57,35 @@ async function seekableCopies(dist, srcs, ffmpeg, cacheDir, hdDir) {
       // a keyframe every few frames: quick to step through frame by frame, and much smaller than all keyframes
       await run(ffmpeg, ['-y', '-v', 'error', ...range, '-i', file, '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', hd ? '17' : '14', '-g', hd ? '4' : '1', '-pix_fmt', 'yuv420p', tmp]);
       renameSync(tmp, out);
+    } else {
+      try { const now = new Date(); utimesSync(out, now, now); } catch {} // last used: the cache keeps what is used most recently
     }
     map.set('/media/' + rel, out);
   }
+  pruneCache(cacheDir, new Set(map.values()));
   return map;
+}
+
+/**
+ * Keeps worker/cache under HD_CACHE_GB (default 6 GB): the copies used longest ago go first; the ones this
+ * order needs are never removed. Half-written leftovers of an interrupted conversion are cleared after an hour.
+ */
+function pruneCache(cacheDir, keep) {
+  const limit = Math.max(1, +(process.env.HD_CACHE_GB || 6)) * 1024 ** 3;
+  let files = [];
+  try {
+    for (const f of readdirSync(cacheDir)) {
+      const p = join(cacheDir, f), st = statSync(p);
+      if (f.endsWith('.part.mp4')) { if (Date.now() - st.mtimeMs > 3600e3) try { unlinkSync(p); } catch {} continue; }
+      if (f.endsWith('.mp4')) files.push({ p, size: st.size, t: st.mtimeMs });
+    }
+  } catch { return; }
+  let total = files.reduce((a, f) => a + f.size, 0);
+  for (const f of files.sort((a, b) => a.t - b.t)) {
+    if (total <= limit) break;
+    if (keep.has(f.p)) continue;
+    try { unlinkSync(f.p); total -= f.size; } catch {}
+  }
 }
 
 /** Where the Quick Invitations worker keeps its full-size backgrounds (story HD renders use them). */
