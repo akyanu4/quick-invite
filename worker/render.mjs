@@ -6,6 +6,7 @@
 // CLI:
 //   node render.mjs --manifest design.json --out invite.mp4
 //   node render.mjs --sample royal_nizami --event wedding --format story --out sample.mp4   (sample wording)
+// Testing: --profile (where the time goes) --max-frames 150 (short run) --gpu (let Chrome use the graphics chip)
 // Options: --dist <dir> --chrome <path> --ffmpeg <path> --crf 20 --maxrate 3.5M --preset medium --quality 0.95 --force
 // --maxrate keeps a ~35 s video near 15 MB so WhatsApp sends it without re-compressing much.
 //
@@ -155,7 +156,8 @@ export async function renderVideo(manifest, outFile, opts = {}, onProgress = () 
   const work = mkdtempSync(join(tmpdir(), 'qi-render-'));
   const swap = new Map();
   const { server, url } = await serveDir(dist, swap);
-  const browser = await chromium.launch({ executablePath: findChrome(opts.chrome), args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-gpu-vsync'] });
+  const gpuArgs = opts.gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--enable-accelerated-2d-canvas', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])] : [];
+  const browser = await chromium.launch({ executablePath: findChrome(opts.chrome), args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-gpu-vsync', ...gpuArgs] });
   const t0 = Date.now();
   try {
     const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
@@ -167,6 +169,9 @@ export async function renderVideo(manifest, outFile, opts = {}, onProgress = () 
     if (manifest.sample) manifest = { ...manifest, pages: await page.evaluate(buildSample, manifest.sample) };
     for (const [k, v] of await seekableCopies(dist, libVideos(manifest), ffmpeg, opts.cache || join(here, 'cache'))) swap.set(k, v);
     const info = await page.evaluate((m) => window.QI_RENDER.load(m), manifest);
+    const fullSeconds = info.seconds;
+    if (opts.maxFrames && +opts.maxFrames < info.frames) { info.frames = +opts.maxFrames; info.seconds = info.frames / info.fps; }
+    const prof = { inPage: 0, roundTrip: 0, ffWait: 0, frames: 0 };
     if (!info.ok && !opts.force) { const e = new Error('The design has problems that must be fixed first:\n- ' + info.critical.join('\n- ')); e.designProblem = true; throw e; }
     const audio = manifest.music === 'none' ? null : await page.evaluate(() => window.QI_RENDER.audio());
     const wav = audio ? join(work, 'music.wav') : null;
@@ -190,17 +195,27 @@ export async function renderVideo(manifest, outFile, opts = {}, onProgress = () 
     ff.stdin.on('error', () => {}); // FFmpeg closed its input early; the reason comes from ffDone
 
     for (let i = 0; i < info.frames; i++) {
-      const b64 = await page.evaluate(([n, q]) => window.QI_RENDER.frame(n, q), [i, quality]);
+      const t1 = performance.now();
+      const [b64, tPage] = await page.evaluate(async ([n, q]) => { const t = performance.now(); const b = await window.QI_RENDER.frame(n, q); return [b, performance.now() - t]; }, [i, quality]);
+      const t2 = performance.now();
       if (ffFailed) throw ffFailed;
       if (!ff.stdin.write(Buffer.from(b64, 'base64'))) await new Promise((ok) => { ff.stdin.once('drain', ok); ffDone.catch(ok); });
+      prof.inPage += tPage; prof.roundTrip += t2 - t1; prof.ffWait += performance.now() - t2; prof.frames++;
       onProgress(i + 1, info.frames);
       if (opts.shouldStop && opts.shouldStop()) { ff.kill(); const e = new Error('Stopped'); e.stopped = true; throw e; }
     }
     ff.stdin.end();
+    const tEnd = performance.now();
     await ffDone;
+    prof.ffTail = performance.now() - tEnd;
+    if (opts.profile) {
+      // how long the JPEG step alone takes, and whether Chrome draws with the graphics chip or in software
+      prof.jpeg = await page.evaluate(async (q) => { const c = document.querySelector('#render-canvas'); const t = performance.now(); for (let k = 0; k < 5; k++) c.toDataURL('image/jpeg', q); return (performance.now() - t) / 5; }, quality);
+      prof.gpu = await page.evaluate(() => { try { const g = document.createElement('canvas').getContext('webgl'); const x = g && g.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : (g ? 'WebGL without renderer info' : 'no WebGL'); } catch (e) { return 'unknown'; } });
+    }
     if (errors.length) throw new Error('The studio page reported errors: ' + errors.join(' | '));
     const probe = await probeVideo(outFile, { width: info.width, height: info.height, seconds: info.seconds, audio: !!wav }, ffprobe);
-    return { ...info, probe, renderSeconds: (Date.now() - t0) / 1000 };
+    return { ...info, fullSeconds, probe, prof, renderSeconds: (Date.now() - t0) / 1000 };
   } finally {
     await browser.close().catch(() => {});
     server.close();
@@ -245,7 +260,7 @@ if (isMain) {
     manifest = { sample: { template: opt.sample, event: opt.event, format: opt.format, urdu: !!opt.urdu, video }, mode: opt.mode || 'story', music: opt.music || 'pad' };
   }
   let last = 0;
-  renderVideo(manifest, resolve(opt.out), { ...opt, force: !!opt.force }, (d, t) => {
+  renderVideo(manifest, resolve(opt.out), { ...opt, force: !!opt.force, gpu: !!opt.gpu, profile: !!opt.profile, maxFrames: opt['max-frames'] }, (d, t) => {
     const pct = Math.floor((d / t) * 100);
     if (pct >= last + 10 || d === t) { last = pct; process.stdout.write(`  ${pct}% (${d}/${t} frames)\n`); }
   }).then((r) => {
@@ -254,5 +269,15 @@ if (isMain) {
     console.log(`  scenes: ${r.scenes.map((s) => `${s.name} ${s.seconds}s (score ${s.score})`).join(', ')}`);
     if (r.warnings.length) console.log('  warnings:\n   - ' + r.warnings.join('\n   - '));
     if (r.fontsMissing.length) console.log('  fonts not available:', r.fontsMissing.join(', '));
+    if (opt.profile) {
+      const p = r.prof, n = p.frames || 1, ms = (x) => (x / n).toFixed(0).padStart(4) + ' ms';
+      console.log('\n  Where the time goes, per frame:');
+      console.log(`    drawing + JPEG in Chrome     ${ms(p.inPage)}   (JPEG alone ~${p.jpeg.toFixed(0)} ms)`);
+      console.log(`    handing frame to the worker  ${ms(p.roundTrip - p.inPage)}`);
+      console.log(`    waiting for FFmpeg           ${ms(p.ffWait)}`);
+      console.log(`    FFmpeg finishing             ${(p.ffTail / 1000).toFixed(1)} s`);
+      console.log(`    Chrome graphics              ${p.gpu}`);
+      if (opt['max-frames']) console.log(`  A full ${r.fullSeconds.toFixed(1)} s video at this speed: about ${Math.round((r.renderSeconds / r.frames) * r.fullSeconds * r.fps)} s`);
+    }
   }).catch((e) => { console.error('Render failed:', e.message); process.exit(1); });
 }
