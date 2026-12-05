@@ -288,7 +288,9 @@ function applyCard(c, base) {
   const fns = c.functions.filter((f) => Object.values(f).some((v) => String(v).trim()));
   if (!fns.length) fns.push({ name: '', date: '', time: '', venue: '', address: '' });
   const tid = base ? base.template : CARD_TPL[c.event] || 'minimal_ivory';
-  const pages = fns.map((fn, i) => {
+  // a story design: the card fills the whole story, one event page per function on the card
+  const sc = isStory(tid) ? storyFromCard(c) : null;
+  const pages = sc ? storyPages(tid, sc.fields, sc.events) : fns.map((fn, i) => {
     const p = makeScene(fnEvent(c, fn), tid, base ? base.format : 'card');
     if (base) {
       p.variant = base.variant; p.pairing = base.pairing; p.spacing = base.spacing; p.bg = clone(base.bg);

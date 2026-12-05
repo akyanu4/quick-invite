@@ -52,9 +52,9 @@ function setFont(c, fam, weight, size, ls, rtl) {
 }
 /** Ink width: script swashes often reach past the advance width, so use the real glyph bounds. */
 function measure(c, s) { const m = c.measureText(s); return Math.max(m.width, (m.actualBoundingBoxLeft || 0) + (m.actualBoundingBoxRight || 0)); }
-function wrapWords(c, words, maxW) {
+function wrapWords(c, words, maxW, sep = ' ') {
   const rows = []; let cur = '';
-  for (const w of words) { const t = cur ? cur + ' ' + w : w; if (!cur || measure(c, t) <= maxW) cur = t; else { rows.push(cur); cur = w; } }
+  for (const w of words) { const t = cur ? cur + sep + w : w; if (!cur || measure(c, t) <= maxW) cur = t; else { rows.push(cur); cur = w; } }
   rows.push(cur); return rows;
 }
 
@@ -64,7 +64,7 @@ function layoutText(c, scene, el, maxW, fitScale = 1) {
   const fam = resolveFont(scene, el);
   const isAr = ARABIC_RE.test(el.text);
   const fm = FONTS[fam] || {};
-  const r = ROLES[el.role] || ROLES.custom;
+  const r = roleOf(scene.template, el.role); // a design may ask for larger minimum sizes (video stories)
   const weight = fm.weights ? (fm.weights.includes(el.weight) ? el.weight : fm.weights.reduce((a, b) => (Math.abs(b - el.weight) < Math.abs(a - el.weight) ? b : a))) : el.weight;
   const ls = isAr ? 0 : el.ls || 0;
   const lhMul = fm.tall ? Math.max(el.lh, 2.0) : isAr ? Math.max(el.lh, 1.6) : el.lh;
@@ -75,20 +75,23 @@ function layoutText(c, scene, el, maxW, fitScale = 1) {
   for (let pass = 0; pass < 4; pass++) {
     lines = [];
     let worst = 1;
-    for (const para of paras) {
+    for (let para of paras) {
       const conn = el.role === 'names' && CONNECTOR.test(para);
       const size = conn ? fs * 0.42 : fs;
       setFont(c, conn ? connFont(scene) : fam, conn ? 400 : weight, size, ls, isAr);
+      // script fonts have a hair-thin space ("MohammedAyaan"): their words get a wider gap, as in Quick Invitations
+      const sep = fm.kind === 'script' && !conn && !isAr ? '\u2002' : ' ';
+      if (sep !== ' ') para = para.split(/\s+/).join(sep);
       const whole = measure(c, para);
       if (el.role === 'names' && !conn && whole > maxW && whole * 0.7 <= maxW && (size * maxW) / whole >= r.min * 1.15) { worst = Math.min(worst, maxW / whole); lines.push({ text: para, size, w: whole }); continue; }
       const words = para.split(/\s+/);
       for (const w of words) { const ww = measure(c, w); if (ww > maxW) worst = Math.min(worst, maxW / ww); }
-      let rows = wrapWords(c, words, maxW);
+      let rows = wrapWords(c, words, maxW, sep);
       // balance multi-line paragraphs so no line ends with a lonely word
       if (rows.length > 1 && el.role !== 'names') {
         let lo = maxW * 0.45, hi = maxW;
-        for (let k = 0; k < 12; k++) { const mid = (lo + hi) / 2; if (wrapWords(c, words, mid).length > rows.length) lo = mid; else hi = mid; }
-        rows = wrapWords(c, words, Math.min(maxW, hi + 1));
+        for (let k = 0; k < 12; k++) { const mid = (lo + hi) / 2; if (wrapWords(c, words, mid, sep).length > rows.length) lo = mid; else hi = mid; }
+        rows = wrapWords(c, words, Math.min(maxW, hi + 1), sep);
       }
       for (const r of rows) lines.push({ text: r, size, w: measure(c, r), conn });
     }
@@ -156,7 +159,7 @@ function layoutScene(scene) {
     items = flow.map((el) => {
       const L = el.type === 'text' ? layoutText(c, scene, el, colR.w, f) : null;
       // a font may not shrink below its readable minimum; the validator reports overflow instead
-      if (L && !L.minOk && f < 1) { const r = ROLES[el.role] || ROLES.custom; const base = baseSize(scene, el, L.fam); const fmin = Math.min(1, r.min / base); return { el, L: layoutText(c, scene, el, colR.w, Math.max(f, fmin)) }; }
+      if (L && !L.minOk && f < 1) { const r = roleOf(scene.template, el.role); const base = baseSize(scene, el, L.fam); const fmin = Math.min(1, r.min / base); return { el, L: layoutText(c, scene, el, colR.w, Math.max(f, fmin)) }; }
       return { el, L };
     });
     total = items.reduce((s, it, i) => s + (i ? (GAP[it.el.type === 'decor' ? 'divider' : it.el.type === 'photo' ? 'photo' : it.el.role] ?? 30) * g + (it.el.type === 'photo' || items[i - 1].el.type === 'photo' ? 36 * g : 0) : 0) + elHeight(scene, it.el, it.L) * (it.el.type === 'text' ? 1 : f), 0);
@@ -241,7 +244,7 @@ function drawBackground(c, scene, scale) {
 /** Animated background: the video fills the card (never cached), then a soft dim and a fine frame. */
 function drawVideoBackground(c, scene) {
   const { W, H } = FORMATS[scene.format];
-  const p = paletteOf(tplById(scene.template), scene.variant);
+  const p = scenePalette(scene);
   c.fillStyle = p.bg || '#111'; c.fillRect(0, 0, W, H);
   const src = mediaSource(scene, scene.bg.media);
   if (src) drawFit(c, src, { x: 0, y: 0, w: W, h: H }, true);
@@ -251,13 +254,13 @@ function drawVideoBackground(c, scene) {
 
 function decorColor(scene, el) {
   if (el.color && el.color !== 'auto') return el.color;
-  const p = paletteOf(tplById(scene.template), scene.variant);
+  const p = scenePalette(scene);
   return p.line || p.accent;
 }
 
 function drawPhoto(c, scene, el, b) {
   const im = getImage(scene.assets[el.asset]);
-  const p = paletteOf(tplById(scene.template), scene.variant);
+  const p = scenePalette(scene);
   c.save();
   const path = () => {
     c.beginPath();
@@ -311,7 +314,7 @@ function underlaySample(scene) {
   // things laid out in the text flow (dividers, photos placed with the text) never sit under the words,
   // so leaving them out keeps this cache valid while someone types (a video background samples 6 frames)
   const under = scene.elements.filter((e) => e.type !== 'text' && !e.hidden && e._box && !(e.auto && (e.type === 'photo' || e.inFlow)));
-  const key = bgKey(scene, SAMPLE_SCALE) + JSON.stringify(under.map((e) => [e.id, e._box, e.color, e.kind, e.shape, e.asset, e.media])) + (vids ? JSON.stringify(Object.values(scene.media).map((m) => [m.src, !!MEDIA.frames.get(m.src)])) : '');
+  const key = bgKey(scene, SAMPLE_SCALE) + JSON.stringify(under.map((e) => [e.id, e._box, e.color, e.kind, e.shape, e.asset, e.media])) + (vids ? JSON.stringify(Object.values(scene.media).map((m) => [videoKey(m), !!MEDIA.frames.get(videoKey(m))])) : '');
   if (key === sampleKey && sampleData) return sampleData;
   sampleCv.width = Math.round(W * SAMPLE_SCALE); sampleCv.height = Math.round(H * SAMPLE_SCALE);
   const c = sampleCv.getContext('2d', { willReadFrequently: true });
@@ -347,7 +350,7 @@ const needContrast = (el) => (el._L && el._L.fs >= 44 ? 3 : 4.5);
 
 function resolveColors(scene) {
   const sample = underlaySample(scene);
-  const p = paletteOf(tplById(scene.template), scene.variant);
+  const p = scenePalette(scene);
   for (const el of scene.elements) {
     if (el.type !== 'text' || el.hidden || !el._ink) continue;
     let lums = sample.flatMap((smp) => lumsIn(smp, el._ink)); // every sampled frame counts
@@ -389,6 +392,9 @@ function drawNonText(c, scene, el, b) {
  * Draws a scene. opts.scale: pixels per canvas unit. opts.anim(el) -> {a, dy} for video frames.
  * opts.zoom: slow background push for video.
  */
+/** The template's colours, with a page's own colours on top (story scenes carry their own inks). */
+function scenePalette(scene) { return { ...paletteOf(tplById(scene.template), scene.variant), ...(scene.palette || {}) }; }
+
 function renderScene(c, scene, opts = {}) {
   const scale = opts.scale || 1;
   const { W, H } = FORMATS[scene.format];
@@ -403,7 +409,7 @@ function renderScene(c, scene, opts = {}) {
     const an = opts.anim ? opts.anim(el) : null;
     if (an && an.a <= 0.001) continue;
     c.save();
-    if (an) { c.globalAlpha = an.a; c.translate(0, an.dy || 0); }
+    if (an) { c.globalAlpha = an.a; c.translate(0, an.dy || 0); if (an.blur > 0.3) c.filter = `blur(${(an.blur * scale).toFixed(2)}px)`; }
     if (el.type === 'text') drawText(c, scene, el); else drawNonText(c, scene, el, el._box);
     c.restore();
   }

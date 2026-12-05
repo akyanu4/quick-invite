@@ -185,9 +185,12 @@ function openTemplate(tid, ev) {
 }
 
 function startProject(ev, tid, variant) {
-  const s = makeScene(ev || tplById(tid).events[0], tid, 'card');
+  // an animated story is a whole run of pages (Bismillah, invitation, couple, … one page per event)
+  const story = isStory(tid) ? storyPages(tid) : null;
+  const s = story ? story[0] : makeScene(ev || tplById(tid).events[0], tid, 'card');
   s.variant = variant || 0;
-  S.pages = [s]; S.page = 0; S.scene = s; S.sel = null; S.tab = 'details'; S.dirty = true;
+  S.pages = story || [s]; S.page = 0; S.scene = s; S.sel = null; S.tab = 'details'; S.dirty = true;
+  if (story) S.pages.forEach((p) => prepareMedia(p).then(() => { if (S.view === 'editor' && typeof window.studioRefresh === 'function') window.studioRefresh(); }));
   S.hist.reset(projectState());
   go('editor');
 }

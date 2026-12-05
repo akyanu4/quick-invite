@@ -32,7 +32,7 @@ function validateScene(scene, opts = {}) {
   // the real fix is to move the details onto their own page; that is only possible inside the editor
   const canSplit = !opts.noSplit && typeof S !== 'undefined' && S.pages && S.pages.includes(scene) && texts.length > 2;
   const split = () => splitToNewPage(scene);
-  const tooFull = scene._fit.overflow || texts.some((e) => e._L.fs < (e._L.block ? ROLES.time : ROLES[e.role] || ROLES.custom).min - 1.2);
+  const tooFull = scene._fit.overflow || texts.some((e) => e._L.fs < (e._L.block ? roleOf(scene.template, 'time') : roleOf(scene.template, e.role)).min - 1.2);
 
   // 1 text overlaps
   for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
@@ -57,6 +57,7 @@ function validateScene(scene, opts = {}) {
     for (const k of keep) if (overlapArea(e._ink, k) > 120) add(2, 'positioning', important(e) ? 'critical' : 'warn', `${roleName(e)} covers the ${k.label}.`, [e], e.auto ? () => { e.scale = (e.scale || 1) * 0.92; scene.spacing = Math.max(0.6, (scene.spacing || 1) - 0.1); } : toFlow([e]), 'Move clear');
     for (const o of others) {
       if (o.type === 'decor' && o.inFlow) continue;
+      if (o.behind) continue; // a soft light or wash behind the words is what they sit on (the contrast check covers it)
       if (overlapArea(e._ink, o._box) > 120) add(2, 'positioning', important(e) ? 'critical' : 'warn', `${roleName(e)} overlaps the ${roleName(o).toLowerCase()}.`, [e, o], () => { if (!e.auto) toFlow([e])(); else { o.auto = false; o.x = clamp(o.x, safe.x, safe.x + safe.w - o._box.w); o.y = e._ink.y + e._ink.h + 30 > H - o._box.h ? Math.max(safe.y, e._ink.y - o._box.h - 30) : e._ink.y + e._ink.h + 30; } }, 'Separate');
     }
   }
@@ -69,7 +70,7 @@ function validateScene(scene, opts = {}) {
   }
   // 5 readable sizes (phones show a 1080px card at ~380pt, so roles have minimums)
   for (const e of texts) {
-    const r = e._L.block ? { ...ROLES.time, label: 'Date' } : ROLES[e.role] || ROLES.custom;
+    const r = e._L.block ? { ...roleOf(scene.template, 'time'), label: 'Date' } : roleOf(scene.template, e.role);
     if (e._L.fs < r.min - 1.2) add(4, 'readability', e.role === 'date' || e.role === 'names' ? 'critical' : 'warn', `${roleName(e)} is ${Math.round(e._L.fs)}px; ${r.min}px is the smallest that reads on a phone.`, [e], canSplit && e.auto && (scene._fit.overflow || bgTextArea(scene)) ? split : () => { e.scale = (e.scale || 1) * (r.min / e._L.fs) * 1.02; if (scene._fit.overflow) scene.spacing = Math.max(0.6, (scene.spacing || 1) - 0.15); }, canSplit && e.auto && (scene._fit.overflow || bgTextArea(scene)) ? 'Split into 2 pages' : 'Enlarge');
   }
   // 6 contrast against the real pixels under the text

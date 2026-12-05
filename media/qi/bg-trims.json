@@ -1,0 +1,294 @@
+{
+ "bl_lily_bismillah": [
+  0.0,
+  5.805
+ ],
+ "bl_lily_forward": [
+  0.0,
+  8.308
+ ],
+ "bl_lily_invited": [
+  0.0,
+  8.909
+ ],
+ "bl_lily_mehndi": [
+  0.0,
+  11.808
+ ],
+ "bl_lily_mono": [
+  0.0,
+  11.608
+ ],
+ "bl_lily_nikah": [
+  0.0,
+  12.279
+ ],
+ "bl_lily_save": [
+  0.0,
+  12.279
+ ],
+ "bl_lily_sehra": [
+  0.0,
+  11.808
+ ],
+ "bl_lily_valima": [
+  0.0,
+  12.279
+ ],
+ "bw_blue_arch": [
+  0.0,
+  44.678
+ ],
+ "bw_blue_jharokha": [
+  0.0,
+  13.81
+ ],
+ "bw_blue_roses": [
+  0.0,
+  15.812
+ ],
+ "fc_dua": [
+  9.71,
+  22.819
+ ],
+ "fc_family": [
+  0.0,
+  29.492
+ ],
+ "fc_nikah_arch": [
+  0.0,
+  13.81
+ ],
+ "fc_nikah_screen": [
+  0.0,
+  17.48
+ ],
+ "fc_reception_hall": [
+  0.0,
+  25.822
+ ],
+ "fc_vintage_garden": [
+  0.0,
+  14.144
+ ],
+ "il_baraat_dance": [
+  0.0,
+  17.48
+ ],
+ "il_baraat_entrance": [
+  0.0,
+  13.81
+ ],
+ "il_baraat_fireworks": [
+  9.71,
+  36.166
+ ],
+ "il_blush_florals": [
+  0.0,
+  39.169
+ ],
+ "il_couple_chairs": [
+  0.0,
+  29.159
+ ],
+ "il_dholak_geet": [
+  0.0,
+  13.81
+ ],
+ "il_floral_arch": [
+  0.0,
+  42.839
+ ],
+ "il_haldi_family": [
+  0.0,
+  20.817
+ ],
+ "il_ivory_frame": [
+  0.0,
+  35.832
+ ],
+ "il_manjha_drapes": [
+  0.0,
+  14.144
+ ],
+ "il_mehndi_canopy": [
+  0.0,
+  13.81
+ ],
+ "il_mehndi_sofa": [
+  0.0,
+  13.81
+ ],
+ "il_moonlit_arch": [
+  0.0,
+  32.495
+ ],
+ "il_mughal_courtyard": [
+  0.0,
+  42.839
+ ],
+ "il_night_walima": [
+  0.0,
+  13.81
+ ],
+ "il_nikah_family": [
+  0.0,
+  20.817
+ ],
+ "il_reception_suit": [
+  0.0,
+  32.495
+ ],
+ "il_rose_courtyard": [
+  0.0,
+  27.49
+ ],
+ "il_royal_doors": [
+  0.0,
+  14.811
+ ],
+ "il_rukhsati_doli": [
+  0.0,
+  13.81
+ ],
+ "il_sage_arch": [
+  0.0,
+  42.839
+ ],
+ "il_valima_hall": [
+  0.0,
+  13.81
+ ],
+ "mi_dua": [
+  0.0,
+  12.809
+ ],
+ "mi_gazebo": [
+  0.0,
+  11.808
+ ],
+ "mi_haldi": [
+  0.0,
+  13.81
+ ],
+ "mi_nikah": [
+  0.0,
+  13.81
+ ],
+ "mi_panel_close": [
+  0.0,
+  50.35
+ ],
+ "mi_rose_frame": [
+  0.0,
+  15.812
+ ],
+ "mi_walima_night": [
+  0.0,
+  13.81
+ ],
+ "sk_baraat_fireworks": [
+  0.0,
+  13.81
+ ],
+ "sk_blush_florals": [
+  0.0,
+  39.169
+ ],
+ "sk_couple_chairs": [
+  0.0,
+  13.81
+ ],
+ "sk_dholak_geet": [
+  0.0,
+  13.81
+ ],
+ "sk_floral_arch": [
+  1.035,
+  11.141
+ ],
+ "sk_haldi_family": [
+  0.0,
+  20.817
+ ],
+ "sk_ivory_frame": [
+  0.0,
+  17.48
+ ],
+ "sk_manjha_drapes": [
+  0.0,
+  13.81
+ ],
+ "sk_mehndi_canopy": [
+  0.0,
+  13.81
+ ],
+ "sk_moonlit_arch": [
+  9.71,
+  20.817
+ ],
+ "sk_mughal_courtyard": [
+  6.373,
+  42.839
+ ],
+ "sk_nikah_family": [
+  0.0,
+  13.81
+ ],
+ "sk_reception_suit": [
+  0.0,
+  32.495
+ ],
+ "sk_rose_courtyard": [
+  3.037,
+  27.49
+ ],
+ "sk_rukhsati_doli": [
+  0.0,
+  13.81
+ ],
+ "sk_valima_hall": [
+  0.0,
+  13.81
+ ],
+ "vt_blush_florals": [
+  0.0,
+  36.166
+ ],
+ "vt_dholak_geet": [
+  0.0,
+  13.81
+ ],
+ "vt_floral_arch": [
+  1.035,
+  11.141
+ ],
+ "vt_haldi_family": [
+  0.0,
+  20.817
+ ],
+ "vt_ivory_frame": [
+  0.0,
+  17.48
+ ],
+ "vt_reception_suit": [
+  0.0,
+  32.495
+ ],
+ "vt_rose_courtyard": [
+  3.037,
+  15.145
+ ],
+ "vt_royal_doors": [
+  0.0,
+  14.811
+ ],
+ "vt_rukhsati_doli": [
+  0.0,
+  13.81
+ ],
+ "vt_valima_hall": [
+  0.0,
+  13.81
+ ]
+}

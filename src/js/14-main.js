@@ -28,11 +28,12 @@ async function main() {
   initReview();
   route();
   await loadFonts();
+  await STORIES.ready;
   bgCache.clear();
   route();
   if (S.view === 'editor') window.studioRefresh();
 }
 
 // test hooks for automated QA
-window.QI = { O, artReady, ART, newDecorEl, parseDate, initialsOf, TEMPLATES, FORMATS, tplFormats, paletteOf, isLive, roleOf, S, TEMPLATES, EVENTS, FORMATS, makeScene, applyTemplate, validateScene, autoFix, layoutScene, renderToCanvas, buildPlan, buildProjectPlan, checkPlan, addPage, switchPage, drawFrame, localAssist, makePdf, underlaySample, layoutScene2: layoutScene, resolveColors, startProject, newTextEl, openCardReader, applyCard, cardRows, readOnDevice, parseCardLines, prepareMedia, fontState, fontLoaded, setTab, refresh, go };
+window.QI = { storyPages, storyFromCard, STORIES, isStory, O, artReady, ART, newDecorEl, parseDate, initialsOf, TEMPLATES, FORMATS, tplFormats, paletteOf, isLive, roleOf, S, TEMPLATES, EVENTS, FORMATS, makeScene, applyTemplate, validateScene, autoFix, layoutScene, renderToCanvas, buildPlan, buildProjectPlan, checkPlan, addPage, switchPage, drawFrame, localAssist, makePdf, underlaySample, layoutScene2: layoutScene, resolveColors, startProject, newTextEl, openCardReader, applyCard, cardRows, readOnDevice, parseCardLines, prepareMedia, fontState, fontLoaded, setTab, refresh, go };
 if (RENDER.on) startRenderMode(); else main();

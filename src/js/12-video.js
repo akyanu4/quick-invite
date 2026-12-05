@@ -28,14 +28,16 @@ function buildPlan(scene, mode = 'story', pace = 1) {
     const order = vis.filter((e) => (e.type !== 'decor' || e.inFlow) && e.type !== 'media').sort((a, b) => a._box.y - b._box.y);
     const free = vis.filter((e) => (e.type === 'decor' && !e.inFlow) || e.type === 'media');
     const step = (final && mode === 'story' ? 0.3 : 0.55) * pace;
+    // a page can hold its words back while its background plays (doors opening, a couple walking in)
+    const delay = Math.max(0, +scene.textDelay || 0);
     const t0 = new Map();
     free.forEach((e) => t0.set(e.id, 0.2));
-    order.forEach((e, i) => t0.set(e.id, 0.45 + i * step));
-    const lastIn = 0.45 + Math.max(0, order.length - 1) * step + FADE_IN;
+    order.forEach((e, i) => t0.set(e.id, 0.45 + delay + i * step));
+    const lastIn = 0.45 + delay + Math.max(0, order.length - 1) * step + FADE_IN;
     // reading time ~3 words/s; the full card repeats what earlier scenes showed, so it holds for a fixed time
     const read = (final && mode === 'story' ? 4.5 : clamp(sub.elements.filter((e) => !e.hidden).reduce((s, e) => s + words(e), 0) / 3, 2, 7)) * pace;
     const dur = Math.max(3.4, lastIn + read + (final ? 1.2 : 0) + FADE_OUT);
-    scenes.push({ name, sub, t0, dur, lastIn, read, final });
+    scenes.push({ name, sub, t0, dur, lastIn, read, final, reveal: scene.reveal === 'blur' ? 'blur' : 'rise' });
   };
   if (mode === 'story') {
     for (const g of GROUPS) mk(g.name, (el) => (el.type === 'text' ? g.roles.includes(el.role) : el.type === 'media' ? true : el.type === 'photo' ? !!g.photos : el.type === 'decor' && el.inFlow && g.dividers && el.kind === 'divider'), false);
@@ -68,7 +70,8 @@ function buildProjectPlan(pages, mode, pace) {
     if (!sc) return;
     sc.name = `Page ${i + 1}`;
     sc.final = i === pages.length - 1;
-    if (pg.dur) sc.dur = Math.max(pg.dur, Math.min(sc.lastIn + 1.5, pg.dur + 3));
+    // a set length is kept, but a page never ends before its words were on screen long enough to read
+    if (pg.dur) sc.dur = Math.max(pg.dur, sc.lastIn + sc.read + FADE_OUT);
     else if (!sc.final) sc.dur = Math.min(sc.dur, 14);
     scenes.push(sc);
   });
@@ -113,6 +116,7 @@ function animFor(sc, u) {
     let a = k;
     const outStart = sc.dur - FADE_OUT;
     if (!sc.isLast && u > outStart) a *= 1 - easeInOut((u - outStart) / FADE_OUT);
+    if (sc.reveal === 'blur') return { a, dy: (1 - k) * RISE * 0.35, blur: (1 - k) * 14 };
     return { a, dy: (1 - k) * RISE };
   };
 }
@@ -136,18 +140,59 @@ function drawFrame(c, plan, T, scale) {
   const sc = scs[i]; sc.isLast = i === scs.length - 1;
   const u = T - sc.start;
   const { W, H } = FORMATS[plan.format];
-  const p = paletteOf(tplById(sc.sub.template), sc.sub.variant);
-  const zoom = 1 + 0.035 * clamp(T / plan.total, 0, 1);
-  renderScene(c, sc.sub, { scale, zoom, anim: animFor(sc, u), under: (cx) => particles(cx, plan, T, p.line || p.accent || '#C9A45C', W, H) });
+  const p = scenePalette(sc.sub);
+  const still = sc.sub.motion === 'video'; // story pages: the background is the motion
+  const zoom = still ? 1 : 1 + 0.035 * clamp(T / plan.total, 0, 1);
+  renderScene(c, sc.sub, { scale, zoom, anim: animFor(sc, u), under: still ? null : (cx) => particles(cx, plan, T, p.line || p.accent || '#C9A45C', W, H) });
   // pages with a different background cross-fade into the next one while the words fade out
   const nx = scs[i + 1], XF = FADE_OUT;
-  if (nx && u > sc.dur - XF && bgKey(nx.sub, 1) + (nx.sub.bg.media || '') !== bgKey(sc.sub, 1) + (sc.sub.bg.media || '')) {
+  const mediaOf = (s) => { const m = s.sub.media?.[s.sub.bg.media]; return m ? videoKey(m) : ''; };
+  if (nx && u > sc.dur - XF && bgKey(nx.sub, 1) + mediaOf(nx) !== bgKey(sc.sub, 1) + mediaOf(sc)) {
     c.save(); c.setTransform(scale, 0, 0, scale, 0, 0); c.globalAlpha = easeInOut((u - (sc.dur - XF)) / XF);
     c.translate(W / 2, H / 2); c.scale(zoom, zoom); c.translate(-W / 2, -H / 2);
     drawBackground(c, nx.sub, scale); c.restore();
   }
   // gentle fade from and to the plain background at the very start/end
   if (T < 0.5) { c.save(); c.setTransform(scale, 0, 0, scale, 0, 0); c.globalAlpha = 1 - T / 0.5; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.restore(); }
+}
+
+// ── video clock: the frame of each background video that belongs to moment T of the invitation ──
+// Pages whose background has a start point ("from") show from + time-on-page, holding the last frame at the end;
+// other videos loop from the start of the invitation, as before. Preview and recording follow this loosely,
+// the HD render exactly (render mode waits until every video is on the right frame).
+function videoTargets(plan, T) {
+  const out = new Map();
+  const scs = plan.scenes;
+  let i = scs.findIndex((s) => T < s.start + s.dur); if (i < 0) i = scs.length - 1;
+  const add = (sc) => {
+    const u = T - sc.start;
+    for (const m of Object.values(sc.sub.media || {})) {
+      if (m.kind !== 'video') continue;
+      const key = videoKey(m), v = MEDIA.videos.get(key);
+      const d = v && isFinite(v.duration) ? v.duration : 0;
+      if (!d) continue;
+      if (m.from != null) out.set(key, { t: clamp(m.from + Math.max(0, u), 0, d - 0.04), exact: true });
+      else if (!out.has(key)) out.set(key, { t: T % d, exact: false });
+    }
+  };
+  add(scs[i]);
+  if (scs[i + 1] && T - scs[i].start > scs[i].dur - FADE_OUT - 0.05) add(scs[i + 1]); // the next page fading in
+  return out;
+}
+/** exact: seek and wait for every frame (HD render). Otherwise only nudge players that drifted (preview, recording). */
+async function syncVideos(targets, exact) {
+  const jobs = [];
+  for (const [key, { t, exact: pinned }] of targets) {
+    const v = MEDIA.videos.get(key); if (!v) continue;
+    if (exact) {
+      if (Math.abs(v.currentTime - t) < 0.0005 && v.readyState >= 2) continue;
+      jobs.push(new Promise((res) => { const done = () => { clearTimeout(tm); res(); }; const tm = setTimeout(done, 5000); v.addEventListener('seeked', done, { once: true }); v.currentTime = t; }));
+    } else if (pinned) {
+      if (Math.abs(v.currentTime - t) > 0.25) { try { v.currentTime = t; } catch {} }
+      if (v.paused) v.play().catch(() => {});
+    }
+  }
+  await Promise.all(jobs);
 }
 
 // ── music: a soft built-in pad, or the person's own file ──
@@ -239,6 +284,7 @@ function playVideo() {
     if (!V.playing) return;
     V.t = (performance.now() - t0) / 1000;
     if (V.t >= V.plan.total) { V.t = V.plan.total; drawFrame(ctx, V.plan, V.t - 0.001, V.k); pauseVideo(); return; }
+    syncVideos(videoTargets(V.plan, V.t), false);
     drawFrame(ctx, V.plan, V.t, V.k); updateVBar();
     V.raf = requestAnimationFrame(tick);
   };
@@ -278,6 +324,7 @@ async function renderVideoBlob(plan, music, buffer, onProgress) {
   await new Promise((res) => {
     const tick = () => {
       const T = (performance.now() - t0) / 1000;
+      syncVideos(videoTargets(plan, Math.min(T, plan.total - 0.001)), false);
       drawFrame(ctx, plan, Math.min(T, plan.total - 0.001), 1);
       onProgress && onProgress(T / plan.total);
       if (T >= plan.total + 0.15) return res();

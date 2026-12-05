@@ -6,7 +6,7 @@
 // Videos play live in the editor and in video exports. For the readability check, a few frames of
 // each video are captured so contrast is judged across the whole loop, not one moment.
 
-const MEDIA = { lib: null, urls: new Map(), videos: new Map(), frames: new Map(), images: new Map(), sampleFrame: -1 };
+const MEDIA = { lib: null, urls: new Map(), videos: new Map(), frames: new Map(), capturing: new Map(), images: new Map(), sampleFrame: -1 };
 const FRAME_SAMPLES = 6;
 
 function mediaUrl(src) {
@@ -36,8 +36,8 @@ async function prepareMedia(scene) {
     }
   }
   await Promise.all(jobs);
-  await Promise.all(Object.values(scene.media || {}).map((m) => (m.kind === 'video' ? videoReady(m.src) : imageReady(m.src))));
-  for (const m of Object.values(scene.media || {})) if (m.kind === 'video') captureFrames(m.src);
+  await Promise.all(Object.values(scene.media || {}).map((m) => (m.kind === 'video' ? videoReady(m.src, videoKey(m), m.from ?? null) : imageReady(m.src))));
+  for (const m of Object.values(scene.media || {})) if (m.kind === 'video') captureFrames(m.src, videoKey(m), m.from ?? null, m.until ?? null);
 }
 
 function imageReady(src) {
@@ -49,52 +49,63 @@ function imageReady(src) {
 }
 function getMediaImage(src) { const im = MEDIA.images.get(src); if (!im) imageReady(src); return im && im.complete && im.naturalWidth ? im : null; }
 
-function getVideo(src) {
-  let v = MEDIA.videos.get(src);
+/** Media items with a start point (`from`, seconds) get their own player, keyed "file|start". */
+const videoKey = (m) => (m && m.from != null ? `${m.src}|${m.from}` : m ? m.src : '');
+function getVideo(src, key = src, from = null) {
+  let v = MEDIA.videos.get(key);
   if (!v) {
     const url = mediaUrl(src); if (!url) return null;
     v = document.createElement('video');
     Object.assign(v, { muted: true, loop: true, playsInline: true, autoplay: true, preload: 'auto' });
     v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
-    v.src = url; MEDIA.videos.set(src, v);
+    if (from != null) v.addEventListener('loadedmetadata', () => { try { if (v.currentTime < from) v.currentTime = from; } catch {} }, { once: true });
+    v.src = url; MEDIA.videos.set(key, v);
     v.play().catch(() => {});
   }
   return v;
 }
-function videoReady(src) {
-  const v = getVideo(src); if (!v) return Promise.resolve(null);
+function videoReady(src, key = src, from = null) {
+  const v = getVideo(src, key, from); if (!v) return Promise.resolve(null);
   if (v.readyState >= 2) return Promise.resolve(v);
   return new Promise((res) => { const done = () => res(v); v.addEventListener('loadeddata', done, { once: true }); v.addEventListener('error', () => res(null), { once: true }); setTimeout(done, 8000); });
 }
 
 /** A few evenly spaced frames, small, for contrast checks and still previews. */
-async function captureFrames(src) {
-  if (MEDIA.frames.has(src)) return MEDIA.frames.get(src);
-  MEDIA.frames.set(src, null);
+function captureFrames(src, key = src, from = null, until = null) {
+  // a capture already running: wait for it (asking twice used to return nothing, so colours were judged on black)
+  if (MEDIA.capturing.has(key)) return MEDIA.capturing.get(key);
+  if (MEDIA.frames.get(key)) return Promise.resolve(MEDIA.frames.get(key));
+  const job = captureFramesNow(src, key, from, until).finally(() => MEDIA.capturing.delete(key));
+  MEDIA.capturing.set(key, job);
+  return job;
+}
+async function captureFramesNow(src, key, from, until) {
+  MEDIA.frames.set(key, null);
   const url = mediaUrl(src); if (!url) return null;
   const v = document.createElement('video'); Object.assign(v, { muted: true, playsInline: true, preload: 'auto', src: url });
   try {
     await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = rej; setTimeout(rej, 10000); });
     const out = [], d = v.duration && isFinite(v.duration) ? v.duration : 1;
+    const a = from != null ? Math.min(from, d - 0.1) : 0, b = from != null ? Math.min(d, until != null ? until : d) : d;
     for (let i = 0; i < FRAME_SAMPLES; i++) {
-      v.currentTime = Math.min(d - 0.05, (d * (i + 0.5)) / FRAME_SAMPLES);
+      v.currentTime = Math.min(d - 0.05, a + ((b - a) * (i + 0.5)) / FRAME_SAMPLES);
       await new Promise((res) => { v.onseeked = res; setTimeout(res, 1500); });
       const k = Math.min(1, 360 / Math.max(v.videoWidth, v.videoHeight));
       const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(v.videoWidth * k)); cv.height = Math.max(1, Math.round(v.videoHeight * k));
       cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
       out.push(cv);
     }
-    MEDIA.frames.set(src, out);
+    MEDIA.frames.set(key, out);
     if (window.studioRefresh) window.studioRefresh();
     return out;
-  } catch { MEDIA.frames.delete(src); return null; }
+  } catch { MEDIA.frames.delete(key); return null; }
 }
 
 /** The picture to draw for a video right now: a captured frame while sampling, else the live frame. */
-function videoSource(src) {
-  const fr = MEDIA.frames.get(src);
+function videoSource(src, key = src, from = null) {
+  const fr = MEDIA.frames.get(key);
   if (MEDIA.sampleFrame >= 0 && fr) return fr[MEDIA.sampleFrame % fr.length];
-  const v = getVideo(src);
+  const v = getVideo(src, key, from);
   if (v && v.readyState >= 2) return v;
   return fr ? fr[0] : null;
 }
@@ -110,7 +121,7 @@ function drawFit(c, source, b, cover) {
 
 function mediaSource(scene, id) {
   const m = scene.media?.[id]; if (!m) return null;
-  return m.kind === 'video' ? videoSource(m.src) : getMediaImage(m.src);
+  return m.kind === 'video' ? videoSource(m.src, videoKey(m), m.from ?? null) : getMediaImage(m.src);
 }
 
 function hasVideo(scene) {

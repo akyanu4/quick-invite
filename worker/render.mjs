@@ -32,24 +32,41 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
  * library video is converted once into a copy where every frame is a keyframe, kept in worker/cache/.
  * The studio still asks for media/bg/x.mp4; the local server hands it the fast copy.
  */
-async function seekableCopies(dist, srcs, ffmpeg, cacheDir) {
+async function seekableCopies(dist, srcs, ffmpeg, cacheDir, hdDir) {
   const map = new Map();
   mkdirSync(cacheDir, { recursive: true });
+  let trims = {};
+  try { trims = JSON.parse(readFileSync(join(dist, 'media', 'qi', 'bg-trims.json'), 'utf8')); } catch {}
   for (const src of srcs) {
     const rel = src.slice(4).replace(/\\/g, '/');
-    const file = normalize(join(dist, 'media', rel));
+    let file = normalize(join(dist, 'media', rel));
     if (!file.startsWith(join(dist, 'media') + sep) || !existsSync(file)) continue;
+    // story backgrounds: the site has 540x960 phone copies; HD uses the 1080x1920 original on this PC, cut the same way
+    let cut = null, hd = false;
+    const m = /^qi\/bg\/([\w-]+)\.mp4$/.exec(rel);
+    if (m && trims[m[1]] && hdDir) {
+      const orig = join(hdDir, m[1], 'background.mp4');
+      if (existsSync(orig)) { file = orig; cut = trims[m[1]]; hd = true; }
+    }
     const st = statSync(file);
-    const key = createHash('sha1').update(`${rel}|${st.size}|${st.mtimeMs}`).digest('hex').slice(0, 16);
+    const key = createHash('sha1').update(`${rel}|${file}|${st.size}|${st.mtimeMs}|${cut}`).digest('hex').slice(0, 16);
     const out = join(cacheDir, `${key}.mp4`);
     if (!existsSync(out)) {
       const tmp = out + '.part.mp4';
-      await run(ffmpeg, ['-y', '-v', 'error', '-i', file, '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-g', '1', '-pix_fmt', 'yuv420p', tmp]);
+      const range = cut ? ['-ss', String(cut[0]), '-to', String(cut[1])] : [];
+      // a keyframe every few frames: quick to step through frame by frame, and much smaller than all keyframes
+      await run(ffmpeg, ['-y', '-v', 'error', ...range, '-i', file, '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', hd ? '17' : '14', '-g', hd ? '4' : '1', '-pix_fmt', 'yuv420p', tmp]);
       renameSync(tmp, out);
     }
     map.set('/media/' + rel, out);
   }
   return map;
+}
+
+/** Where the Quick Invitations worker keeps its full-size backgrounds (story HD renders use them). */
+function hdTemplatesDir(given) {
+  for (const d of [given, process.env.QI_TEMPLATES_DIR, 'C:\\invite_worker\\templates']) if (d && existsSync(d)) return d;
+  return null;
 }
 
 function libVideos(manifest) {
@@ -167,7 +184,8 @@ export async function renderVideo(manifest, outFile, opts = {}, onProgress = () 
     await page.waitForFunction(() => window.QI_RENDER_READY === true, null, { timeout: 30000 });
 
     if (manifest.sample) manifest = { ...manifest, pages: await page.evaluate(buildSample, manifest.sample) };
-    for (const [k, v] of await seekableCopies(dist, libVideos(manifest), ffmpeg, opts.cache || join(here, 'cache'))) swap.set(k, v);
+    const hdDir = hdTemplatesDir(opts.hdTemplates);
+    for (const [k, v] of await seekableCopies(dist, libVideos(manifest), ffmpeg, opts.cache || join(here, 'cache'), hdDir)) swap.set(k, v);
     const info = await page.evaluate((m) => window.QI_RENDER.load(m), manifest);
     const fullSeconds = info.seconds;
     if (opts.maxFrames && +opts.maxFrames < info.frames) { info.frames = +opts.maxFrames; info.seconds = info.frames / info.fps; }
@@ -183,7 +201,9 @@ export async function renderVideo(manifest, outFile, opts = {}, onProgress = () 
     // FFmpeg version writes yuv420p (not yuvj420p) and phones/WhatsApp show the same colours as the editor.
     args.push('-vf', 'scale=in_range=full:out_range=limited:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p',
       '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709');
-    args.push('-c:v', 'libx264', '-preset', preset, '-crf', crf, '-maxrate', maxrate, '-bufsize', '7M', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', String(info.fps));
+    // long videos (stories run 80-100 s) get a lower cap so the file stays near 15 MB, which WhatsApp sends well
+    const capK = Math.max(900, Math.min(parseInt(maxrate) * (/M$/i.test(maxrate) ? 1000 : 1), Math.floor((15 * 8192) / Math.max(1, info.seconds)) - 170));
+    args.push('-c:v', 'libx264', '-preset', preset, '-crf', crf, '-maxrate', `${capK}k`, '-bufsize', `${capK * 2}k`, '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', String(info.fps));
     if (wav) args.push('-c:a', 'aac', '-b:a', '160k', '-ar', '48000');
     args.push('-t', info.seconds.toFixed(3), '-movflags', '+faststart', outFile);
     const ff = spawn(ffmpeg, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] });
@@ -224,8 +244,10 @@ export async function renderVideo(manifest, outFile, opts = {}, onProgress = () 
 }
 
 /** Runs inside the page: a design with the template's sample wording (for tests and benchmarks). */
-function buildSample({ template, event, format, urdu, video }) {
+async function buildSample({ template, event, format, urdu, video, story }) {
   const Q = window.QI;
+  await Q.STORIES.ready;
+  if (story) return Q.storyPages(template).map((p) => JSON.parse(JSON.stringify(p, (k, v) => (k.startsWith('_') ? undefined : v))));
   const s = Q.makeScene(event || 'wedding', template, format || 'story');
   if (urdu) {
     const el = Q.newTextEl('note', 'آپ کی تشریف آوری ہمارے لئے باعثِ مسرت ہوگی');
@@ -245,7 +267,7 @@ if (isMain) {
   const a = process.argv.slice(2), opt = {};
   for (let i = 0; i < a.length; i++) if (a[i].startsWith('--')) { const k = a[i].slice(2); opt[k] = a[i + 1] && !a[i + 1].startsWith('--') ? a[++i] : true; }
   if (!opt.out || (!opt.manifest && !opt.sample)) {
-    console.log('Usage: node render.mjs --manifest design.json --out invite.mp4\n       node render.mjs --sample <templateId> [--event wedding] [--format story] [--urdu] [--video bg/anim_doves_roses.mp4] --out sample.mp4');
+    console.log('Usage: node render.mjs --manifest design.json --out invite.mp4\n       node render.mjs --sample qs_il_story_family --story --out story.mp4   (an animated story with sample wording)\n       node render.mjs --sample <templateId> [--event wedding] [--format story] [--urdu] [--video bg/anim_doves_roses.mp4] --out sample.mp4');
     process.exit(2);
   }
   let manifest;
@@ -257,10 +279,10 @@ if (isMain) {
       video = lib.items.find((x) => x.file === opt.video);
       if (!video) { console.error('Not in media/library.json:', opt.video); process.exit(2); }
     }
-    manifest = { sample: { template: opt.sample, event: opt.event, format: opt.format, urdu: !!opt.urdu, video }, mode: opt.mode || 'story', music: opt.music || 'pad' };
+    manifest = { sample: { template: opt.sample, event: opt.event, format: opt.format, urdu: !!opt.urdu, video, story: !!opt.story }, mode: opt.mode || 'story', music: opt.music || 'pad' };
   }
   let last = 0;
-  renderVideo(manifest, resolve(opt.out), { ...opt, force: !!opt.force, gpu: !!opt.gpu, profile: !!opt.profile, maxFrames: opt['max-frames'] }, (d, t) => {
+  renderVideo(manifest, resolve(opt.out), { ...opt, force: !!opt.force, gpu: !!opt.gpu, profile: !!opt.profile, maxFrames: opt['max-frames'], hdTemplates: opt['hd-templates'] }, (d, t) => {
     const pct = Math.floor((d / t) * 100);
     if (pct >= last + 10 || d === t) { last = pct; process.stdout.write(`  ${pct}% (${d}/${t} frames)\n`); }
   }).then((r) => {

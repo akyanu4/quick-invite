@@ -128,7 +128,7 @@ async function doJob(job) {
   log('order', job.id, `attempt ${job.attempt}`, `${job.manifest.pages.length} page(s)`);
   try {
     const r = await renderVideo(job.manifest, out,
-      { chrome: C.chrome, ffmpeg: C.ffmpeg, ffprobe: C.ffprobe, shouldStop: () => current.stop || stopping },
+      { chrome: C.chrome, ffmpeg: C.ffmpeg, ffprobe: C.ffprobe, hdTemplates: process.env.QI_TEMPLATES_DIR, shouldStop: () => current.stop || stopping },
       (d, t) => { pct = Math.min(95, Math.floor((d / t) * 95)); });
     pct = 96; await beat();
     if (current.stop) throw Object.assign(new Error('Stopped'), { stopped: true });

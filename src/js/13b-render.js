@@ -21,24 +21,6 @@ async function loadLocalFonts() {
   return failed;
 }
 
-/** Puts every video at time T (looping, like the preview) and waits until the frame is really there. */
-async function seekVideos(T) {
-  const jobs = [];
-  for (const v of MEDIA.videos.values()) {
-    const d = v.duration;
-    if (!d || !isFinite(d)) continue;
-    const t = T % d;
-    if (Math.abs(v.currentTime - t) < 0.0005 && v.readyState >= 2) continue;
-    jobs.push(new Promise((res) => {
-      const done = () => { clearTimeout(timer); res(); };
-      const timer = setTimeout(done, 5000);
-      v.addEventListener('seeked', done, { once: true });
-      v.currentTime = t;
-    }));
-  }
-  await Promise.all(jobs);
-}
-
 function waitImage(im) {
   return im.complete && im.naturalWidth ? Promise.resolve() : new Promise((res) => { im.addEventListener('load', res, { once: true }); im.addEventListener('error', res, { once: true }); setTimeout(res, 15000); });
 }
@@ -46,6 +28,7 @@ function waitImage(im) {
 /** Loads one invitation (all its pages) and prepares the plan. Returns its length and its check results. */
 async function renderLoad(manifest) {
   if (!manifest || !Array.isArray(manifest.pages) || !manifest.pages.length) throw new Error('The manifest has no pages.');
+  await STORIES.ready; // story designs are registered once their data has loaded
   const pages = manifest.pages.map((p) => ({ ...p, media: p.media || {}, assets: p.assets || {} }));
   for (const p of pages) if (!TEMPLATES.some((t) => t.id === p.template)) throw new Error(`Unknown template: ${p.template}`);
   RENDER.fps = clamp(+manifest.fps || 30, 1, 60);
@@ -61,12 +44,12 @@ async function renderLoad(manifest) {
   await Promise.all(arts.map((a) => waitImage(artImage(a))));
   await Promise.all(pages.map((p) => loadSceneImages(p)));
   for (const p of pages) await prepareMedia(p);
-  await Promise.all(pages.flatMap((p) => Object.values(p.media).filter((m) => m.kind === 'video').map((m) => captureFrames(m.src))));
+  await Promise.all(pages.flatMap((p) => Object.values(p.media).filter((m) => m.kind === 'video').map((m) => captureFrames(m.src, videoKey(m), m.from ?? null, m.until ?? null))));
   for (const v of MEDIA.videos.values()) { v.loop = false; v.autoplay = false; v.pause(); }
-  await seekVideos(0);
   bgCache.clear();
 
   const plan = buildProjectPlan(pages, manifest.mode === 'reveal' ? 'reveal' : 'story', clamp(+manifest.pace || 1, 0.6, 1.6));
+  await syncVideos(videoTargets(plan, 0), true);
   const check = checkPlan(plan);
   const { W, H } = FORMATS[plan.format];
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.id = 'render-canvas';
@@ -84,7 +67,7 @@ async function renderLoad(manifest) {
 /** Draws frame i and returns it as JPEG (base64, no prefix). Quality 0.95 is visually lossless before H.264. */
 async function renderFrame(i, quality = 0.95) {
   const T = Math.min(i / RENDER.fps, RENDER.total - 0.001);
-  await seekVideos(T);
+  await syncVideos(videoTargets(RENDER.plan, T), true);
   drawFrame(RENDER.ctx, RENDER.plan, T, 1);
   return RENDER.cv.toDataURL('image/jpeg', quality).slice('data:image/jpeg;base64,'.length);
 }
