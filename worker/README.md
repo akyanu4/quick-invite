@@ -40,6 +40,14 @@ Chrome is found automatically (Chrome or Edge in the usual folders); otherwise p
 It runs at lower priority than everything else (the Quick Invitations worker always wins the CPU), checks for orders
 every 15 minutes when idle and every 10 seconds for 5 minutes after an order. Logs: `worker\logs\worker.log`.
 
+## Keep it up to date by itself (optional)
+
+Add `AUTO_UPDATE=1` to `worker/.env`. Between orders (never during one) the worker checks for a new version every
+30 minutes (`HD_UPDATE_CHECK_MINUTES`), downloads it, rebuilds the studio and restarts itself when its own files
+changed. If the new version does not build, it goes back to the one that worked and keeps making videos. If files in
+the folder were edited by hand, it does not update and says so in the log. Without `AUTO_UPDATE=1`, update by hand:
+`git pull`, `npm.cmd run build`, restart the worker.
+
 ## Try it
 
 ```
@@ -83,6 +91,5 @@ frame; that conversion happens on first use. Expect a home i5 without a graphics
 
 ## Known limits (pilot)
 
-- Poppins and Open Sans are not bundled yet (designs using them fall back to a similar font in HD).
 - Uploaded user videos/photos stored only in a visitor's browser (IndexedDB) cannot be rendered on the PC until uploads go to cloud storage (Day 2).
 - The `anim_doves_roses` background: the flying doves cross the text area mid-video. Its text box needs narrowing or it should not be used for long wording.

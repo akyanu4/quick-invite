@@ -4,12 +4,16 @@
 //   node worker.mjs            (reads worker/.env — see .env.example)
 //   node worker.mjs --once     (take at most one order, then exit; for testing)
 //
+// With AUTO_UPDATE=1 in worker/.env it keeps itself up to date: between orders (never during one) it fetches the
+// latest code, fast-forwards, rebuilds the studio and, if the worker's own files changed, restarts itself.
+//
 // Safety: only outbound HTTPS, no open ports; the API decides which PC owns a job; a job this PC stops working on
 // (crash, power cut) goes back to the queue after 3 minutes without heartbeats.
 
 import { existsSync, mkdirSync, readFileSync, appendFileSync, statSync, copyFileSync, statfsSync, unlinkSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
+import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderVideo } from './render.mjs';
@@ -41,6 +45,8 @@ const C = {
   ffmpeg: process.env.FFMPEG_PATH || undefined,
   ffprobe: process.env.FFPROBE_PATH || undefined,
   out: process.env.HD_OUT_DIR || join(here, 'output'),
+  autoUpdate: /^(1|true|yes|on)$/i.test(process.env.AUTO_UPDATE || ''),
+  updateEvery: Math.max(5, +(process.env.HD_UPDATE_CHECK_MINUTES || 30)) * 60000,
 };
 const once = process.argv.includes('--once');
 
@@ -151,6 +157,52 @@ async function doJob(job) {
   }
 }
 
+// ── self-update (opt-in) ──
+const RESTART = 75; // exit code that asks the supervisor to start the new version
+let nextUpdateCheck = 0;
+function run(cmd, args, cwd) {
+  return new Promise((res, rej) => {
+    const win = process.platform === 'win32' && /\.cmd$/i.test(cmd);
+    const p = spawn(cmd, args, { cwd, shell: win, windowsHide: true });
+    let out = '', err = '';
+    p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err += d));
+    p.on('error', rej);
+    p.on('close', (code) => { if (code === 0) return res(out); const lines = (err || out).trim().split(/\r?\n/); rej(new Error(`${cmd} ${args[0]} failed: ${(lines.find((l) => /error/i.test(l)) || lines.slice(-1)[0] || '').trim()}`)); });
+  });
+}
+/** Returns true when the worker should restart to run new code of its own. Never runs during an order. */
+async function maybeUpdate() {
+  if (!C.autoUpdate || current || Date.now() < nextUpdateCheck) return false;
+  nextUpdateCheck = Date.now() + C.updateEvery;
+  const root = join(here, '..');
+  const git = (...a) => run('git', a, root);
+  let head = null;
+  try {
+    if ((await git('status', '--porcelain', '--untracked-files=no')).trim()) { log('auto-update skipped: files in the code folder were changed by hand'); return false; }
+    await git('fetch', '--quiet', 'origin');
+    head = (await git('rev-parse', 'HEAD')).trim();
+    const up = (await git('rev-parse', '@{u}')).trim();
+    if (head === up) return false;
+    const changed = (await git('diff', '--name-only', head, up)).split(/\r?\n/).filter(Boolean);
+    await git('merge', '--ff-only', '--quiet', '@{u}');
+    log(`auto-update: ${head.slice(0, 7)} -> ${up.slice(0, 7)} (${changed.length} files)`);
+    const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+    if (changed.some((f) => f === 'worker/package-lock.json' || f === 'worker/package.json')) await run(npm, ['ci', '--no-audit', '--no-fund'], join(root, 'worker'));
+    try {
+      await run(process.execPath, ['build.mjs'], root);
+    } catch (e) { // keep making videos with the version that worked
+      log('auto-update: the new version did not build; going back to', head.slice(0, 7), '-', e.message);
+      await git('reset', '--keep', head); await run(process.execPath, ['build.mjs'], root).catch(() => {});
+      nextUpdateCheck = Date.now() + 6 * C.updateEvery; return false;
+    }
+    log('auto-update: studio rebuilt');
+    return changed.some((f) => f.startsWith('worker/'));
+  } catch (e) {
+    log('auto-update failed (still running the current version):', e.message);
+    return false;
+  }
+}
+
 // ── main loop ──
 async function main() {
   if (!C.api) throw new Error('Set QI_API_URL in worker/.env (for example https://quick-invite.vercel.app).');
@@ -158,7 +210,7 @@ async function main() {
   mkdirSync(C.out, { recursive: true });
   // lower priority than everything else on the PC, including the Quick Invitations worker; Chrome and FFmpeg inherit it
   try { os.setPriority(process.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch {}
-  log(`HD worker "${C.id}" taking orders from ${C.api} (storage: ${C.storage})`);
+  log(`HD worker "${C.id}" taking orders from ${C.api} (storage: ${C.storage})${C.autoUpdate ? ', auto-update on' : ''}`);
   let busyUntil = 0;
   while (!stopping) {
     if (freeGB(C.out) < C.minFreeGB) { log(`less than ${C.minFreeGB} GB free on disk; waiting`); await sleep(C.idlePoll); continue; }
@@ -172,6 +224,7 @@ async function main() {
     }
     if (job) { await doJob(job); busyUntil = Date.now() + 5 * 60000; if (once) break; continue; }
     if (once) { log('no orders waiting'); break; }
+    if (await maybeUpdate()) { log('restarting with the new version'); return RESTART; }
     // idle: ask rarely so the free database can sleep; ask often for 5 minutes after an order (more tend to follow)
     await sleep(Date.now() < busyUntil ? C.busyPoll : C.idlePoll);
   }
@@ -192,4 +245,25 @@ process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGBREAK', () => shutdown('SIGBREAK'));
 
-main().then(() => process.exit(0)).catch((e) => { log('worker stopped:', e.message); process.exit(1); });
+// The first process only supervises: it runs the worker as a child and starts it again after a self-update.
+// Ctrl+C reaches both; the child returns its order to the queue, then the supervisor exits with it.
+if (process.env.QI_WORKER_CHILD === '1' || once || !C.autoUpdate) {
+  main().then((code) => process.exit(code || 0)).catch((e) => { log('worker stopped:', e.message); process.exit(1); });
+} else {
+  let ch = null, quitting = false;
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) {
+    process.removeAllListeners(sig);
+    process.on(sig, () => {
+      quitting = true;
+      if (!ch) return process.exit(0);
+      // in a console Ctrl+C reaches the worker by itself; otherwise (a service stopping) pass the signal on.
+      // Windows has no signals, so give the worker a few seconds to return its order before ending it.
+      if (process.platform === 'win32') setTimeout(() => ch && ch.kill(), 5000); else ch.kill(sig);
+    });
+  }
+  const start = () => {
+    ch = spawn(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2)], { stdio: 'inherit', env: { ...process.env, QI_WORKER_CHILD: '1' } });
+    ch.on('exit', (code) => { ch = null; if (code === RESTART && !quitting) start(); else process.exit(code ?? 0); });
+  };
+  start();
+}
