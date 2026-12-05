@@ -290,17 +290,35 @@ function drawText(c, scene, el) {
   c.save();
   c.fillStyle = col;
   if (el._shadow) { c.shadowColor = el._shadow; c.shadowBlur = 10; c.shadowOffsetY = 1; }
-  for (const ln of L.lines) {
-    if (ln.parts) { // date block: several runs of type and two hairline rules
-      for (const pt of ln.parts) {
-        if (pt.rule) { c.save(); c.globalAlpha = 0.65; c.fillRect(ln.x + pt.dx, b.y + pt.dy, Math.max(1, pt.w), pt.h); c.restore(); continue; }
-        setFont(c, pt.fam, pt.weight, pt.size, pt.ls, false); c.fillText(pt.text, ln.x + pt.dx, b.y + pt.dy);
-      }
-      continue;
-    }
-    setFont(c, ln.conn ? connFont(scene) : L.fam, ln.conn ? 400 : L.weight, ln.size, L.ls, L.rtl);
-    c.fillText(ln.text, ln.x + ln.left, b.y + L.padTop + ln.top + ln.base);
+  // effects (12d-effects.js): a soft glow, an embossed edge, or the outline only (Stroke Draw)
+  const k = Math.hypot(c.getTransform().a, c.getTransform().b) || 1;
+  if (c.__fxGlow && c.__fxGlow.s > 0.2) {
+    c.shadowColor = c.__fxGlow.color || (relLum(hexToRgb(col.startsWith('#') ? col : '#000000')) > 0.5 ? 'rgba(255,231,168,0.9)' : 'rgba(255,255,255,0.92)');
+    c.shadowBlur = c.__fxGlow.s * k; c.shadowOffsetY = 0;
   }
+  const stroke = !!c.__fxStroke;
+  if (stroke) { c.strokeStyle = col; c.lineJoin = 'round'; }
+  const pass = (fill, ox, oy) => {
+    for (const ln of L.lines) {
+      if (ln.parts) { // date block: several runs of type and two hairline rules
+        for (const pt of ln.parts) {
+          if (pt.rule) { c.save(); c.globalAlpha *= 0.65; c.fillRect(ln.x + pt.dx + ox, b.y + pt.dy + oy, Math.max(1, pt.w), pt.h); c.restore(); continue; }
+          setFont(c, pt.fam, pt.weight, pt.size, pt.ls, false);
+          if (stroke) { c.lineWidth = Math.max(1, pt.size * 0.014); c.strokeText(pt.text, ln.x + pt.dx + ox, b.y + pt.dy + oy); } else c.fillText(pt.text, ln.x + pt.dx + ox, b.y + pt.dy + oy);
+        }
+        continue;
+      }
+      setFont(c, ln.conn ? connFont(scene) : L.fam, ln.conn ? 400 : L.weight, ln.size, L.ls, L.rtl);
+      if (stroke) { c.lineWidth = Math.max(1, ln.size * 0.014); c.strokeText(ln.text, ln.x + ln.left + ox, b.y + L.padTop + ln.top + ln.base + oy); }
+      else c.fillText(ln.text, ln.x + ln.left + ox, b.y + L.padTop + ln.top + ln.base + oy);
+    }
+  };
+  if (c.__fxEmboss > 0 && !stroke) { // Gold Emboss: a light edge above-left, a soft shade below-right
+    const e = c.__fxEmboss, ga = c.globalAlpha;
+    c.save(); c.shadowColor = 'transparent'; c.fillStyle = 'rgba(255,250,230,0.75)'; c.globalAlpha = ga * e; pass(true, -1.6, -1.6);
+    c.fillStyle = 'rgba(40,24,8,0.35)'; pass(true, 1.8, 2.2); c.restore();
+  }
+  pass(true, 0, 0);
   c.restore();
 }
 
@@ -404,15 +422,34 @@ function renderScene(c, scene, opts = {}) {
   if (opts.zoom && opts.zoom !== 1) { c.save(); c.translate(W / 2, H / 2); c.scale(opts.zoom, opts.zoom); c.translate(-W / 2, -H / 2); drawBackground(c, scene, scale); c.restore(); }
   else drawBackground(c, scene, scale);
   if (opts.under) opts.under(c);
+  // object animations (petals, lanterns, light rays…) sit on the background, under the words
+  if (!opts.noObjects) drawObjects(c, scene, opts.time ?? 2.5, 'under');
   for (const el of scene.elements) {
     if (el.hidden || !el._box || (opts.only && !opts.only.has(el.id))) continue;
     const an = opts.anim ? opts.anim(el) : null;
     if (an && an.a <= 0.001) continue;
     c.save();
-    if (an) { c.globalAlpha = an.a; c.translate(0, an.dy || 0); if (an.blur > 0.3) c.filter = `blur(${(an.blur * scale).toFixed(2)}px)`; }
-    if (el.type === 'text') drawText(c, scene, el); else drawNonText(c, scene, el, el._box);
+    if (an) {
+      c.globalAlpha = an.a; c.translate(an.dx || 0, an.dy || 0);
+      if (an.blur > 0.3) c.filter = `blur(${(an.blur * scale).toFixed(2)}px)`;
+      const i = el._ink || el._box;
+      if ((an.s && an.s !== 1) || (an.sy && an.sy !== 1)) { const cx = i.x + i.w / 2, cy = i.y + i.h / 2; c.translate(cx, cy); c.scale(an.s || 1, (an.s || 1) * (an.sy || 1)); c.translate(-cx, -cy); }
+      if (an.clip) {
+        const pad = 14, w = i.w + pad * 2, h = i.h + pad * 2;
+        c.beginPath();
+        if (an.clip.kind === 'center') c.rect(i.x - pad + (w * (1 - an.clip.p)) / 2, i.y - pad, w * an.clip.p, h);
+        else { c.rect(i.x - pad, i.y - pad - 30, w, h + 30); c.clip(); c.beginPath(); c.rect(-1e5, -1e5, 2e5, 2e5); c.translate(0, (1 - an.clip.p) * h * 0.9); }
+        c.clip();
+      }
+    }
+    if (el.type === 'text') {
+      if (an && (an.mask || an.sweep != null || an.dissolve != null)) drawTextFx(c, scene, el, an);
+      else { c.__fxGlow = an && an.glow; c.__fxEmboss = an && an.emboss; drawText(c, scene, el); c.__fxGlow = null; c.__fxEmboss = 0; }
+      if (an && an.sparkle != null) drawSparkles(c, el, an.sparkle, (el._bgLum ?? 0.5) > 0.5 ? '#C99A3C' : '#FFF1C4'); // gold on light cards, pale on dark
+    } else drawNonText(c, scene, el, el._box);
     c.restore();
   }
+  if (!opts.noObjects) drawObjects(c, scene, opts.time ?? 2.5, 'over');
   if (opts.over) opts.over(c);
   c.restore();
 }

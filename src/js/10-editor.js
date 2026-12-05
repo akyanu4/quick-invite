@@ -162,7 +162,7 @@ function setTab(tab, focusId) {
 }
 function renderTab(focusId) {
   const body = $('#tab-body'); if (!body || !S.scene) return;
-  const fn = { details: tabDetails, text: tabText, design: tabDesign, photo: tabPhoto, decor: tabDecor, ai: tabAI, check: tabCheck }[S.tab];
+  const fn = { details: tabDetails, text: tabText, design: tabDesign, photo: tabPhoto, decor: tabDecor, motion: tabMotion, ai: tabAI, check: tabCheck }[S.tab];
   // redrawing the same tab keeps its scroll position, so the panel doesn't jump
   const keep = body.dataset.tab === S.tab ? body.scrollTop : 0;
   body.innerHTML = ''; fn(body); body.dataset.tab = S.tab;
@@ -554,6 +554,70 @@ function tabDecor(body) {
     g.appendChild(b);
   }
   body.appendChild(g);
+}
+
+/** Motion: the text-effects library and the object animations, with a live preview of the page. */
+function tabMotion(body) {
+  const s = S.scene, el = selEl(), line = el && el.type === 'text' ? el : null;
+  const pv = h(`<div class="fx-preview"><canvas></canvas><button class="btn">${icon('video', 16)}Play this page</button></div>`);
+  body.appendChild(pv);
+  const cv = $('canvas', pv), { W, H } = FORMATS[s.format], k = Math.min(260 / W, 300 / H);
+  cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+  const play = () => {
+    cancelAnimationFrame(E.fxPrev || 0);
+    const plan = buildProjectPlan([s], 'reveal', 1), sc = plan.scenes[0], end = Math.min(plan.total, sc.lastIn + 1.2), t0 = performance.now();
+    const step = () => {
+      if (!cv.isConnected) return;
+      const T = Math.min(end, (performance.now() - t0) / 1000);
+      nudgeVideos(videoTargets(plan, T)); drawFrame(cv.getContext('2d'), plan, T, k);
+      if (T < end) E.fxPrev = requestAnimationFrame(step);
+    };
+    step();
+  };
+  $('button', pv).onclick = play;
+  setTimeout(play, 60);
+
+  // text effect for the page (or for the selected line)
+  const cur = line ? line.fx || '' : s.fx || '';
+  body.appendChild(h(`<h3>${line ? 'Effect for the selected line' : 'Text effect for this page'}</h3>`));
+  if (line) body.appendChild(h(`<p class="note">“${esc(line.text.split('\n')[0].slice(0, 40))}” · pick “Same as page” to follow the page.</p>`));
+  const g = h(`<div class="fx-grid"></div>`);
+  const opts = [['', line ? 'Same as page' : 'Gentle Rise (default)'], ...Object.entries(TEXT_FX).filter(([id]) => line || id !== 'rise').map(([id, f]) => [id, f.name])];
+  for (const [id, name] of opts) {
+    const b = h(`<button class="${cur === id ? 'on' : ''}">${esc(name)}</button>`);
+    b.onclick = () => { if (line) line.fx = id || null; else s.fx = id || null; refresh(); renderTab(); };
+    g.appendChild(b);
+  }
+  body.appendChild(g);
+  if (!line && S.pages.length > 1) {
+    const all = h(`<button class="btn block">Use “${esc(TEXT_FX[s.fx || 'rise'].name)}” on every page</button>`);
+    all.onclick = () => { for (const pg of S.pages) pg.fx = s.fx || null; refresh(); toast('Text effect set on all pages.'); };
+    body.appendChild(all);
+  }
+  if (!line) body.appendChild(h(`<p class="note">Select a line on the card to give it its own effect, for example Signature Writing on the names.</p>`));
+
+  // object animations
+  body.appendChild(h(`<h3>Animations on the page</h3>`));
+  body.appendChild(h(`<p class="note">Up to 3. They move behind your words; curtains open before the text appears.</p>`));
+  s.objects = s.objects || [];
+  const og = h(`<div class="fx-grid"></div>`);
+  for (const [id, o] of Object.entries(OBJ_FX)) {
+    const on = s.objects.find((x) => x.id === id);
+    const b = h(`<button class="${on ? 'on' : ''}">${esc(o.name)}</button>`);
+    b.onclick = () => {
+      if (on) s.objects = s.objects.filter((x) => x.id !== id);
+      else if (s.objects.length >= 3) { toast('Up to 3 animations on a page. Remove one first.'); return; }
+      else s.objects.push({ id, amount: 'medium' });
+      refresh(); renderTab();
+    };
+    og.appendChild(b);
+  }
+  body.appendChild(og);
+  for (const o of s.objects) {
+    const row = h(`<div class="field"><span>${esc(OBJ_FX[o.id]?.name || o.id)}</span><div class="seg">${['light', 'medium', 'rich'].map((a) => `<button data-a="${a}" class="${(o.amount || 'medium') === a ? 'on' : ''}">${a[0].toUpperCase() + a.slice(1)}</button>`).join('')}</div></div>`);
+    $$('button', row).forEach((b) => (b.onclick = () => { o.amount = b.dataset.a; refresh(); renderTab(); }));
+    body.appendChild(row);
+  }
 }
 
 function tabCheck(body) {

@@ -29,11 +29,12 @@ function buildPlan(scene, mode = 'story', pace = 1) {
     const free = vis.filter((e) => (e.type === 'decor' && !e.inFlow) || e.type === 'media');
     const step = (final && mode === 'story' ? 0.3 : 0.55) * pace;
     // a page can hold its words back while its background plays (doors opening, a couple walking in)
-    const delay = Math.max(0, +scene.textDelay || 0);
+    const delay = Math.max(0, +scene.textDelay || 0) + objectsHold(scene);
     const t0 = new Map();
     free.forEach((e) => t0.set(e.id, 0.2));
     order.forEach((e, i) => t0.set(e.id, 0.45 + delay + i * step));
-    const lastIn = 0.45 + delay + Math.max(0, order.length - 1) * step + FADE_IN;
+    const longest = Math.max(FADE_IN, ...order.filter((e) => e.type === 'text').map((e) => fxDur(fxOf(scene, e), e)));
+    const lastIn = 0.45 + delay + Math.max(0, order.length - 1) * step + longest;
     // reading time ~3 words/s; the full card repeats what earlier scenes showed, so it holds for a fixed time
     const read = (final && mode === 'story' ? 4.5 : clamp(sub.elements.filter((e) => !e.hidden).reduce((s, e) => s + words(e), 0) / 3, 2, 7)) * pace;
     const dur = Math.max(3.4, lastIn + read + (final ? 1.2 : 0) + FADE_OUT);
@@ -112,10 +113,17 @@ function animFor(sc, u) {
   return (el) => {
     const s = sc.t0.get(el.id);
     if (s == null) return { a: 1, dy: 0 };
-    const k = easeOut((u - s) / FADE_IN);
-    let a = k;
     const outStart = sc.dur - FADE_OUT;
-    if (!sc.isLast && u > outStart) a *= 1 - easeInOut((u - outStart) / FADE_OUT);
+    const out = !sc.isLast && u > outStart ? 1 - easeInOut((u - outStart) / FADE_OUT) : 1;
+    if (el.type === 'text') { // the page's (or the line's own) text effect from the effects library
+      const id = fxOf(sc.sub, el), t = u - s;
+      const an = TEXT_FX[id].anim(clamp(t / fxDur(id, el), 0, 1), Math.max(0, t), el);
+      an.a = (an.a ?? 1) * (t < 0 ? 0 : 1) * out;
+      return an;
+    }
+    // pictures and dividers keep the page's own entrance
+    const k = easeOut((u - s) / FADE_IN);
+    const a = k * out;
     if (sc.reveal === 'blur') return { a, dy: (1 - k) * RISE * 0.35, blur: (1 - k) * 14 };
     return { a, dy: (1 - k) * RISE };
   };
@@ -143,7 +151,7 @@ function drawFrame(c, plan, T, scale) {
   const p = scenePalette(sc.sub);
   const still = sc.sub.motion === 'video'; // story pages: the background is the motion
   const zoom = still ? 1 : 1 + 0.035 * clamp(T / plan.total, 0, 1);
-  renderScene(c, sc.sub, { scale, zoom, anim: animFor(sc, u), under: still ? null : (cx) => particles(cx, plan, T, p.line || p.accent || '#C9A45C', W, H) });
+  renderScene(c, sc.sub, { scale, zoom, time: u, anim: animFor(sc, u), under: still || (sc.sub.objects || []).length ? null : (cx) => particles(cx, plan, T, p.line || p.accent || '#C9A45C', W, H) });
   // pages with a different background cross-fade into the next one while the words fade out
   const nx = scs[i + 1], XF = FADE_OUT;
   const mediaOf = (s) => { const m = s.sub.media?.[s.sub.bg.media]; return m ? videoKey(m) : ''; };
