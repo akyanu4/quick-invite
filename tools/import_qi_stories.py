@@ -135,6 +135,27 @@ def calm_shift(busy, x0, y0, x1, y1, lo, hi):
     return best_s
 
 
+def calm_band(busy, x0, x1, need, lo, hi, centre):
+    """The calmest horizontal band of height `need` between lo and hi (full-size px), judged row by row over the
+    text's width. Ornament, chandeliers and busy scenery count against a band; staying near the design's own place
+    breaks ties. Returns (top, bottom)."""
+    if busy is None or hi - lo <= need:
+        return lo, hi, None
+    q = 4.0
+    xa, xb = int(max(0, x0) / q), int(min(W, x1) / q)
+    rows = busy[:, xa:xb].mean(axis=1)
+    best, best_a = None, lo
+    for a in range(int(lo), int(hi - need) + 1, 10):
+        seg = rows[int(a / q):int((a + need) / q)]
+        if seg.size == 0:
+            continue
+        # the worst stretch inside the band matters as much as the average (one chandelier row spoils a title)
+        score = float(seg.mean()) + 0.5 * float(np.percentile(seg, 90)) + abs((a + need / 2) - centre) * 0.003
+        if best is None or score < best:
+            best, best_a = score, a
+    return best_a, best_a + need, best
+
+
 def art_file(src, kind, height, color):
     """Calligraphy masks are coloured in the scene's ink; illustrations are scaled to the height used (x1.25 for HD)."""
     path = QI / "art" / src
@@ -245,8 +266,24 @@ def scene_def(tpl, own, sc, look_over=None, bg_over=None, extra_slots=(), ev_fit
         else:
             lo = max(lo, pc["y"] + pc["h"] + 16)
     placed = fit or sc.get("auto_place") is False
-    shift = 0 if placed else calm_shift(busy_map(name, (sc.get("bg_from") or 0) / FPS, dur), x0, y0, x1, y1, lo, max(hi, y1))
-    y0, y1 = y0 + shift, y1 + shift
+    shift = 0
+    if not placed:
+        busy = busy_map(name, (sc.get("bg_from") or 0) / FPS, dur)
+        need = max(260.0, (y1 - y0) - 60)  # the words' own height (without the box's padding)
+        # a slightly shorter band (smaller words, never below the readable minimum) beats words over a chandelier
+        typical = float(busy[:, int(max(0, x0) / 4):int(min(W, x1) / 4)].mean()) if busy is not None else 0
+        best = None
+        for frac in (1.0, 0.85, 0.72):
+            t, b, sc_ = calm_band(busy, x0, x1, need * frac, lo, max(hi, lo + need * frac), (y0 + y1) / 2)
+            if sc_ is None:
+                best = best or (t, b); break
+            sc_ += (1 - frac) * typical * 1.2
+            if best is None or sc_ < best[2]:
+                best = (t, b, sc_)
+        top, bot = best[0], best[1]
+        shift = (top - 30) - y0
+        y0, y1 = top - 30, bot + 30
+        y0, y1 = max(lo, y0), min(max(hi, lo + need), y1)
     for pc in pics:
         if pc["kind"] == "art":
             pc["y"] = round(pc["y"] + shift, 1)
