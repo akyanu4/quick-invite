@@ -171,28 +171,50 @@ function videoTargets(plan, T) {
       const key = videoKey(m), v = MEDIA.videos.get(key);
       const d = v && isFinite(v.duration) ? v.duration : 0;
       if (!d) continue;
-      if (m.from != null) out.set(key, { t: clamp(m.from + Math.max(0, u), 0, d - 0.04), exact: true });
+      if (m.from != null) out.set(key, { t: clamp(m.from + Math.max(0, u), 0, d - 0.04), exact: true, waiting: u < 0 });
       else if (!out.has(key)) out.set(key, { t: T % d, exact: false });
     }
   };
   add(scs[i]);
-  if (scs[i + 1] && T - scs[i].start > scs[i].dur - FADE_OUT - 0.05) add(scs[i + 1]); // the next page fading in
+  // the next page: fading in during the last moments, and waiting on its first frame for a little before that
+  if (scs[i + 1] && T - scs[i].start > scs[i].dur - FADE_OUT - 1.5) add(scs[i + 1]);
   return out;
 }
-/** exact: seek and wait for every frame (HD render). Otherwise only nudge players that drifted (preview, recording). */
+/** HD render: seek every video to its exact frame and wait for it. */
 async function syncVideos(targets, exact) {
+  if (!exact) return nudgeVideos(targets);
   const jobs = [];
-  for (const [key, { t, exact: pinned }] of targets) {
+  for (const [key, { t }] of targets) {
     const v = MEDIA.videos.get(key); if (!v) continue;
-    if (exact) {
-      if (Math.abs(v.currentTime - t) < 0.0005 && v.readyState >= 2) continue;
-      jobs.push(new Promise((res) => { const done = () => { clearTimeout(tm); res(); }; const tm = setTimeout(done, 5000); v.addEventListener('seeked', done, { once: true }); v.currentTime = t; }));
-    } else if (pinned) {
-      if (Math.abs(v.currentTime - t) > 0.25) { try { v.currentTime = t; } catch {} }
-      if (v.paused) v.play().catch(() => {});
-    }
+    if (Math.abs(v.currentTime - t) < 0.0005 && v.readyState >= 2) continue;
+    jobs.push(new Promise((res) => { const done = () => { clearTimeout(tm); res(); }; const tm = setTimeout(done, 5000); v.addEventListener('seeked', done, { once: true }); v.currentTime = t; }));
   }
   await Promise.all(jobs);
+  return true;
+}
+/**
+ * Preview and browser recording: only the page on screen plays its background; a page about to come waits paused
+ * on its first frame; every other story background is paused (ten playing at once made phones stutter, so doors
+ * opened late). Returns false while a background the viewer sees is still loading or catching up: the caller then
+ * holds its clock, so words never run ahead of the picture (a door opening, a couple walking in).
+ */
+function nudgeVideos(targets) {
+  let ready = true;
+  for (const [key, v] of MEDIA.videos) if (key.includes('|') && !targets.has(key) && !v.paused) v.pause();
+  for (const [key, { t, exact: pinned, waiting }] of targets) {
+    if (!pinned) continue;
+    const v = MEDIA.videos.get(key); if (!v) continue;
+    const ahead = t - v.currentTime;
+    if (waiting) { // the next page: paused on its first frame, ready to go
+      if (!v.paused) v.pause();
+      if (Math.abs(ahead) > 0.04 && !v.seeking) { try { v.currentTime = t; } catch {} }
+      continue;
+    }
+    if (Math.abs(ahead) > 0.3 && !v.seeking) { try { v.currentTime = t; } catch {} }
+    if (v.paused && t < (v.duration || Infinity) - 0.06) v.play().catch(() => {});
+    if (v.seeking || v.readyState < 3 || Math.abs(ahead) > 0.6) ready = false;
+  }
+  return ready;
 }
 
 // ── music: a soft built-in pad, or the person's own file ──
@@ -279,12 +301,16 @@ function playVideo() {
   try {
     if (V.music !== 'none') { V.actx = V.actx || new AudioContext(); V.actx.resume(); V.stopMusic = startMusic(V.actx, V.actx.destination, V.music, V.buffer, V.plan.total - V.t); }
   } catch {}
-  const t0 = performance.now() - V.t * 1000, ctx = $('#vcv').getContext('2d');
+  let t0 = performance.now() - V.t * 1000, last = performance.now(), held = 0;
+  const ctx = $('#vcv').getContext('2d');
   const tick = () => {
     if (!V.playing) return;
-    V.t = (performance.now() - t0) / 1000;
+    const now = performance.now();
+    const ok = nudgeVideos(videoTargets(V.plan, V.t));
+    if (!ok && held < 4000) { t0 += now - last; held += now - last; } else if (ok) held = 0;
+    last = now;
+    V.t = (now - t0) / 1000;
     if (V.t >= V.plan.total) { V.t = V.plan.total; drawFrame(ctx, V.plan, V.t - 0.001, V.k); pauseVideo(); return; }
-    syncVideos(videoTargets(V.plan, V.t), false);
     drawFrame(ctx, V.plan, V.t, V.k); updateVBar();
     V.raf = requestAnimationFrame(tick);
   };
@@ -320,11 +346,14 @@ async function renderVideoBlob(plan, music, buffer, onProgress) {
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const done = new Promise((res) => (rec.onstop = res));
   rec.start(250);
-  const t0 = performance.now();
+  let t0 = performance.now(), last = t0, held = 0;
   await new Promise((res) => {
     const tick = () => {
-      const T = (performance.now() - t0) / 1000;
-      syncVideos(videoTargets(plan, Math.min(T, plan.total - 0.001)), false);
+      const now = performance.now();
+      const ok = nudgeVideos(videoTargets(plan, Math.min((now - t0) / 1000, plan.total - 0.001)));
+      if (!ok && held < 4000) { t0 += now - last; held += now - last; } else if (ok) held = 0;
+      last = now;
+      const T = (now - t0) / 1000;
       drawFrame(ctx, plan, Math.min(T, plan.total - 0.001), 1);
       onProgress && onProgress(T / plan.total);
       if (T >= plan.total + 0.15) return res();
