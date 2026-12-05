@@ -467,7 +467,12 @@ async function pickMedia(use, onPick) {
     grid.appendChild(b);
   }
   $('[data-up]', m).onclick = () => pickFile(use === 'background' ? 'image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime' : 'image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm', async (f) => {
-    try { const id = await addUploadedMedia(S.scene, f); close(); onPick(id); } catch (e) { toast(e.message, 'bad'); }
+    try {
+      const id = await addUploadedMedia(S.scene, f); close();
+      // a background of their own: find its clear space so the words go there, not over faces or flowers
+      if (use === 'background') { toast('Finding the clear space in your picture…'); const ok = await findFreeSpace(S.scene, S.scene.media[id]); toast(ok ? 'Your words are placed in the clear part of the picture.' : 'No large clear area found: the picture is dimmed a little behind the words.'); }
+      onPick(id);
+    } catch (e) { toast(e.message, 'bad'); }
   });
 }
 
@@ -480,7 +485,13 @@ function pickBgImage() {
   pickFile('image/*', async (f) => {
     try {
       const url = await fileToDataURL(f, 1600); const id = uid('a');
-      S.scene.assets[id] = url; S.scene.bg = { ...S.scene.bg, kind: 'image', asset: id };
+      const probe = { kind: 'image', src: url };
+      toast('Finding the clear space in your photo…');
+      const ok = await findFreeSpace(S.scene, probe);
+      S.scene.assets[id] = url;
+      // with clear space found the photo needs little dimming; without, keep the usual veil behind the words
+      S.scene.bg = { ...S.scene.bg, kind: 'image', asset: id, text: ok ? probe.text : null, iw: probe.w, ih: probe.h, tone: probe.tone, dim: ok ? (probe.tone === 'dark' ? 0.18 : 0.1) : 0.35 };
+      S.scene.elements.forEach((e) => { if (e.type === 'text') { e.auto = true; e.align = 'auto'; } });
       await loadSceneImages(S.scene); S.scene.elements.forEach((e) => (e.color = 'auto'));
       refresh(); renderTab();
     } catch (e) { toast(e.message, 'bad'); }

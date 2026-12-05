@@ -182,11 +182,16 @@ function addLibraryMedia(scene, item) {
 
 /** Where text may go on a picture background (keeps words off people and scenery), in card pixels. */
 function bgTextArea(scene) {
+  if (scene.bg.kind === 'image' && scene.bg.text && scene.bg.iw) return areaOn(scene, scene.bg.iw, scene.bg.ih, scene.bg.text); // their own photo
   if (scene.bg.kind !== 'video') return null;
   const m = scene.media?.[scene.bg.media];
   if (!m || !m.text || !m.w || !m.h) return null;
+  return areaOn(scene, m.w, m.h, m.text);
+}
+/** A text area given in fractions of a picture, on the card that shows the picture cover-fitted. */
+function areaOn(scene, mw, mh, t) {
   const { W, H } = FORMATS[scene.format];
-  const k = Math.max(W / m.w, H / m.h), ox = (W - m.w * k) / 2, oy = (H - m.h * k) / 2;
-  const [x0, y0, x1, y1] = m.text;
-  return { x: ox + x0 * m.w * k, y: oy + y0 * m.h * k, w: (x1 - x0) * m.w * k, h: (y1 - y0) * m.h * k };
+  const k = Math.max(W / mw, H / mh), ox = (W - mw * k) / 2, oy = (H - mh * k) / 2;
+  const [x0, y0, x1, y1] = t;
+  return { x: ox + x0 * mw * k, y: oy + y0 * mh * k, w: (x1 - x0) * mw * k, h: (y1 - y0) * mh * k };
 }
