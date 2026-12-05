@@ -47,7 +47,7 @@ function validateScene(scene, opts = {}) {
   }
   // 3 clear of decorations (template ornaments, photos, added decorations)
   // a picture background replaces the template's ornaments, so its own text area matters instead
-  const area = bgTextArea(scene);
+  const area = bgTextArea(scene, !!scene._fit?.full); // the box the layout actually used
   const keep = area ? [] : (t.keepOut(W, H) || []).map((k) => ({ ...k, tpl: true }));
   if (area) for (const e of texts) {
     const i = e._ink, out = i.x < area.x - 12 || i.y < area.y - 12 || i.x + i.w > area.x + area.w + 12 || i.y + i.h > area.y + area.h + 12;

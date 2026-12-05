@@ -106,8 +106,11 @@ function videoSource(src, key = src, from = null) {
   const fr = MEDIA.frames.get(key);
   if (MEDIA.sampleFrame >= 0 && fr) return fr[MEDIA.sampleFrame % fr.length];
   const v = getVideo(src, key, from);
-  if (v && v.readyState >= 2) return v;
-  return fr ? fr[0] : null;
+  // a page that starts partway into a video (after the doors open) never shows the video's first frames:
+  // until the player has reached the page's own part, a frame captured from that part stands in
+  const early = from != null && v && v.currentTime < from - 0.25;
+  if (v && v.readyState >= 2 && !(early && fr)) return v;
+  return fr ? fr[0] : early ? null : v && v.readyState >= 2 ? v : null;
 }
 const srcSize = (s) => (s instanceof HTMLVideoElement ? [s.videoWidth, s.videoHeight] : s instanceof HTMLImageElement ? [s.naturalWidth, s.naturalHeight] : [s.width, s.height]);
 
@@ -181,11 +184,12 @@ function addLibraryMedia(scene, item) {
 }
 
 /** Where text may go on a picture background (keeps words off people and scenery), in card pixels. */
-function bgTextArea(scene) {
+function bgTextArea(scene, full = false) {
   if (scene.bg.kind === 'image' && scene.bg.text && scene.bg.iw) return areaOn(scene, scene.bg.iw, scene.bg.ih, scene.bg.text); // their own photo
   if (scene.bg.kind !== 'video') return null;
   const m = scene.media?.[scene.bg.media];
   if (!m || !m.text || !m.w || !m.h) return null;
+  if (full) return m.textFull ? areaOn(scene, m.w, m.h, m.textFull) : null;
   return areaOn(scene, m.w, m.h, m.text);
 }
 /** A text area given in fractions of a picture, on the card that shows the picture cover-fitted. */

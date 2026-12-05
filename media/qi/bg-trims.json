@@ -1,4 +1,8 @@
 {
+ "baraat_lights": [
+  0.0,
+  44.678
+ ],
  "bl_lily_bismillah": [
   0.0,
   5.805
@@ -41,11 +45,15 @@
  ],
  "bw_blue_jharokha": [
   0.0,
-  13.81
+  44.678
  ],
  "bw_blue_roses": [
   0.0,
-  15.812
+  44.678
+ ],
+ "emerald_gold": [
+  0.0,
+  44.344
  ],
  "fc_dua": [
   9.71,
@@ -53,11 +61,11 @@
  ],
  "fc_family": [
   0.0,
-  29.492
+  46.176
  ],
  "fc_nikah_arch": [
   0.0,
-  13.81
+  46.176
  ],
  "fc_nikah_screen": [
   0.0,
@@ -65,99 +73,119 @@
  ],
  "fc_reception_hall": [
   0.0,
-  25.822
+  46.176
  ],
  "fc_vintage_garden": [
   0.0,
-  14.144
+  46.176
+ ],
+ "golden_doors": [
+  0.0,
+  50.35
+ ],
+ "haldi_glow": [
+  0.0,
+  44.678
  ],
  "il_baraat_dance": [
   0.0,
-  17.48
+  44.678
  ],
  "il_baraat_entrance": [
   0.0,
-  13.81
+  44.678
  ],
  "il_baraat_fireworks": [
-  9.71,
-  36.166
+  0.0,
+  44.678
  ],
  "il_blush_florals": [
   0.0,
-  39.169
+  44.678
  ],
  "il_couple_chairs": [
   0.0,
-  29.159
+  44.678
  ],
  "il_dholak_geet": [
   0.0,
-  13.81
+  44.678
+ ],
+ "il_dholki_night": [
+  0.0,
+  44.678
  ],
  "il_floral_arch": [
   0.0,
-  42.839
+  44.678
  ],
  "il_haldi_family": [
   0.0,
-  20.817
+  44.678
  ],
  "il_ivory_frame": [
   0.0,
-  35.832
+  44.678
  ],
  "il_manjha_drapes": [
   0.0,
-  14.144
+  44.678
  ],
  "il_mehndi_canopy": [
   0.0,
-  13.81
+  44.678
  ],
  "il_mehndi_sofa": [
   0.0,
-  13.81
+  44.678
  ],
  "il_moonlit_arch": [
   0.0,
-  32.495
+  44.678
  ],
  "il_mughal_courtyard": [
   0.0,
-  42.839
+  44.678
  ],
  "il_night_walima": [
   0.0,
-  13.81
+  46.176
  ],
  "il_nikah_family": [
   0.0,
-  20.817
+  44.678
  ],
  "il_reception_suit": [
   0.0,
-  32.495
+  44.678
  ],
  "il_rose_courtyard": [
   0.0,
-  27.49
+  44.678
  ],
  "il_royal_doors": [
   0.0,
-  14.811
+  50.35
  ],
  "il_rukhsati_doli": [
   0.0,
-  13.81
+  44.711
  ],
  "il_sage_arch": [
   0.0,
-  42.839
+  46.176
  ],
  "il_valima_hall": [
   0.0,
-  13.81
+  44.678
+ ],
+ "ivory_jharokha": [
+  0.0,
+  44.678
+ ],
+ "mehndi_marigold": [
+  0.0,
+  44.678
  ],
  "mi_dua": [
   0.0,
@@ -186,6 +214,18 @@
  "mi_walima_night": [
   0.0,
   13.81
+ ],
+ "nf_family": [
+  0.0,
+  46.176
+ ],
+ "nikah_noor": [
+  0.0,
+  44.678
+ ],
+ "sangeet_night": [
+  0.0,
+  44.678
  ],
  "sk_baraat_fireworks": [
   0.0,
@@ -250,6 +290,10 @@
  "sk_valima_hall": [
   0.0,
   13.81
+ ],
+ "valima_royal": [
+  0.0,
+  44.678
  ],
  "vt_blush_florals": [
   0.0,

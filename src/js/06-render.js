@@ -129,7 +129,7 @@ function alignOf(scene, el) {
 
 function elHeight(scene, el, L) {
   if (el.type === 'text') return L.h;
-  if (el.type === 'decor') return el.h * (el.scale || 1);
+  if (el.type === 'decor' || el.type === 'media') return el.h * (el.scale || 1);
   if (el.type === 'photo') return photoSize(el).h;
   return 0;
 }
@@ -142,12 +142,18 @@ const measureCanvas = document.createElement('canvas').getContext('2d');
  * when they don't fit, fonts and gaps shrink together (never below each role's readable minimum).
  */
 function layoutScene(scene) {
+  layoutIn(scene, null);
+  // the calm part of the picture is tried first; if the wording doesn't fit there, the design's whole box
+  if (scene._fit.overflow) { const full = bgTextArea(scene, true); if (full) { layoutIn(scene, full); scene._fit.full = true; } }
+  return scene;
+}
+function layoutIn(scene, area) {
   const fmt = FORMATS[scene.format];
   const { W, H } = fmt;
   const t = tplById(scene.template);
   const c = measureCanvas;
   const safe = safeRect(scene.format);
-  let colR = bgTextArea(scene) || t.column(W, H);
+  let colR = area || bgTextArea(scene) || t.column(W, H);
   // never let the column leave the safe area
   const x0 = Math.max(colR.x, safe.x), y0 = Math.max(colR.y, safe.y);
   colR = { x: x0, y: y0, w: Math.min(colR.x + colR.w, safe.x + safe.w) - x0, h: Math.min(colR.y + colR.h, safe.y + safe.h) - y0 };
@@ -165,7 +171,7 @@ function layoutScene(scene) {
   const blockDate = scene.elements.find((e) => e.role === 'date' && e.block && !e.hidden && parseDate(e.text));
   const timeEl = blockDate && scene.elements.find((e) => e.role === 'time' && !e.hidden && e.text.trim());
   if (timeEl) { timeEl._absorbed = true; timeEl._L = timeEl._box = timeEl._ink = null; }
-  const flow = scene.elements.filter((e) => e.auto && !e.hidden && !e._absorbed && (e.type === 'text' || e.type === 'photo' || (e.type === 'decor' && e.inFlow)));
+  const flow = scene.elements.filter((e) => e.auto && !e.hidden && !e._absorbed && (e.type === 'text' || e.type === 'photo' || ((e.type === 'decor' || e.type === 'media') && e.inFlow)));
   const size = clamp(+scene.textSize || 1, 0.7, 1.6); // the Design tab's Text size slider
   let f = size, g = scene.spacing ?? 1, total = 0, items = [];
   let rows = null; // while growing, each line keeps the number of rows it had at its normal size
@@ -239,7 +245,7 @@ function layoutScene(scene) {
       el._L = it.L; el._box = { x: colR.x, y, w: colR.w, h: it.L.h };
       el.x = colR.x; el.y = y; el.w = colR.w;
     } else {
-      const k = el.type === 'decor' ? (el.scale || 1) * f : f;
+      const k = (el.type === 'decor' || el.type === 'media' ? el.scale || 1 : 1) * Math.min(f, 1);
       const ps0 = el.type === 'photo' ? photoSize(el) : { w: el.w, h: el.h };
       const ps = { w: ps0.w * k, h: ps0.h * k };
       const w = Math.min(ps.w, colR.w), h = ps.h * (w / ps.w);

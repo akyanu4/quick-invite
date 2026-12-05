@@ -69,7 +69,7 @@ function storyPage(t, sd, fields, ev) {
   p.story = { id: sd.id };
   const bgId = 'bg_' + sd.id;
   p.media = {
-    [bgId]: { kind: 'video', src: 'lib:' + sd.bg.file, name: t.name, w: 540, h: 960, text: sd.area, tone: 'light', from: sd.bg.from, until: sd.bg.until, hd: sd.bg.hd },
+    [bgId]: { kind: 'video', src: 'lib:' + sd.bg.file, name: t.name, w: 540, h: 960, text: sd.area, textFull: sd.areaFull, tone: 'light', from: sd.bg.from, until: sd.bg.until, hd: sd.bg.hd },
   };
   p.bg = { kind: 'video', media: bgId, dim: 0, frame: false };
   p.dur = sd.dur; p.textDelay = sd.delay; p.reveal = sd.reveal; p.motion = 'video';
@@ -102,7 +102,14 @@ function storyPage(t, sd, fields, ev) {
     // calligraphy and pictures sit fully inside the frame (the text area steps around them)
     const { W: FW, H: FH } = FORMATS.story, py = behind ? pic.y : clamp(pic.y, FH * 0.045, FH - pic.h - FH * 0.045), px = behind ? pic.x : clamp(pic.x, 0, FW - pic.w);
     const el = { id: uid('m'), type: 'media', media: id, x: px, y: py, w: pic.w, h: pic.h, scale: 1, auto: false, story: pic.kind };
-    if (behind) { el.behind = true; under.push(el); } else els.push(el);
+    if (behind) { el.behind = true; under.push(el); continue; }
+    // calligraphy inside the words' area joins the text block (above or below the words), so the two never collide
+    const A = sd.area && { x: sd.area[0] * FW, y: sd.area[1] * FH, w: (sd.area[2] - sd.area[0]) * FW, h: (sd.area[3] - sd.area[1]) * FH };
+    if (pic.kind === 'art' && A && overlapArea(A, { x: px, y: py, w: pic.w, h: pic.h }) > 0.3 * pic.w * pic.h) {
+      Object.assign(el, { auto: true, inFlow: true });
+      const firstText = els.findIndex((e) => e.type === 'text');
+      if (py + pic.h / 2 < A.y + A.h / 2) els.splice(Math.max(0, firstText), 0, el); else els.push(el);
+    } else els.push(el);
   }
   els.unshift(...under); // drawn first, under the words
   p.elements = els;

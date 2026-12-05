@@ -156,6 +156,50 @@ def calm_band(busy, x0, x1, need, lo, hi, centre):
     return best_a, best_a + need, best
 
 
+def settle_time(name, start, dur, box):
+    """Seconds after the page starts when big movement in the text area (doors, curtains, a zoom) has finished.
+    Small movement (falling petals, twinkling lights) doesn't count. 0 when the area is calm from the start."""
+    win = max(0.0, min(8.0, dur - 3.0))
+    if win < 0.4:
+        return 0.0
+    w, h = 108, 192
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.2f}", "-t", f"{win:.2f}", "-i", str(QI / "templates" / name / "background.mp4"),
+                          "-vf", f"fps=5,scale={w}:{h},format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+    n = len(raw) // (w * h)
+    if n < 2:
+        return 0.0
+    fr = np.frombuffer(raw[: n * w * h], np.uint8).reshape(n, h, w).astype(np.float32)
+    x0, y0, x1, y1 = [int(v) for v in (box[0] * w, box[1] * h, box[2] * w, box[3] * h)]
+    reg = fr[:, max(0, y0):max(y0 + 1, y1), max(0, x0):max(x0 + 1, x1)]
+    # share of the text area that changes clearly in 0.2 s: doors and curtains sweep a large part of it,
+    # a pair of doves or falling petals only a small part
+    share = (np.abs(np.diff(reg, axis=0)) > 18).mean(axis=(1, 2))
+    moving = np.where(share > 0.12)[0]
+    return 0.0 if moving.size == 0 else round(float(moving[-1] + 1) * 0.2 + 0.3, 2)
+
+
+def trim_busy(busy, x0, x1, y0, y1, max_cut=0.35):
+    """Pulls the top and bottom of a text box in past busy rows (a canopy, an arch pattern), so words that grow
+    to fill the box stay on calm background. At most `max_cut` of the box is taken from each side."""
+    if busy is None:
+        return y0, y1
+    q = 4.0
+    xa, xb = int(max(0, x0) / q), int(min(W, x1) / q)
+    rows = np.percentile(busy[:, xa:xb], 67, axis=1)
+    inside = rows[int(y0 / q):int(y1 / q)]
+    if inside.size < 8:
+        return y0, y1
+    thr = max(float(np.percentile(inside, 50)) * 1.6, 6.0)
+    h = y1 - y0
+    b = y1
+    while b - q * 6 > y1 - h * max_cut and float(rows[int(b / q) - 6:int(b / q)].mean()) > thr:
+        b -= q
+    t = y0
+    while t + q * 6 < y0 + h * max_cut and float(rows[int(t / q):int(t / q) + 6].mean()) > thr:
+        t += q
+    return t, b
+
+
 def extend_calm(busy, x0, x1, y0, y1, lo, hi, max_grow=0.45):
     """Pushes the band's bottom down (and top up) row by row while the picture stays as calm as inside the band.
     Each side may add at most `max_grow` x the band's height."""
@@ -319,17 +363,26 @@ def scene_def(tpl, own, sc, look_over=None, bg_over=None, extra_slots=(), ev_fit
     # grow the area over calm background (open sky, plain plaster) so the words can be large;
     # it stops at the first busy rows (fireworks, chandeliers, people) and at pictures
     # (pages whose box the designer drew by hand keep it: painted faces on a dark picture can look 'calm')
+    if busy is None:
+        busy = busy_map(name, (sc.get("bg_from") or 0) / FPS, dur)
+    fy0, fy1 = y0, y1  # the full box: used when the wording doesn't fit in the calm part
+    y0, y1 = trim_busy(busy, x0, x1, y0, y1)
     if not fit:
-        if busy is None:
-            busy = busy_map(name, (sc.get("bg_from") or 0) / FPS, dur)
         y0, y1 = extend_calm(busy, x0, x1, y0, y1, lo, hi)
     area = [round(max(0.04, x0 / W), 4), round(max(0.03, y0 / H), 4), round(min(0.96, x1 / W), 4), round(min(0.97, y1 / H), 4)]
+    area_full = [area[0], round(max(0.03, min(y0, fy0) / H), 4), area[2], round(min(0.97, max(y1, fy1) / H), 4)]
     first_in = min((s.get("in", 0) for s in texts), default=0) / FPS
+    # the words wait until doors, curtains and other big movement behind them have finished
+    try:
+        settle = settle_time(name, start, dur, (area[0], area[1], area[2], area[3]))
+    except Exception:
+        settle = 0.0
+    first_in = max(first_in, settle + 0.3)
     reveal = sc.get("reveal") or tpl.get("text_reveal", "rise")
     return {
         "id": sc["id"], "dur": round(dur, 3),
         "bg": {"file": bg["file"], "hd": bg["hd"], "from": round(start, 3), "until": round(min(bg["duration"], start + dur), 3)},
-        "area": area, "delay": round(max(0.0, first_in - 0.3), 2), "reveal": "blur" if reveal == "blur" else "rise",
+        "area": area, "areaFull": area_full, "delay": round(max(0.0, first_in - 0.3), 2), "reveal": "blur" if reveal == "blur" else "rise",
         "palette": pal, "flow": flow, "pictures": pics, "cut": sc.get("transition_in") == "cut",
     }
 
@@ -379,11 +432,19 @@ def main():
     cat = next((c for c in (cats if isinstance(cats, list) else cats.values()) if isinstance(c, dict) and c.get("id") == "marriage"), None) \
         or (cats.get("marriage") if isinstance(cats, dict) else None)
     stories = []
-    for tj in sorted(glob.glob(str(QI / "templates" / "*story*" / "template.json"))):
+    # every multi-page wedding design (8 pages each); single-scene ones and broken files are skipped
+    for tj in sorted(glob.glob(str(QI / "templates" / "*" / "template.json"))):
         tdir = Path(tj).parent
         if ONLY and tdir.name not in ONLY:
             continue
-        s = convert(tdir)
+        try:
+            t = json.loads(Path(tj).read_text(encoding="utf-8"))
+            if len(t.get("scenes", [])) < 5:
+                continue
+            s = convert(tdir)
+        except Exception as e:  # a design whose file this tool can't read is left out, not half-converted
+            print("skip " + tdir.name + f"  (could not read: {e})")
+            continue
         print(("ok  " if s else "skip") + " " + tdir.name + (f"  ({len(s['scenes'])} scenes, {len(s['events']['variants'])} event looks)" if s else ""))
         if s:
             stories.append(s)
