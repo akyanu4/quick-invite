@@ -62,7 +62,10 @@ async function hdSend(box) {
     if (!r.ok) throw new Error(j.error || 'The order could not be sent. Please try again.');
     try { localStorage.setItem('quickinvite.hd.me', JSON.stringify({ name, phone })); } catch {}
     const list = hdOrders().filter((o) => o.id !== j.id);
-    list.unshift({ id: j.id, token: j.token, title: sceneTitle(S.pages[0]), at: Date.now(), status: 'PENDING' });
+    // a story's first page is the Bismillah: name the order after the couple instead
+    const named = S.pages.flatMap((p) => p.elements).find((e) => e.type === 'text' && e.role === 'names' && e.text.trim());
+    const title = named ? named.text.replace(/\s*\n\s*/g, ' ').trim() : sceneTitle(S.pages[0]);
+    list.unshift({ id: j.id, token: j.token, title, at: Date.now(), status: 'PENDING' });
     hdSave(list);
     box.innerHTML = '';
     toast(j.duplicate ? 'This video was already ordered. Showing it below.' : 'Sent. Your HD video is in the queue.');

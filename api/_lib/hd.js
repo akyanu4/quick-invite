@@ -87,7 +87,7 @@ export const one = async (text, params) => (await q(text, params))[0] || null;
 // ── limits ──
 export const LIMITS = {
   bodyBytes: 4_000_000,        // Vercel accepts ~4.5 MB per request
-  pages: 8,
+  pages: 14,                   // animated stories: 9-10 pages, one more per extra event
   elementsPerPage: 60,
   textChars: 600,
   photoBytes: 1_500_000,       // one photo (data URL)
