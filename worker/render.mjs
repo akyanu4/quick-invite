@@ -174,6 +174,10 @@ export async function renderVideo(manifest, outFile, opts = {}, onProgress = () 
 
     const args = ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(info.fps), '-c:v', 'mjpeg', '-i', 'pipe:0'];
     if (wav) args.push('-i', wav);
+    // Canvas frames arrive as full-range JPEG (BT.601). Convert to standard limited-range BT.709 video and tag it, so every
+    // FFmpeg version writes yuv420p (not yuvj420p) and phones/WhatsApp show the same colours as the editor.
+    args.push('-vf', 'scale=in_range=full:out_range=limited:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p',
+      '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709');
     args.push('-c:v', 'libx264', '-preset', preset, '-crf', crf, '-maxrate', maxrate, '-bufsize', '7M', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', String(info.fps));
     if (wav) args.push('-c:a', 'aac', '-b:a', '160k', '-ar', '48000');
     args.push('-t', info.seconds.toFixed(3), '-movflags', '+faststart', outFile);
