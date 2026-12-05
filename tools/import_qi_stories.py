@@ -383,7 +383,10 @@ def scene_def(tpl, own, sc, look_over=None, bg_over=None, extra_slots=(), ev_fit
         settle = settle_time(name, start, dur, (area[0], area[1], area[2], area[3]))
     except Exception:
         settle = 0.0
-    first_in = max(first_in, settle + 0.3)
+    # big movement behind the words: they come in as soon as it settles (not earlier, and not much later);
+    # a calm page keeps the design's own timing
+    if settle > 0:
+        first_in = settle + 0.3
     reveal = sc.get("reveal") or tpl.get("text_reveal", "rise")
     return {
         "id": sc["id"], "dur": round(dur, 3),

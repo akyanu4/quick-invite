@@ -1,14 +1,14 @@
 // ───────────────────────────── typography system ─────────────────────────────
 // One library for every template. Weights stay light/regular/medium on purpose (no bold display type).
 const FONTS = {
-  'Cormorant Garamond': { kind: 'serif', weights: [300, 400, 500], label: 'Cormorant Garamond' },
-  'Playfair Display': { kind: 'serif', weights: [400, 500], label: 'Playfair Display' },
-  'Cinzel': { kind: 'serif', weights: [400, 500], label: 'Cinzel', caps: true },
-  'EB Garamond': { kind: 'serif', weights: [400, 500], label: 'EB Garamond' },
+  'Cormorant Garamond': { kind: 'serif', weights: [300, 400, 500, 600], label: 'Cormorant Garamond' },
+  'Playfair Display': { kind: 'serif', weights: [400, 500, 600], label: 'Playfair Display' },
+  'Cinzel': { kind: 'serif', weights: [400, 500, 600], label: 'Cinzel', caps: true },
+  'EB Garamond': { kind: 'serif', weights: [400, 500, 600], label: 'EB Garamond' },
   'Libre Baskerville': { kind: 'serif', weights: [400], label: 'Libre Baskerville' },
   'Bodoni Moda': { kind: 'serif', weights: [400, 500], label: 'Bodoni Moda' },
   'Italiana': { kind: 'serif', weights: [400], label: 'Italiana', caps: true },
-  'Lora': { kind: 'serif', weights: [400, 500], label: 'Lora' },
+  'Lora': { kind: 'serif', weights: [400, 500, 600], label: 'Lora' },
   'Pinyon Script': { kind: 'script', weights: [400], label: 'Pinyon Script' },
   'Great Vibes': { kind: 'script', weights: [400], label: 'Great Vibes' },
   'Allura': { kind: 'script', weights: [400], label: 'Allura' },
@@ -37,7 +37,7 @@ const PAIRINGS = {
   soft: { label: 'Soft', display: 'Lora', script: 'Alex Brush', body: 'Lato' },
 };
 
-const FONTS_CSS = 'https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Amiri&family=Cinzel:wght@400;500&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,400&family=EB+Garamond:wght@400;500&family=Great+Vibes&family=Lato:wght@300;400&family=Libre+Baskerville&family=Lora:wght@400;500&family=Montserrat:wght@300;400;500&family=Noto+Naskh+Arabic&family=Noto+Nastaliq+Urdu&family=Open+Sans&family=Pinyon+Script&family=Playfair+Display:wght@400;500&family=Poppins:wght@300;400&family=Bodoni+Moda:wght@400;500&family=Italiana&family=Gulzar&family=Scheherazade+New:wght@400;500&family=Aref+Ruqaa&family=Reem+Kufi:wght@400;500&display=swap';
+const FONTS_CSS = 'https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Amiri&family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400&family=EB+Garamond:wght@400;500;600&family=Great+Vibes&family=Lato:wght@300;400&family=Libre+Baskerville&family=Lora:wght@400;500;600&family=Montserrat:wght@300;400;500&family=Noto+Naskh+Arabic&family=Noto+Nastaliq+Urdu&family=Open+Sans&family=Pinyon+Script&family=Playfair+Display:wght@400;500;600&family=Poppins:wght@300;400&family=Bodoni+Moda:wght@400;500&family=Italiana&family=Gulzar&family=Scheherazade+New:wght@400;500&family=Aref+Ruqaa&family=Reem+Kufi:wght@400;500&display=swap';
 
 const fontState = { ready: false, failed: new Set() };
 

@@ -23,7 +23,7 @@ function storyTemplate(s) {
     // sizes at 1080 px wide; a phone shows the video about a third of that, so 34 px reads like 12 px on screen
     roles: {
       date: { block: false, min: 42 }, pre: { min: 34 }, time: { min: 34 }, address: { min: 34 }, note: { min: 38 },
-      message: { min: 40 }, venue: { min: 38 }, heading: { min: 46 }, names: { min: 84 },
+      message: { min: 40 }, venue: { min: 46, weight: 600 }, heading: { min: 46 }, names: { min: 84 },
     },
     paint(c, W, H, p) {
       const im = artImage(this.art), f = artFit(W, H, 540, 960);
@@ -49,7 +49,7 @@ function loadStories() {
 }
 STORIES.ready = loadStories();
 
-const STORY_FLOOR = { pre: 36, time: 36, address: 36, note: 40, message: 40, date: 50, venue: 46, heading: 58, names: 100 };
+const STORY_FLOOR = { pre: 36, time: 36, address: 36, note: 40, message: 40, date: 50, venue: 62, heading: 58, names: 100 };
 const isStory = (tid) => !!tplById(tid)?.story && tplById(tid).id === tid;
 
 /** The details a story needs, from the sample wording, the story's own defaults and anything given. */
@@ -83,10 +83,12 @@ function storyPage(t, sd, fields, ev) {
     styleForTemplate(el, t.id);
     el.fontKey = it.fontKey; el.upper = !!it.upper;
     if (it.role === 'date') el.block = false;
+    if (it.role === 'venue') el.weight = 600; // the hall name reads as a heading: larger, semi-bold, in the accent colour
     // Quick Invitations' pixel size, through the Studio's own font rules (scripts, capitals) so it lands the same
     const probe = { ...el, scale: 1 };
     const fam = resolveFont(p, probe);
     el.scale = it.size ? Math.max(0.45, Math.min(2.6, it.size / baseSize(p, probe, fam))) : 1;
+    if (it.role === 'venue') el.scale *= 1.2;
     // never start a line small: it must read on a phone screen (the layout still shrinks only down to the role minimum)
     const floor = STORY_FLOOR[it.role] || 36, eff = baseSize(p, el, fam);
     if (eff < floor) el.scale *= floor / eff;

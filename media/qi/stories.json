@@ -5882,7 +5882,7 @@
       0.8704,
       0.3958
      ],
-     "delay": 1.03,
+     "delay": 0.7,
      "reveal": "blur",
      "palette": {
       "accent": "#7E1E34",
@@ -6551,7 +6551,7 @@
       0.8704,
       0.3552
      ],
-     "delay": 1.03,
+     "delay": 0.7,
      "reveal": "blur",
      "palette": {
       "accent": "#7E1E34",
@@ -7220,7 +7220,7 @@
       0.8519,
       0.3229
      ],
-     "delay": 1.03,
+     "delay": 0.7,
      "reveal": "blur",
      "palette": {
       "accent": "#7E1E34",
@@ -9315,7 +9315,7 @@
       0.8519,
       0.3229
      ],
-     "delay": 1.03,
+     "delay": 0.7,
      "reveal": "blur",
      "palette": {
       "accent": "#7E1E34",
@@ -9853,7 +9853,7 @@
       0.8704,
       0.7953
      ],
-     "delay": 5.01,
+     "delay": 2.9,
      "reveal": "blur",
      "palette": {
       "accent": "#7E1E34",
@@ -24014,7 +24014,7 @@
       0.8148,
       0.4089
      ],
-     "delay": 8.18,
+     "delay": 4.9,
      "reveal": "blur",
      "palette": {
       "accent": "#7E1E34",
@@ -26074,7 +26074,7 @@
       0.8519,
       0.6307
      ],
-     "delay": 1.17,
+     "delay": 0.7,
      "reveal": "blur",
      "palette": {
       "accent": "#7E1E34",
@@ -27652,7 +27652,7 @@
       0.8148,
       0.4839
      ],
-     "delay": 7.27,
+     "delay": 4.9,
      "reveal": "blur",
      "palette": {
       "accent": "#7E1E34",
@@ -28950,7 +28950,7 @@
       0.8148,
       0.4839
      ],
-     "delay": 7.27,
+     "delay": 4.9,
      "reveal": "blur",
      "palette": {
       "accent": "#7E1E34",
@@ -33115,7 +33115,7 @@
       0.8148,
       0.4839
      ],
-     "delay": 7.27,
+     "delay": 4.9,
      "reveal": "blur",
      "palette": {
       "accent": "#7E1E34",
@@ -34373,7 +34373,7 @@
       0.8056,
       0.5922
      ],
-     "delay": 1.17,
+     "delay": 0.7,
      "reveal": "blur",
      "palette": {
       "accent": "#5C5228",
@@ -36524,7 +36524,7 @@
       0.8148,
       0.4839
      ],
-     "delay": 7.27,
+     "delay": 4.9,
      "reveal": "blur",
      "palette": {
       "accent": "#7E1E34",
@@ -39102,7 +39102,7 @@
       0.7778,
       0.6589
      ],
-     "delay": 1.17,
+     "delay": 0.7,
      "reveal": "blur",
      "palette": {
       "accent": "#165C46",
@@ -40649,7 +40649,7 @@
       0.8704,
       0.4
      ],
-     "delay": 1.03,
+     "delay": 0.7,
      "reveal": "blur",
      "palette": {
       "accent": "#7E1E34",
@@ -43958,7 +43958,7 @@
       0.8148,
       0.4839
      ],
-     "delay": 7.27,
+     "delay": 4.9,
      "reveal": "blur",
      "palette": {
       "accent": "#7E1E34",
@@ -47552,7 +47552,7 @@
       0.8148,
       0.4682
      ],
-     "delay": 7.27,
+     "delay": 4.9,
      "reveal": "blur",
      "palette": {
       "accent": "#683422",

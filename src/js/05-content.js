@@ -9,7 +9,7 @@ const ROLES = {
   names: { label: 'Names', fontKey: 'script', size: 120, weight: 400, colorKey: 'accent', lh: 1.12, min: 60 },
   date: { label: 'Date', fontKey: 'display', size: 42, weight: 500, colorKey: 'ink', lh: 1.3, min: 30 },
   time: { label: 'Time', fontKey: 'body', size: 28, weight: 400, colorKey: 'muted', ls: 2.5, upper: true, lh: 1.4, min: 24 },
-  venue: { label: 'Venue', fontKey: 'display', size: 40, weight: 500, colorKey: 'accent', lh: 1.3, min: 30 },
+  venue: { label: 'Venue', fontKey: 'display', size: 46, weight: 600, colorKey: 'accent', lh: 1.25, min: 34 }, // the hall: a heading of its own
   address: { label: 'Address', fontKey: 'body', size: 28, weight: 300, colorKey: 'ink', lh: 1.45, min: 24 },
   note: { label: 'RSVP / note', fontKey: 'body', size: 26, weight: 400, colorKey: 'muted', lh: 1.45, min: 24 },
   custom: { label: 'Text', fontKey: 'serifBody', size: 34, weight: 400, colorKey: 'ink', lh: 1.4, min: 26 },
