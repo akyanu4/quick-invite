@@ -22,8 +22,8 @@ function storyTemplate(s) {
     p: { bg: '#1C1712', bg2: '#120E0B', panel: '#EDE3D9', light: '#FFFFFF', dark: '#151510', ...s.palette },
     // sizes at 1080 px wide; a phone shows the video about a third of that, so 34 px reads like 12 px on screen
     roles: {
-      date: { block: false, min: 40 }, pre: { min: 32 }, time: { min: 32 }, address: { min: 32 }, note: { min: 34 },
-      message: { min: 34 }, venue: { min: 38 }, heading: { min: 46 }, names: { min: 84 },
+      date: { block: false, min: 42 }, pre: { min: 34 }, time: { min: 34 }, address: { min: 34 }, note: { min: 38 },
+      message: { min: 40 }, venue: { min: 38 }, heading: { min: 46 }, names: { min: 84 },
     },
     paint(c, W, H, p) {
       const im = artImage(this.art), f = artFit(W, H, 540, 960);
@@ -93,7 +93,8 @@ function storyPage(t, sd, fields, ev) {
     els.push(el);
   }
   while (els.length && els[els.length - 1].type === 'decor') els.pop();
-  if (!els.some((e) => e.type === 'text')) return null;
+  if (sd.pictureOnly) p.pictureOnly = true; // the words are painted into the video
+  else if (!els.some((e) => e.type === 'text')) return null;
   const under = [];
   for (const pic of sd.pictures || []) {
     const id = uid('md');
@@ -105,11 +106,19 @@ function storyPage(t, sd, fields, ev) {
     if (behind) { el.behind = true; under.push(el); continue; }
     // calligraphy inside the words' area joins the text block (above or below the words), so the two never collide
     const A = sd.area && { x: sd.area[0] * FW, y: sd.area[1] * FH, w: (sd.area[2] - sd.area[0]) * FW, h: (sd.area[3] - sd.area[1]) * FH };
-    if (pic.kind === 'art' && A && overlapArea(A, { x: px, y: py, w: pic.w, h: pic.h }) > 0.3 * pic.w * pic.h) {
+    // every piece of calligraphy on a page with words joins the stack (a roundel and a Bismillah never sit on each other)
+    const hasArt2 = (sd.pictures || []).filter((q) => q.kind === 'art').length > 1;
+    if (pic.kind === 'art' && A && (hasArt2 || overlapArea(A, { x: px, y: py, w: pic.w, h: pic.h }) > 0.3 * pic.w * pic.h)) {
       Object.assign(el, { auto: true, inFlow: true });
       const firstText = els.findIndex((e) => e.type === 'text');
       if (py + pic.h / 2 < A.y + A.h / 2) els.splice(Math.max(0, firstText), 0, el); else els.push(el);
     } else els.push(el);
+  }
+  // calligraphy that joined the words needs room of its own: the area grows upward by its height (never past the top margin)
+  const artH = els.filter((e) => e.type === 'media' && e.inFlow).reduce((a, e) => a + e.h + 30, 0);
+  if (artH) {
+    const m = p.media[bgId], FH = FORMATS.story.H, grow = (t) => t && [t[0], Math.max(0.045, Math.min(t[1], t[3] - (t[3] - t[1]) - artH / FH)), t[2], t[3]];
+    m.text = grow(m.text); m.textFull = grow(m.textFull);
   }
   els.unshift(...under); // drawn first, under the words
   p.elements = els;

@@ -63,6 +63,12 @@ function validateScene(scene, opts = {}) {
       if (overlapArea(e._ink, o._box) > 120) add(2, 'positioning', solid || important(e) ? 'critical' : 'warn', `${roleName(e)} overlaps the ${roleName(o).toLowerCase()}.`, [e, o], () => { if (!e.auto) toFlow([e])(); else { o.auto = false; o.x = clamp(o.x, safe.x, safe.x + safe.w - o._box.w); o.y = e._ink.y + e._ink.h + 30 > H - o._box.h ? Math.max(safe.y, e._ink.y - o._box.h - 30) : e._ink.y + e._ink.h + 30; } }, 'Separate');
     }
   }
+  // pictures on pictures (calligraphy, illustrations, photos): one would hide the other
+  const solids = others.filter((o) => (o.type === 'media' || o.type === 'photo') && !o.behind && o._box);
+  for (let i = 0; i < solids.length; i++) for (let j = i + 1; j < solids.length; j++) {
+    const a = solids[i]._box, b = solids[j]._box;
+    if (overlapArea(a, b) > 0.08 * Math.min(a.w * a.h, b.w * b.h)) add(2, 'positioning', 'critical', `Two pictures overlap (${roleName(solids[i]).toLowerCase()} and ${roleName(solids[j]).toLowerCase()}).`, [solids[i], solids[j]], () => { solids[j].auto = true; solids[j].inFlow = true; }, 'Stack them');
+  }
   // 4 names and headings aligned
   const colR = scene._fit.col, cx = colR.x + colR.w / 2;
   for (const e of texts) {
@@ -113,7 +119,8 @@ function validateScene(scene, opts = {}) {
   // 10 safe margins
   for (const e of texts) {
     const i = e._ink;
-    if (i.x < safe.x - 1 || i.y < safe.y - 1 || i.x + i.w > safe.x + safe.w + 1 || i.y + i.h > safe.y + safe.h + 1)
+    const sy = area ? Math.min(safe.y, H * 0.045) : safe.y, sb = area ? Math.max(safe.y + safe.h, H * 0.955) : safe.y + safe.h; // same margins as the layout
+    if (i.x < safe.x - 1 || i.y < sy - 1 || i.x + i.w > safe.x + safe.w + 1 || i.y + i.h > sb + 1)
       if (!issues.some((x) => x.check === 1 && x.els.includes(e.id))) add(9, 'positioning', 'warn', `${roleName(e)} is too close to the edge${scene.format === 'story' ? ' (phone buttons cover the edges of a story)' : ''}.`, [e], toFlow([e]), 'Move inside');
   }
   // typography: fonts actually loaded, weights within the system

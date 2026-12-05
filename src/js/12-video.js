@@ -22,7 +22,7 @@ function buildPlan(scene, mode = 'story', pace = 1) {
       if (!final && inGroup && (el.type === 'text' || el.type === 'photo' || el.inFlow)) { el.auto = true; if (el.type === 'text') el.scale = (el.scale || 1) * 1.2; }
     }
     if (!final && sub.elements.filter((e) => !e.hidden && e.type === 'decor' && e.inFlow).length && !sub.elements.some((e) => !e.hidden && e.type === 'text')) return;
-    if (!sub.elements.some((e) => !e.hidden && e.type === 'text' && e.text.trim())) return;
+    if (!scene.pictureOnly && !sub.elements.some((e) => !e.hidden && e.type === 'text' && e.text.trim())) return;
     autoFixSilently(sub, final);
     const vis = sub.elements.filter((e) => !e.hidden && !e._absorbed && e._box); // a time inside a date block appears with the date
     const order = vis.filter((e) => (e.type !== 'decor' || e.inFlow) && e.type !== 'media').sort((a, b) => a._box.y - b._box.y);

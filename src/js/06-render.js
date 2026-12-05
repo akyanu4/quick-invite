@@ -28,10 +28,13 @@ function resolveFont(scene, el) {
     if (el.font && FONTS[el.font]?.arabic) return el.font;
     return el.role === 'arabic' || /[ً-ْٰ]/.test(el.text) ? 'Amiri' : 'Noto Nastaliq Urdu';
   }
-  if (el.font && !FONTS[el.font]?.arabic) return el.font;
+  const caps = el.upper || (/[A-Z]{2}/.test(el.text) && el.text === el.text.toUpperCase());
   const p = pairingOf(scene);
+  const readable = (f) => (caps && FONTS[f]?.kind === 'script' ? (FONTS[p.display]?.kind === 'script' ? 'Cormorant Garamond' : p.display) : f);
+  if (el.font && !FONTS[el.font]?.arabic) return readable(el.font);
   const k = el.fontKey === 'arabic' ? 'display' : el.fontKey;
-  const fam = k === 'serifBody' ? p.serifBody || p.display : p[k] || p.display;
+  let fam = k === 'serifBody' ? p.serifBody || p.display : p[k] || p.display;
+  fam = readable(fam); // capital letters in a script font can't be read: they take the design's serif
   return FONTS[fam]?.arabic ? p.display : fam;
 }
 
@@ -141,10 +144,16 @@ const measureCanvas = document.createElement('canvas').getContext('2d');
  * Places every element. Auto elements stack inside the template's text column, centred vertically;
  * when they don't fit, fonts and gaps shrink together (never below each role's readable minimum).
  */
+/** How much a picture in the text block shrinks when the words must: calligraphy gives way before the words do. */
+const picK = (el, f) => (el.type === 'media' ? Math.max(0.45, Math.pow(Math.min(f, 1), 1.8)) : Math.min(f, 1));
 function layoutScene(scene) {
   layoutIn(scene, null);
   // the calm part of the picture is tried first; if the wording doesn't fit there, the design's whole box
-  if (scene._fit.overflow) { const full = bgTextArea(scene, true); if (full) { layoutIn(scene, full); scene._fit.full = true; } }
+  // the designer's whole box when the wording doesn't fit, or would have to shrink a lot, in the calm part
+  if (scene._fit.overflow || scene._fit.f < 0.85) {
+    const full = bgTextArea(scene, true), calm = scene._fit;
+    if (full && full.h > calm.col.h + 20) { layoutIn(scene, full); scene._fit.full = true; if (!scene._fit.overflow && scene._fit.f < calm.f && !calm.overflow) { layoutIn(scene, null); } }
+  }
   return scene;
 }
 function layoutIn(scene, area) {
@@ -155,8 +164,10 @@ function layoutIn(scene, area) {
   const safe = safeRect(scene.format);
   let colR = area || bgTextArea(scene) || t.column(W, H);
   // never let the column leave the safe area
-  const x0 = Math.max(colR.x, safe.x), y0 = Math.max(colR.y, safe.y);
-  colR = { x: x0, y: y0, w: Math.min(colR.x + colR.w, safe.x + safe.w) - x0, h: Math.min(colR.y + colR.h, safe.y + safe.h) - y0 };
+  // a picture's own text area was drawn for that picture: a smaller top and bottom margin is enough there
+  const own = !!bgTextArea(scene), sy = own ? Math.min(safe.y, H * 0.045) : safe.y, sb = own ? Math.max(safe.y + safe.h, H * 0.955) : safe.y + safe.h;
+  const x0 = Math.max(colR.x, safe.x), y0 = Math.max(colR.y, sy);
+  colR = { x: x0, y: y0, w: Math.min(colR.x + colR.w, safe.x + safe.w) - x0, h: Math.min(colR.y + colR.h, sb) - y0 };
   // a fixed picture at the top or bottom of the text area (calligraphy, a monogram) shortens it, so words start clear of it
   for (const e of scene.elements) {
     if (e.hidden || e.behind || e.auto || (e.type !== 'media' && e.type !== 'photo') || !e.w || !e.h) continue;
@@ -178,7 +189,7 @@ function layoutIn(scene, area) {
   // names may take an extra row each ("Syed Imran / Hussain"); sentences may re-wrap freely;
   // short lines (Bismillah, the title, the date) keep their row count
   const FREE = new Set(['message', 'note', 'address', 'custom']);
-  const rowCap = (el) => rows.get(el) + (FREE.has(el.role) ? 4 : el.role === 'names' ? el.text.split('\n').filter((x) => !CONNECTOR.test(x.trim())).length : el.role === 'pre' || el.role === 'heading' || el.role === 'venue' ? 1 : 0);
+  const rowCap = (el) => rows.get(el) + (FREE.has(el.role) ? 1 : el.role === 'names' ? el.text.split('\n').filter((x) => !CONNECTOR.test(x.trim())).length : el.role === 'pre' || el.role === 'heading' || el.role === 'venue' ? 1 : 0);
   const place = () => {
     items = flow.map((el) => {
       // while growing, names grow from the size they really had (often shrunk to keep one line)
@@ -193,7 +204,7 @@ function layoutIn(scene, area) {
       if (L && !L.minOk && f < 1) { const r = roleOf(scene.template, el.role); const base = baseSize(scene, el, L.fam); const fmin = Math.min(1, r.min / base); return { el, L: layoutText(c, scene, el, colR.w, Math.max(f, fmin)) }; }
       return { el, L };
     });
-    total = items.reduce((s, it, i) => s + (i ? (GAP[it.el.type === 'decor' ? 'divider' : it.el.type === 'photo' ? 'photo' : it.el.role] ?? 30) * g + (it.el.type === 'photo' || items[i - 1].el.type === 'photo' ? 36 * g : 0) : 0) + elHeight(scene, it.el, it.L) * (it.el.type === 'text' ? 1 : Math.min(f, 1)), 0);
+    total = items.reduce((s, it, i) => s + (i ? (GAP[it.el.type === 'decor' ? 'divider' : it.el.type === 'photo' ? 'photo' : it.el.role] ?? 30) * g + (it.el.type === 'photo' || items[i - 1].el.type === 'photo' ? 36 * g : 0) : 0) + elHeight(scene, it.el, it.L) * (it.el.type === 'text' ? 1 : picK(it.el, f)), 0);
   };
   let grew = false;
   for (let iter = 0; iter < 18; iter++) {
@@ -245,7 +256,7 @@ function layoutIn(scene, area) {
       el._L = it.L; el._box = { x: colR.x, y, w: colR.w, h: it.L.h };
       el.x = colR.x; el.y = y; el.w = colR.w;
     } else {
-      const k = (el.type === 'decor' || el.type === 'media' ? el.scale || 1 : 1) * Math.min(f, 1);
+      const k = (el.type === 'decor' || el.type === 'media' ? el.scale || 1 : 1) * picK(el, f);
       const ps0 = el.type === 'photo' ? photoSize(el) : { w: el.w, h: el.h };
       const ps = { w: ps0.w * k, h: ps0.h * k };
       const w = Math.min(ps.w, colR.w), h = ps.h * (w / ps.w);

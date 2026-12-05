@@ -273,7 +273,13 @@ def scene_def(tpl, own, sc, look_over=None, bg_over=None, extra_slots=(), ev_fit
     # text, dividers and calligraphy move together by the scene's text offset; pictures keep their place
     texts = [s for s in slots if "text" in s and re.search(r"\{(\w+)\}", s["text"]) and "{monogram}" not in s["text"]]
     if not texts:
-        return None
+        if slots:
+            return None
+        # a page whose words are painted into the video itself (Blue Lily's Bismillah, welcome, closing)
+        return {"id": sc["id"], "dur": round(dur, 3),
+                "bg": {"file": bg["file"], "hd": bg["hd"], "from": round(start, 3), "until": round(min(bg["duration"], start + dur), 3)},
+                "area": [0.1, 0.3, 0.9, 0.7], "areaFull": [0.1, 0.3, 0.9, 0.7], "delay": 0, "reveal": "rise",
+                "palette": pal, "flow": [], "pictures": [], "cut": sc.get("transition_in") == "cut", "pictureOnly": True}
     flow, seen = [], set()
     for s in sorted([s for s in slots if "text" in s or s.get("type") == "divider"], key=lambda s: s["y"]):
         if s.get("type") == "divider":
