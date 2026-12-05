@@ -1,0 +1,53 @@
+# Quick Invite Studio — Architecture (scanned 2026-12-04, commit 3376d7b)
+
+Read this instead of re-scanning the repo. Update it when the architecture changes.
+
+## 1. Shape of the app
+
+- Static single-page app. `build.mjs` concatenates `src/js/*.js` (sorted by filename) into one IIFE and inlines it with `src/styles.css` into `dist/index.html`. `media/` is copied to `dist/media/`; Tesseract files to `dist/vendor/tess/`.
+- Vercel: no framework (`vercel.json`), `npm run build`, output `dist/`. Vercel Functions in `api/` are plain JS (`export async function POST(request)`), returning `Response`.
+- No database, no accounts, no server storage. Projects live in `localStorage` (`quickinvite.projects.v1`), uploaded videos in IndexedDB (`quickinvite-media`), photos as downscaled data URLs inside the project.
+- `#videos` page embeds the separate Quick Invitations app (quickinvitations.vercel.app) in an iframe (`09b-library.js`).
+
+## 2. Modules (`src/js`)
+
+| File | Role |
+|---|---|
+| 01-util | `$`, `$$`, `clamp`, `rng`, easing, toasts, modals |
+| 02-fonts | `FONTS` library (serif/script/sans/arabic), `PAIRINGS`, `loadFonts()` waits on `document.fonts.load` (9 s cap), `fontLoaded()`. Fonts come from Google Fonts (`<link>` in `src/index.html`) |
+| 03-ornaments, 03b-ornaments-royal | Motifs drawn in code (`O.*`): arches, jaali, florals, lanterns, frames, skylines |
+| 04-templates, 04b-royal-indian, 04c-painted | `TEMPLATES` (id, events, `premium`, `status`, pairing, palettes/variants, keep-out zones), `FORMATS` (card 1080×1512, story 1080×1920, post, square). Painted designs = AI picture (`ART` map, `artReady`) + text box `area` |
+| 05-content | `ROLES` (arabic, pre, heading, message, names, date, time, venue, address, note…; size/min/line-height), `SAMPLES`, `makeScene(event, template, format)`, `applyTemplate`, `newTextEl` |
+| 05b-media | `MEDIA` (videos, images, frames), `lib:`/`idb:`/`data:` sources, `prepareMedia(scene)`, `captureFrames` (6 frames for contrast), `videoSource`, `drawFit` |
+| 06-render | Layout engine (`layoutText`, `layoutScene`, wrapping, shrink-to-fit to role minimum, RTL), `drawBackground` (cached by `bgKey`), `drawText`, `resolveColors` (contrast against real pixels), `renderScene`, `renderToCanvas` |
+| 07-validate | `validateScene` → issues (critical/warn/info) with fixes: overlap, out of bounds, covers subject/keep-out, below min size, contrast, overflow ("doesn't fit"), fonts not loaded (critical for Arabic). 100-point score; `autoFix` |
+| 08-store | Saved projects + undo history |
+| 09-pages, 09b, 09c-review | Router (`#home #events #templates #videos #projects #editor #review`), gallery thumbnails, review gallery for new designs |
+| 10-editor, 10b-pagesbar | Editor tabs, drag/resize, pages (add/copy/reorder, page length 4–14 s or Auto) |
+| 11-assistant, 11b-cardread, 11c-ocr | AI assistant (`/api/assist`), card reading (`/api/read-card`, Claude vision; or Tesseract on device) → review form → one page per function |
+| 12-video | `buildPlan` (story mode: groups of roles appear one by one, then the full card), `buildProjectPlan` (multi-page), timing (~3 words/s reading, min 2 s, max 7 s, fade in 1.1 s, fade out 0.7 s, rise 26 px), `checkPlan` (layout + edge-while-rising + reading time), **`drawFrame(ctx, plan, T, scale)`**, `startMusic` (WebAudio pad or uploaded file), `renderVideoBlob` (MediaRecorder, real time, WebM or MP4) |
+| 13-export | PNG/JPG/PDF, share sheet |
+| 14-main | Event wiring, `main()`, and `window.QI` test hooks (drawFrame, buildProjectPlan, makeScene, prepareMedia, validateScene, autoFix, …) |
+
+## 3. Video pipeline today
+
+`openVideo` → `buildProjectPlan(S.pages, mode, pace)` → `checkPlan` (record disabled if any critical) → `renderVideoBlob` plays `drawFrame` with `performance.now()` into `canvas.captureStream(30)` + MediaRecorder. Tab must stay open; output WebM on most browsers.
+
+What `drawFrame` depends on besides `T`:
+1. Live `<video>` elements (`MEDIA.videos`, autoplay + loop) for video backgrounds/decorations.
+2. Image loading (`ART` painted pictures, media images) and `bgCache` keyed on `artReady`.
+3. Web fonts loaded from Google Fonts.
+4. Music is real-time WebAudio, not part of `drawFrame`.
+Particles use a fixed seed (`rng(99)`), so they are deterministic.
+
+## 4. Quick Invitations (separate repo `akyanu4/invite-app-worker`, must stay untouched)
+
+- Expo/React Native web app on Vercel, single function router `app/server/routes.ts`, Neon Postgres (raw SQL, tables created in `app/server/db.ts`), scrypt + HMAC tokens, `WORKER_SECRET` worker auth, `orders` queue claimed with `FOR UPDATE SKIP LOCKED`, 20-min stuck recovery, UPI/UTR + promo codes, admin screen (payments, held videos, shops, promos).
+- Python worker (`worker/worker.py` ~3,800 lines + `openings.py` ~1,500): Pillow text PNGs + FFmpeg, auto placement in calm areas, quality pass, card reading, field/event rules, shop end card. Runs on Windows at `C:\invite_worker` as a Scheduled Task; uploads to Cloudinary.
+- Designs: 62 `templates/*/template.json` (scenes → slots with x/y/size/font/in/dur/reveal), ~270 variations in `mixes.json`, 88 `background.mp4` (~1.1 GB), art library ~195 MB (calligraphy, washes, illustrations, flow clips, openings). Reveals used: blur, ink, grow; transitions: fade, cut.
+
+## 5. Direction agreed (Dec 2026)
+
+Studio becomes the product. HD videos are rendered on the Windows PC by running the Studio's own code in headless Chrome, frame by frame, into FFmpeg (H.264, 1080×1920, 30 fps, AAC, yuv420p, faststart). Quick Invitations keeps running unchanged until the Studio is ready; its designs, art and rules are copied/ported later.
+
+Pilot (2 days): render mode + local renderer (Day 1); "Get HD video" order table + worker loop + 8–10 painted backgrounds (Day 2). Deferred: accounts, payments, admin, rule port, full template conversion, openings, effects library, Windows service hardening.

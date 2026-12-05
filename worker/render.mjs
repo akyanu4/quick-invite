@@ -1,0 +1,219 @@
+// Renders a Quick Invite Studio design to an HD MP4 (H.264 1080×1920 30 fps, AAC, yuv420p, faststart).
+//
+// How: opens the built studio (../dist) in headless Chrome with ?render=1, which draws the SAME frames as the
+// editor preview one at a time on a fixed clock; each frame is piped into FFmpeg. Nothing is recorded in real time.
+//
+// CLI:
+//   node render.mjs --manifest design.json --out invite.mp4
+//   node render.mjs --sample royal_nizami --event wedding --format story --out sample.mp4   (sample wording)
+// Options: --dist <dir> --chrome <path> --ffmpeg <path> --crf 20 --maxrate 3.5M --preset medium --quality 0.95 --force
+// --maxrate keeps a ~35 s video near 15 MB so WhatsApp sends it without re-compressing much.
+//
+// The browser recording in the studio (Video → Record) is a separate option and is not changed by this.
+
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, createReadStream } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4', '.webm': 'video/webm',
+  '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.wav': 'audio/wav' };
+
+/**
+ * Chrome seeks slowly in normal MP4s (it decodes from the previous keyframe every time). For rendering, each
+ * library video is converted once into a copy where every frame is a keyframe, kept in worker/cache/.
+ * The studio still asks for media/bg/x.mp4; the local server hands it the fast copy.
+ */
+async function seekableCopies(dist, srcs, ffmpeg, cacheDir) {
+  const map = new Map();
+  mkdirSync(cacheDir, { recursive: true });
+  for (const src of srcs) {
+    const rel = src.slice(4).replace(/\\/g, '/');
+    const file = normalize(join(dist, 'media', rel));
+    if (!file.startsWith(join(dist, 'media') + sep) || !existsSync(file)) continue;
+    const st = statSync(file);
+    const key = createHash('sha1').update(`${rel}|${st.size}|${st.mtimeMs}`).digest('hex').slice(0, 16);
+    const out = join(cacheDir, `${key}.mp4`);
+    if (!existsSync(out)) {
+      const tmp = out + '.part.mp4';
+      await run(ffmpeg, ['-y', '-v', 'error', '-i', file, '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-g', '1', '-pix_fmt', 'yuv420p', tmp]);
+      renameSync(tmp, out);
+    }
+    map.set('/media/' + rel, out);
+  }
+  return map;
+}
+
+function libVideos(manifest) {
+  const set = new Set();
+  for (const p of manifest.pages || []) for (const m of Object.values(p.media || {})) if (m.kind === 'video' && typeof m.src === 'string' && m.src.startsWith('lib:')) set.add(m.src);
+  return [...set];
+}
+
+/** Serves the built studio on 127.0.0.1 only. Supports Range requests, which Chrome needs to seek in videos. */
+function serveDir(root, swap = new Map()) {
+  root = resolve(root);
+  const server = createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.endsWith('/')) p += 'index.html';
+    const file = swap.get(p) || normalize(join(root, p));
+    if ((!swap.has(p) && !file.startsWith(root + sep)) || !existsSync(file) || !statSync(file).isFile()) { res.writeHead(404); return res.end(); }
+    const size = statSync(file).size, type = TYPES[extname(file).toLowerCase()] || 'application/octet-stream';
+    const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+    if (m) {
+      const start = m[1] ? +m[1] : 0, end = m[2] ? Math.min(+m[2], size - 1) : size - 1;
+      res.writeHead(206, { 'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': end - start + 1 });
+      return createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes', 'content-length': size });
+    createReadStream(file).pipe(res);
+  });
+  return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok({ server, url: `http://127.0.0.1:${server.address().port}/` })));
+}
+
+function findChrome(given) {
+  const list = [given, process.env.CHROME_PATH,
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'Google\\Chrome\\Application\\chrome.exe'),
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'];
+  const hit = list.find((p) => p && existsSync(p));
+  if (!hit) throw new Error('Chrome or Edge was not found. Install Google Chrome or pass --chrome "C:\\path\\to\\chrome.exe".');
+  return hit;
+}
+
+function run(cmd, args) {
+  return new Promise((ok, fail) => {
+    const p = spawn(cmd, args, { windowsHide: true });
+    let out = '', err = '';
+    p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err += d));
+    p.on('error', fail);
+    p.on('close', (code) => (code === 0 ? ok(out) : fail(new Error(`${cmd} exited with ${code}: ${err.slice(-1500)}`))));
+  });
+}
+
+/** Checks the finished file is what WhatsApp needs. Throws with the reason if not. */
+export async function probeVideo(file, want, ffprobe = 'ffprobe') {
+  const j = JSON.parse(await run(ffprobe, ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', file]));
+  const v = j.streams.find((s) => s.codec_type === 'video'), a = j.streams.find((s) => s.codec_type === 'audio');
+  const dur = +j.format.duration, problems = [];
+  if (!v || v.codec_name !== 'h264') problems.push(`video codec is ${v?.codec_name}, not h264`);
+  if (v && (v.width !== want.width || v.height !== want.height)) problems.push(`size is ${v.width}×${v.height}, not ${want.width}×${want.height}`);
+  if (v && v.pix_fmt !== 'yuv420p') problems.push(`pixel format is ${v.pix_fmt}, not yuv420p`);
+  if (want.audio && (!a || a.codec_name !== 'aac')) problems.push('no AAC audio track');
+  if (Math.abs(dur - want.seconds) > 0.35) problems.push(`length is ${dur.toFixed(2)} s, expected ${want.seconds.toFixed(2)} s`);
+  if (problems.length) throw new Error('The rendered video failed its checks: ' + problems.join('; '));
+  return { seconds: dur, width: v.width, height: v.height, codec: v.codec_name, pix_fmt: v.pix_fmt, audio: a?.codec_name || null, bytes: +j.format.size };
+}
+
+/**
+ * Renders one design. manifest = { pages: [scene…], mode: 'story'|'reveal', pace, music: 'pad'|'none'|'file', musicUrl? }
+ * or { sample: { template, event, format, urdu } } for sample wording. onProgress(done, total) is called as frames finish.
+ */
+export async function renderVideo(manifest, outFile, opts = {}, onProgress = () => {}) {
+  const dist = resolve(opts.dist || join(here, '..', 'dist'));
+  if (!existsSync(join(dist, 'index.html'))) throw new Error(`Built studio not found in ${dist}. Run "npm run build" in the studio folder first.`);
+  const ffmpeg = opts.ffmpeg || 'ffmpeg', ffprobe = opts.ffprobe || 'ffprobe';
+  const crf = String(opts.crf ?? 20), preset = opts.preset || 'medium', maxrate = opts.maxrate || '3.5M', quality = +(opts.quality ?? 0.95);
+  const work = mkdtempSync(join(tmpdir(), 'qi-render-'));
+  const swap = new Map();
+  const { server, url } = await serveDir(dist, swap);
+  const browser = await chromium.launch({ executablePath: findChrome(opts.chrome), args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-gpu-vsync'] });
+  const t0 = Date.now();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(url + 'index.html?render=1', { waitUntil: 'load', timeout: 60000 });
+    await page.waitForFunction(() => window.QI_RENDER_READY === true, null, { timeout: 30000 });
+
+    if (manifest.sample) manifest = { ...manifest, pages: await page.evaluate(buildSample, manifest.sample) };
+    for (const [k, v] of await seekableCopies(dist, libVideos(manifest), ffmpeg, opts.cache || join(here, 'cache'))) swap.set(k, v);
+    const info = await page.evaluate((m) => window.QI_RENDER.load(m), manifest);
+    if (!info.ok && !opts.force) throw new Error('The design has problems that must be fixed first:\n- ' + info.critical.join('\n- '));
+    const audio = manifest.music === 'none' ? null : await page.evaluate(() => window.QI_RENDER.audio());
+    const wav = audio ? join(work, 'music.wav') : null;
+    if (audio) writeFileSync(wav, Buffer.from(audio, 'base64'));
+
+    const args = ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(info.fps), '-c:v', 'mjpeg', '-i', 'pipe:0'];
+    if (wav) args.push('-i', wav);
+    args.push('-c:v', 'libx264', '-preset', preset, '-crf', crf, '-maxrate', maxrate, '-bufsize', '7M', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', String(info.fps));
+    if (wav) args.push('-c:a', 'aac', '-b:a', '160k', '-ar', '48000');
+    args.push('-t', info.seconds.toFixed(3), '-movflags', '+faststart', outFile);
+    const ff = spawn(ffmpeg, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] });
+    let ffErr = '';
+    ff.stderr.on('data', (d) => (ffErr += d));
+    const ffDone = new Promise((ok, fail) => { ff.on('error', fail); ff.on('close', (c) => (c === 0 ? ok() : fail(new Error('FFmpeg failed: ' + ffErr.slice(-1500))))); });
+
+    for (let i = 0; i < info.frames; i++) {
+      const b64 = await page.evaluate(([n, q]) => window.QI_RENDER.frame(n, q), [i, quality]);
+      if (!ff.stdin.write(Buffer.from(b64, 'base64'))) await new Promise((ok) => ff.stdin.once('drain', ok));
+      onProgress(i + 1, info.frames);
+    }
+    ff.stdin.end();
+    await ffDone;
+    if (errors.length) throw new Error('The studio page reported errors: ' + errors.join(' | '));
+    const probe = await probeVideo(outFile, { width: info.width, height: info.height, seconds: info.seconds, audio: !!wav }, ffprobe);
+    return { ...info, probe, renderSeconds: (Date.now() - t0) / 1000 };
+  } finally {
+    await browser.close().catch(() => {});
+    server.close();
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+/** Runs inside the page: a design with the template's sample wording (for tests and benchmarks). */
+function buildSample({ template, event, format, urdu, video }) {
+  const Q = window.QI;
+  const s = Q.makeScene(event || 'wedding', template, format || 'story');
+  if (urdu) {
+    const el = Q.newTextEl('note', 'آپ کی تشریف آوری ہمارے لئے باعثِ مسرت ہوگی');
+    s.elements.push(el);
+  }
+  if (video) {
+    const id = 'md_sample';
+    s.media = { [id]: { kind: 'video', src: 'lib:' + video.file, name: video.name, w: video.w, h: video.h, text: video.text, tone: video.tone } };
+    s.bg = { ...s.bg, kind: 'video', media: id, dim: video.text ? (video.tone === 'dark' ? 0.12 : 0) : 0.25, frame: !video.text };
+  }
+  return [JSON.parse(JSON.stringify(s, (k, v) => (k.startsWith('_') ? undefined : v)))];
+}
+
+// ── command line ──
+const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const a = process.argv.slice(2), opt = {};
+  for (let i = 0; i < a.length; i++) if (a[i].startsWith('--')) { const k = a[i].slice(2); opt[k] = a[i + 1] && !a[i + 1].startsWith('--') ? a[++i] : true; }
+  if (!opt.out || (!opt.manifest && !opt.sample)) {
+    console.log('Usage: node render.mjs --manifest design.json --out invite.mp4\n       node render.mjs --sample <templateId> [--event wedding] [--format story] [--urdu] [--video bg/anim_doves_roses.mp4] --out sample.mp4');
+    process.exit(2);
+  }
+  let manifest;
+  if (opt.manifest) manifest = JSON.parse(readFileSync(opt.manifest, 'utf8'));
+  else {
+    let video = null;
+    if (opt.video) {
+      const lib = JSON.parse(readFileSync(join(resolve(opt.dist || join(here, '..', 'dist')), 'media', 'library.json'), 'utf8'));
+      video = lib.items.find((x) => x.file === opt.video);
+      if (!video) { console.error('Not in media/library.json:', opt.video); process.exit(2); }
+    }
+    manifest = { sample: { template: opt.sample, event: opt.event, format: opt.format, urdu: !!opt.urdu, video }, mode: opt.mode || 'story', music: opt.music || 'pad' };
+  }
+  let last = 0;
+  renderVideo(manifest, resolve(opt.out), { ...opt, force: !!opt.force }, (d, t) => {
+    const pct = Math.floor((d / t) * 100);
+    if (pct >= last + 10 || d === t) { last = pct; process.stdout.write(`  ${pct}% (${d}/${t} frames)\n`); }
+  }).then((r) => {
+    console.log(`Done: ${opt.out}\n  ${r.probe.width}×${r.probe.height} ${r.probe.codec} ${r.probe.pix_fmt}, audio ${r.probe.audio || 'none'}, ${r.probe.seconds.toFixed(2)} s, ${(r.probe.bytes / 1048576).toFixed(1)} MB`);
+    console.log(`  rendered in ${r.renderSeconds.toFixed(0)} s (${(r.frames / r.renderSeconds).toFixed(1)} frames/s)`);
+    console.log(`  scenes: ${r.scenes.map((s) => `${s.name} ${s.seconds}s (score ${s.score})`).join(', ')}`);
+    if (r.warnings.length) console.log('  warnings:\n   - ' + r.warnings.join('\n   - '));
+    if (r.fontsMissing.length) console.log('  fonts not available:', r.fontsMissing.join(', '));
+  }).catch((e) => { console.error('Render failed:', e.message); process.exit(1); });
+}

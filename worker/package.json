@@ -1,0 +1,14 @@
+{
+  "name": "quick-invite-render-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Renders Quick Invite Studio designs to HD MP4 on the rendering PC (headless Chrome + FFmpeg).",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.57.0"
+  }
+}

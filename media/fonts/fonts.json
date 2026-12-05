@@ -1,0 +1,21 @@
+{
+  "note": "Local copies used by render mode (?render=1) so HD videos never depend on Google Fonts. All SIL Open Font License; licence texts sit next to the files.",
+  "faces": [
+    { "family": "Alex Brush", "file": "AlexBrush-Regular.ttf", "weight": "400" },
+    { "family": "Allura", "file": "Allura-Regular.ttf", "weight": "400" },
+    { "family": "Amiri", "file": "Amiri-Regular.ttf", "weight": "400" },
+    { "family": "Cinzel", "file": "Cinzel-VF.ttf", "weight": "400 900" },
+    { "family": "Cormorant Garamond", "file": "CormorantGaramond-VF.ttf", "weight": "300 700" },
+    { "family": "EB Garamond", "file": "EBGaramond-VF.ttf", "weight": "400 800" },
+    { "family": "Great Vibes", "file": "GreatVibes-Regular.ttf", "weight": "400" },
+    { "family": "Lato", "file": "Lato-Light.ttf", "weight": "300" },
+    { "family": "Lato", "file": "Lato-Regular.ttf", "weight": "400" },
+    { "family": "Libre Baskerville", "file": "LibreBaskerville-VF.ttf", "weight": "400 700" },
+    { "family": "Lora", "file": "Lora-VF.ttf", "weight": "400 700" },
+    { "family": "Montserrat", "file": "Montserrat-VF.ttf", "weight": "100 900" },
+    { "family": "Noto Naskh Arabic", "file": "NotoNaskhArabic-VF.ttf", "weight": "400 700" },
+    { "family": "Noto Nastaliq Urdu", "file": "NotoNastaliqUrdu-VF.ttf", "weight": "400 700" },
+    { "family": "Pinyon Script", "file": "PinyonScript-Regular.ttf", "weight": "400" },
+    { "family": "Playfair Display", "file": "Playfair-VF.ttf", "weight": "400 900" }
+  ]
+}
