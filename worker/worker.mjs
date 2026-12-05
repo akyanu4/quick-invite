@@ -38,8 +38,8 @@ const C = {
   idlePoll: +(process.env.HD_IDLE_POLL_SECONDS || 900) * 1000,
   minFreeGB: +(process.env.HD_MIN_FREE_GB || 5),
   chrome: process.env.CHROME_PATH || undefined,
-  ffmpeg: process.env.FFMPEG_PATH || 'ffmpeg',
-  ffprobe: process.env.FFPROBE_PATH || 'ffprobe',
+  ffmpeg: process.env.FFMPEG_PATH || undefined,
+  ffprobe: process.env.FFPROBE_PATH || undefined,
   out: process.env.HD_OUT_DIR || join(here, 'output'),
 };
 const once = process.argv.includes('--once');

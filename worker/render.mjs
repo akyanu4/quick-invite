@@ -14,7 +14,7 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, createReadStream } from 'node:fs';
+import { existsSync, readdirSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, createReadStream } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -89,6 +89,35 @@ function findChrome(given) {
   return hit;
 }
 
+/**
+ * Finds ffmpeg/ffprobe the same way the Quick Invitations worker's setup does, so nothing has to be added to PATH:
+ * FFMPEG_PATH / FFMPEG_DIR, FFMPEG_DIR in C:\\invite_worker\\.env, its tools\\ffmpeg copy, PATH, winget and common folders.
+ */
+export function findTool(name, given) {
+  const exe = process.platform === 'win32' ? name + '.exe' : name;
+  const tryDir = (d) => (d && existsSync(join(d, exe)) ? join(d, exe) : null);
+  if (given && existsSync(given)) return given;
+  const envDir = process.env.FFMPEG_DIR || readEnvValue(join(here, '.env'), 'FFMPEG_DIR') || readEnvValue('C:\\invite_worker\\.env', 'FFMPEG_DIR');
+  const found = tryDir(envDir) || findIn('C:\\invite_worker\\tools\\ffmpeg', exe, 4);
+  if (found) return found;
+  for (const d of (process.env.PATH || '').split(process.platform === 'win32' ? ';' : ':')) { const f = tryDir(d.replace(/^"|"$/g, '')); if (f) return f; }
+  const roots = [process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'Microsoft\\WinGet\\Links'), process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'Microsoft\\WinGet\\Packages'),
+    process.env.ProgramFiles && join(process.env.ProgramFiles, 'WinGet\\Packages'), 'C:\\ffmpeg', process.env.ProgramFiles && join(process.env.ProgramFiles, 'ffmpeg'), 'C:\\ProgramData\\chocolatey\\bin'];
+  for (const r of roots) { const f = findIn(r, exe, 5); if (f) return f; }
+  return null;
+}
+function readEnvValue(file, key) {
+  try { const m = new RegExp(`^\\s*${key}\\s*=\\s*(.+?)\\s*$`, 'm').exec(readFileSync(file, 'utf8')); return m ? m[1].replace(/^["']|["']$/g, '') : null; } catch { return null; }
+}
+function findIn(dir, exe, depth) {
+  if (!dir || depth < 0 || !existsSync(dir)) return null;
+  let list; try { list = readdirSync(dir, { withFileTypes: true }); } catch { return null; }
+  const hit = list.find((e) => e.name.toLowerCase() === exe.toLowerCase() && (e.isFile() || e.isSymbolicLink()));
+  if (hit) return join(dir, hit.name);
+  for (const e of list) if (e.isDirectory()) { const f = findIn(join(dir, e.name), exe, depth - 1); if (f) return f; }
+  return null;
+}
+
 function run(cmd, args) {
   return new Promise((ok, fail) => {
     const p = spawn(cmd, args, { windowsHide: true });
@@ -120,7 +149,8 @@ export async function probeVideo(file, want, ffprobe = 'ffprobe') {
 export async function renderVideo(manifest, outFile, opts = {}, onProgress = () => {}) {
   const dist = resolve(opts.dist || join(here, '..', 'dist'));
   if (!existsSync(join(dist, 'index.html'))) throw new Error(`Built studio not found in ${dist}. Run "npm run build" in the studio folder first.`);
-  const ffmpeg = opts.ffmpeg || 'ffmpeg', ffprobe = opts.ffprobe || 'ffprobe';
+  const ffmpeg = findTool('ffmpeg', opts.ffmpeg), ffprobe = findTool('ffprobe', opts.ffprobe);
+  if (!ffmpeg || !ffprobe) throw new Error('FFmpeg was not found. Install it with:  winget install Gyan.FFmpeg  (then open a new window), or set FFMPEG_DIR=C:\\path\\to\\ffmpeg\\bin in worker\\.env.');
   const crf = String(opts.crf ?? 20), preset = opts.preset || 'medium', maxrate = opts.maxrate || '3.5M', quality = +(opts.quality ?? 0.95);
   const work = mkdtempSync(join(tmpdir(), 'qi-render-'));
   const swap = new Map();
@@ -150,11 +180,15 @@ export async function renderVideo(manifest, outFile, opts = {}, onProgress = () 
     const ff = spawn(ffmpeg, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] });
     let ffErr = '';
     ff.stderr.on('data', (d) => (ffErr += d));
+    let ffFailed = null;
     const ffDone = new Promise((ok, fail) => { ff.on('error', fail); ff.on('close', (c) => (c === 0 ? ok() : fail(new Error('FFmpeg failed: ' + ffErr.slice(-1500))))); });
+    ffDone.catch((e) => { ffFailed = e; });
+    ff.stdin.on('error', () => {}); // FFmpeg closed its input early; the reason comes from ffDone
 
     for (let i = 0; i < info.frames; i++) {
       const b64 = await page.evaluate(([n, q]) => window.QI_RENDER.frame(n, q), [i, quality]);
-      if (!ff.stdin.write(Buffer.from(b64, 'base64'))) await new Promise((ok) => ff.stdin.once('drain', ok));
+      if (ffFailed) throw ffFailed;
+      if (!ff.stdin.write(Buffer.from(b64, 'base64'))) await new Promise((ok) => { ff.stdin.once('drain', ok); ffDone.catch(ok); });
       onProgress(i + 1, info.frames);
       if (opts.shouldStop && opts.shouldStop()) { ff.kill(); const e = new Error('Stopped'); e.stopped = true; throw e; }
     }
