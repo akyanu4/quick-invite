@@ -129,6 +129,7 @@ export function checkManifest(m) {
     mode: m.mode === 'reveal' ? 'reveal' : 'story',
     pace: Math.min(1.6, Math.max(0.6, +m.pace || 1)),
     music: m.music === 'none' ? 'none' : 'pad',
+    endCard: m.endCard !== false, // the shop card at the end (on unless turned off)
   };
 }
 

@@ -252,7 +252,7 @@ function startMusic(actx, dest, kind, buffer, dur) {
   return () => { try { master.gain.cancelScheduledValues(actx.currentTime); master.gain.setValueAtTime(0, actx.currentTime); nodes.forEach((n) => { try { n.stop(); } catch {} }); master.disconnect(); } catch {} };
 }
 
-const V = { plan: null, mode: 'story', pace: 1, music: 'pad', buffer: null, playing: false, t: 0, raf: 0, actx: null, stopMusic: null, blobUrl: null };
+const V = { endCard: true, plan: null, mode: 'story', pace: 1, music: 'pad', buffer: null, playing: false, t: 0, raf: 0, actx: null, stopMusic: null, blobUrl: null };
 
 function openVideo() {
   if (!S.scene) return;
@@ -268,6 +268,8 @@ function openVideo() {
     catch { toast('That audio file could not be read.', 'bad'); ms.value = V.music; }
   };
   $('#v-play').onclick = () => (V.playing ? pauseVideo() : playVideo());
+  const ec = $('#v-end'); ec.checked = V.endCard !== false; ec.onchange = () => { V.endCard = ec.checked; rebuildVideo(); };
+  imageReady(SHOP.logo);
   $('#v-record').onclick = recordVideo;
   hdInit();
   $('#m-video').addEventListener('closed', () => pauseVideo(), { once: true });
@@ -276,7 +278,7 @@ function openVideo() {
 
 function rebuildVideo() {
   pauseVideo();
-  V.plan = buildProjectPlan(S.pages, V.mode, V.pace);
+  V.plan = withEndCard(buildProjectPlan(S.pages, V.mode, V.pace), V.endCard !== false);
   $('#v-mode').closest('.field').hidden = S.pages.length > 1;
   const cv = $('#vcv'), { W, H } = FORMATS[S.scene.format];
   const k = Math.min(1, (420 * Math.min(2, devicePixelRatio || 1)) / W);

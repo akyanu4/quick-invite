@@ -48,7 +48,8 @@ async function renderLoad(manifest) {
   for (const v of MEDIA.videos.values()) { v.loop = false; v.autoplay = false; v.pause(); }
   bgCache.clear();
 
-  const plan = buildProjectPlan(pages, manifest.mode === 'reveal' ? 'reveal' : 'story', clamp(+manifest.pace || 1, 0.6, 1.6));
+  if (manifest.endCard !== false) await imageReady(SHOP.logo);
+  const plan = withEndCard(buildProjectPlan(pages, manifest.mode === 'reveal' ? 'reveal' : 'story', clamp(+manifest.pace || 1, 0.6, 1.6)), manifest.endCard !== false);
   await syncVideos(videoTargets(plan, 0), true);
   const check = checkPlan(plan);
   const { W, H } = FORMATS[plan.format];
