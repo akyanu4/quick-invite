@@ -678,7 +678,20 @@ function openPreview() {
   paint(cv.getContext('2d'), s, { scale: k });
   $$('.stepper li[data-step]').forEach((li) => li.classList.toggle('on', li.dataset.step === 'preview'));
   openModal('m-preview');
-  $('#p-replay').onclick = () => playReveal(cv, s, k);
+  // the page plays as it will in the video: moving background, text effects and animations, on a loop
+  const play = () => {
+    cancelAnimationFrame(E.prevLoop || 0);
+    const plan = buildProjectPlan([s], 'reveal', 1), t0 = performance.now();
+    const step = () => {
+      if ($('#m-preview').hidden || !cv.isConnected) return; // the editor keeps playing the same page's video
+      const T = ((performance.now() - t0) / 1000) % Math.max(1, plan.total);
+      nudgeVideos(videoTargets(plan, T)); drawFrame(cv.getContext('2d'), plan, T, k);
+      E.prevLoop = requestAnimationFrame(step);
+    };
+    step();
+  };
+  $('#p-replay').onclick = play;
+  play();
 }
 
 // toolbar + keys
