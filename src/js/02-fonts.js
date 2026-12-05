@@ -6,6 +6,8 @@ const FONTS = {
   'Cinzel': { kind: 'serif', weights: [400, 500], label: 'Cinzel', caps: true },
   'EB Garamond': { kind: 'serif', weights: [400, 500], label: 'EB Garamond' },
   'Libre Baskerville': { kind: 'serif', weights: [400], label: 'Libre Baskerville' },
+  'Bodoni Moda': { kind: 'serif', weights: [400, 500], label: 'Bodoni Moda' },
+  'Italiana': { kind: 'serif', weights: [400], label: 'Italiana', caps: true },
   'Lora': { kind: 'serif', weights: [400, 500], label: 'Lora' },
   'Pinyon Script': { kind: 'script', weights: [400], label: 'Pinyon Script' },
   'Great Vibes': { kind: 'script', weights: [400], label: 'Great Vibes' },
@@ -18,6 +20,10 @@ const FONTS = {
   'Amiri': { kind: 'arabic', weights: [400], label: 'Amiri (Arabic)', arabic: true },
   'Noto Naskh Arabic': { kind: 'arabic', weights: [400], label: 'Noto Naskh Arabic', arabic: true },
   'Noto Nastaliq Urdu': { kind: 'arabic', weights: [400], label: 'Noto Nastaliq Urdu', arabic: true, tall: true },
+  'Gulzar': { kind: 'arabic', weights: [400], label: 'Gulzar (Urdu Nastaliq)', arabic: true, tall: true },
+  'Scheherazade New': { kind: 'arabic', weights: [400, 500], label: 'Scheherazade New', arabic: true },
+  'Aref Ruqaa': { kind: 'arabic', weights: [400], label: 'Aref Ruqaa (calligraphic)', arabic: true },
+  'Reem Kufi': { kind: 'arabic', weights: [400, 500], label: 'Reem Kufi (Kufic)', arabic: true },
 };
 const FONT_GROUPS = [['serif', 'Elegant serif'], ['script', 'Script (names only)'], ['sans', 'Clean sans'], ['arabic', 'Urdu & Arabic']];
 
@@ -31,7 +37,7 @@ const PAIRINGS = {
   soft: { label: 'Soft', display: 'Lora', script: 'Alex Brush', body: 'Lato' },
 };
 
-const FONTS_CSS = 'https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Amiri&family=Cinzel:wght@400;500&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,400&family=EB+Garamond:wght@400;500&family=Great+Vibes&family=Lato:wght@300;400&family=Libre+Baskerville&family=Lora:wght@400;500&family=Montserrat:wght@300;400;500&family=Noto+Naskh+Arabic&family=Noto+Nastaliq+Urdu&family=Open+Sans&family=Pinyon+Script&family=Playfair+Display:wght@400;500&family=Poppins:wght@300;400&display=swap';
+const FONTS_CSS = 'https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Amiri&family=Cinzel:wght@400;500&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,400&family=EB+Garamond:wght@400;500&family=Great+Vibes&family=Lato:wght@300;400&family=Libre+Baskerville&family=Lora:wght@400;500&family=Montserrat:wght@300;400;500&family=Noto+Naskh+Arabic&family=Noto+Nastaliq+Urdu&family=Open+Sans&family=Pinyon+Script&family=Playfair+Display:wght@400;500&family=Poppins:wght@300;400&family=Bodoni+Moda:wght@400;500&family=Italiana&family=Gulzar&family=Scheherazade+New:wght@400;500&family=Aref+Ruqaa&family=Reem+Kufi:wght@400;500&display=swap';
 
 const fontState = { ready: false, failed: new Set() };
 

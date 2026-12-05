@@ -13,7 +13,7 @@ async function loadLocalFonts() {
   const failed = [];
   await Promise.all(list.faces.map(async (f) => {
     try {
-      const face = new FontFace(f.family, `url(media/fonts/${encodeURI(f.file)})`, { weight: f.weight });
+      const face = new FontFace(f.family, `url(media/fonts/${encodeURI(f.file)})`, f.unicodeRange ? { weight: f.weight, unicodeRange: f.unicodeRange } : { weight: f.weight });
       await face.load();
       document.fonts.add(face);
     } catch { failed.push(f.family); }
