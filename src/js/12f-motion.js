@@ -143,6 +143,11 @@ function motionCatalog() {
   for (const [id, f] of Object.entries(PIC_LOOP)) if (id !== 'none') L.push({ kind: 'loop', id, name: f.name });
   for (const [id, f] of Object.entries(OBJ_FX)) L.push({ kind: 'object', id, name: f.name });
   for (const [id, f] of Object.entries(MOTION_STYLES)) L.push({ kind: 'style', id, name: f.name, desc: f.desc });
+  for (const [id, f] of Object.entries(PARTICLE_KINDS)) L.push({ kind: 'particle', id, name: f.name, desc: 'A particle system on the page, behind the words.' });
+  for (const [id, f] of Object.entries(ATMOS)) L.push({ kind: 'atmos', id, name: f.name, desc: 'Light and air over the picture.' });
+  for (const [id, f] of Object.entries(CAMERA_PRESETS)) L.push({ kind: 'camera', id, name: f.name, desc: 'How the camera moves over the page.' });
+  for (const [id, f] of Object.entries(TRANSITIONS)) L.push({ kind: 'transition', id, name: f.name, desc: 'How this page hands over to the next.' });
+  for (const [id, f] of Object.entries(PRESETS)) L.push({ kind: 'preset', id, name: f.name, desc: `A complete look (${f.tags}): text, typography, particles, light, camera and transition.` });
   for (const [id, f] of Object.entries(MATERIALS)) L.push({ kind: 'material', id, name: f.name, desc: 'How the letters are filled. Drop it on a line.' });
   for (const [id, f] of Object.entries(TREATMENTS)) L.push({ kind: 'treatment', id, name: f.name, desc: 'A look for every kind of line on the page: names, headings, date, venue, greetings.' });
   return L;

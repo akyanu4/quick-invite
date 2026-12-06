@@ -597,7 +597,7 @@ function renderScene(c, scene, opts = {}) {
   c.save();
   c.setTransform(scale, 0, 0, scale, 0, 0);
   c.clearRect(0, 0, W, H);
-  if ((opts.zoom && opts.zoom !== 1) || opts.pan) { c.save(); c.translate(W / 2 + (opts.pan?.[0] || 0), H / 2 + (opts.pan?.[1] || 0)); c.scale(opts.zoom || 1, opts.zoom || 1); c.translate(-W / 2, -H / 2); drawBackground(c, scene, scale, opts.time, opts.dur); c.restore(); }
+  if ((opts.zoom && opts.zoom !== 1) || opts.pan || opts.camBlur) { c.save(); if (opts.camBlur > 0.3) c.filter = `blur(${(opts.camBlur * scale).toFixed(2)}px)`; c.translate(W / 2 + (opts.pan?.[0] || 0), H / 2 + (opts.pan?.[1] || 0)); c.scale(opts.zoom || 1, opts.zoom || 1); c.translate(-W / 2, -H / 2); drawBackground(c, scene, scale, opts.time, opts.dur); c.restore(); }
   else drawBackground(c, scene, scale, opts.time, opts.dur);
   if (opts.under) opts.under(c);
   // a soft panel behind the words where the picture is too busy to read on (set by the frame inspection)

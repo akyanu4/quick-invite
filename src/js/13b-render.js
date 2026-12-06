@@ -85,6 +85,12 @@ async function renderLoad(manifest) {
 async function inspectAndFix(build) {
   let plan = build(), seen = await inspectPlan(plan);
   const fixed = [];
+  // first: a faint line wearing a letter material goes back to the design's own colour (materials can be too pale)
+  const mats = seen.filter((r) => r.level === 'critical' && r.elRef?.material && /hardly be seen|faint/.test(r.msg || ''));
+  if (mats.length) {
+    for (const r of mats) { r.elRef.material = null; r.elRef.matFixed = true; if (!fixed.includes(r.pageRef)) fixed.push(r.pageRef); }
+    plan = build(); seen = await inspectPlan(plan);
+  }
   for (let round = 0; round < 2; round++) { // a soft panel, then a firmer one
     const now = [];
     for (const r of seen) if (r.level === 'critical' && r.pageRef && (r.pageRef.panel || 0) < 2 && !now.includes(r.pageRef)) { r.pageRef.panel = (r.pageRef.panel || 0) + 1; now.push(r.pageRef); if (!fixed.includes(r.pageRef)) fixed.push(r.pageRef); }
@@ -133,6 +139,7 @@ async function inspectPlan(plan) {
       const what = `${sc.name}: “${el.text.split('\n')[0].slice(0, 28)}”`;
       const r = { page: sc.name, text: el.text.split('\n')[0].slice(0, 40), vis: +st.vis.toFixed(1), busy: +st.busy.toFixed(1), level: 'ok' };
       Object.defineProperty(r, 'pageRef', { value: sc.page, enumerable: false }); // not sent back, used to fix the page
+      Object.defineProperty(r, 'elRef', { value: (sc.page.elements || []).find((e) => e.id === el.id) || null, enumerable: false });
       if (st.vis < INSPECT.minVis) { r.level = 'critical'; r.msg = `${what} can hardly be seen against the picture.`; }
       else if (st.busy > INSPECT.maxBusy) { r.level = 'critical'; r.msg = `${what} sits on a very busy part of the picture.`; }
       else if (st.vis < INSPECT.warnVis) { r.level = 'warn'; r.msg = `${what} is faint against the picture.`; }

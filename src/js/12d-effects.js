@@ -375,7 +375,9 @@ Object.assign(OBJ_FX, {
 
 function drawObjects(c, scene, u, layer) {
   const list = (scene.objects || []).filter((o) => OBJ_FX[o.id] && !!OBJ_FX[o.id].over === (layer === 'over'));
-  if (!list.length) return;
+  const parts = (scene.particles || []).filter((s) => PARTICLE_KINDS[s.kind] && (s.layer === 'over') === (layer === 'over'));
+  if ((scene.atmos || []).length) drawAtmos(c, scene, Math.max(0, u), layer);
+  if (!list.length && !parts.length) return;
   const { W, H } = FORMATS[scene.format];
   const p = scenePalette(scene);
   const lums = scene.elements.filter((e) => e.type === 'text' && e._bgLum != null).map((e) => e._bgLum);
@@ -389,6 +391,7 @@ function drawObjects(c, scene, u, layer) {
     OBJ_FX[o.id].draw(x, { W, H, u: Math.max(0, u), p, light, amount: AMOUNTS[o.amount] || 1, seed: 31 + (o.seed || 0) });
     x.restore();
   }
+  for (const s of parts) drawParticles(x, s, Math.max(0, u), W, H);
   if (target) {
     x.save(); x.globalCompositeOperation = 'destination-out'; x.filter = `blur(${Math.round(28 * c.getTransform().a)}px)`; x.fillStyle = '#000';
     for (const i of ink) x.fillRect(i.x - 26, i.y - 18, i.w + 52, i.h + 36);

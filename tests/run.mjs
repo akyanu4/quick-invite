@@ -191,6 +191,48 @@ try {
     want.forEach(([good, msg]) => (good ? ok(msg) : fail(msg)));
     await pg.close();
   }
+  // 7 ─ Effects Factory: particles, atmosphere, camera presets, transitions, presets
+  console.log('7. Particles, transitions and presets');
+  {
+    const pg = await browser.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(`${base}/index.html?render=1`); await pg.waitForFunction(() => window.QI_RENDER_READY);
+    const r = await pg.evaluate(() => {
+      const bad = [], c = document.createElement('canvas'); c.width = 108; c.height = 192; const x = c.getContext('2d', { willReadFrequently: true });
+      const sig = () => { const d = x.getImageData(0, 0, 108, 192).data; let s = 0; for (let i = 0; i < d.length; i += 16) s += d[i] + d[i + 1] * 3 + d[i + 2] * 7; return s; };
+      const lum = () => { const d = x.getImageData(0, 0, 108, 192).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4) / 3; };
+      const base = () => { const p = QI.makeScene('wedding', 'royal_nizami', 'story'); p.objects = []; return p; };
+      const draw = (pages, T) => { const plan = QI.buildProjectPlan(pages, 'reveal', 1); QI.drawFrame(x, plan, T, 0.1); return plan; };
+      draw([base()], 6); const plain = sig();
+      // every particle kind and atmosphere effect changes the picture, the same way each time (deterministic)
+      for (const k of Object.keys(QI.PARTICLE_KINDS)) { const p = base(); p.particles = [{ kind: k }]; draw([p], 6); const a = sig(); draw([p], 6); if (a === plain) bad.push('particles draw nothing: ' + k); if (sig() !== a) bad.push('particles not repeatable: ' + k); }
+      for (const k of Object.keys(QI.ATMOS)) { const p = base(); p.atmos = [{ kind: k, intensity: 1.4 }]; draw([p], 6); if (sig() === plain) bad.push('atmosphere draws nothing: ' + k); }
+      for (const k of Object.keys(QI.CAMERA_PRESETS)) { const p = base(); p.camera = { preset: { id: k, intensity: 1.5 } }; draw([p], 6); if (sig() === plain) bad.push('camera does not move: ' + k); }
+      // transitions: a picture from both pages mid-way, no black frame, and the next page clean once it is over
+      let tr = 0;
+      for (const id of Object.keys(QI.TRANSITIONS)) {
+        const a = base(), n = QI.makeScene('wedding', 'walima_champagne', 'story'); n.objects = []; a.transition = { id, dur: 1.2 };
+        const plan = QI.buildProjectPlan([a, n], 'reveal', 1), sc = plan.scenes[0];
+        for (const q of [0.2, 0.5, 0.8]) { QI.drawFrame(x, plan, sc.dur - 1.2 + 1.2 * q, 0.1); if (lum() < 25) bad.push(`transition ${id} goes dark at ${q}`); }
+        tr++;
+      }
+      // presets: all 50 apply and render, keep the page's words, and give the transition its own time
+      let pr = 0;
+      for (const id of Object.keys(QI.PRESETS)) {
+        const p = base(), words = p.elements.filter((e) => e.type === 'text').map((e) => e.text).join('|');
+        QI.applyPreset(p, id, { intensity: 1.2, duration: 1.5 });
+        if (p.elements.filter((e) => e.type === 'text').map((e) => e.text).join('|') !== words) bad.push('preset changed the words: ' + id);
+        if (!QI.TRANSITIONS[p.transition?.id]) bad.push('preset has no transition: ' + id);
+        const plan = draw([p, base()], 5), sc = plan.scenes[0];
+        if (sc.dur - sc.lastIn < 1.5 + 2) bad.push('preset leaves no reading time: ' + id);
+        pr++;
+      }
+      return { bad, n: [Object.keys(QI.PARTICLE_KINDS).length, Object.keys(QI.ATMOS).length, Object.keys(QI.CAMERA_PRESETS).length, tr, pr] };
+    });
+    r.bad.forEach((b) => fail(b)); errs.forEach((e) => fail('page error: ' + e));
+    if (!r.bad.length) ok(`${r.n[0]} particle kinds, ${r.n[1]} atmosphere effects, ${r.n[2]} camera moves, ${r.n[3]} transitions (no dark frames), ${r.n[4]} presets`);
+    if (r.n[3] < 30 || r.n[4] < 50) fail('fewer than 30 transitions or 50 presets');
+    await pg.close();
+  }
 } finally {
   await browser.close(); server.kill();
 }

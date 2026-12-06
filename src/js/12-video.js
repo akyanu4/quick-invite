@@ -27,7 +27,8 @@ function buildPlan(scene, mode = 'story', pace = 1) {
     const vis = sub.elements.filter((e) => !e.hidden && !e._absorbed && e._box); // a time inside a date block appears with the date
     const order = vis.filter((e) => (e.type !== 'decor' || e.inFlow) && e.type !== 'media').sort((a, b) => a._box.y - b._box.y);
     const free = vis.filter((e) => (e.type === 'decor' && !e.inFlow) || e.type === 'media');
-    const step = (final && mode === 'story' ? 0.3 : 0.55) * pace;
+    let step = (final && mode === 'story' ? 0.3 : 0.55) * pace;
+    if (scene.preset && order.length > 6) step = Math.min(step, (3.6 * pace) / order.length); // preset pages: the whole card arrives in ~3.6 s
     // a page can hold its words back while its background plays (doors opening, a couple walking in)
     const delay = Math.max(0, +scene.textDelay || 0) + objectsHold(scene);
     const t0 = new Map();
@@ -37,7 +38,8 @@ function buildPlan(scene, mode = 'story', pace = 1) {
     const lastIn = Math.max(0.45 + delay + FADE_IN, ...order.map((e) => t0.get(e.id) + (e.type === 'text' ? fxDur(fxOf(scene, e), e) : FADE_IN) / Math.max(0.2, optOf(e).speed)));
     // reading time ~3 words/s; the full card repeats what earlier scenes showed, so it holds for a fixed time
     const read = (final && mode === 'story' ? 4.5 : clamp(sub.elements.filter((e) => !e.hidden).reduce((s, e) => s + words(e), 0) / 3, 2, 7)) * pace;
-    const dur = Math.max(3.4, lastIn + read + (final ? 1.2 : 0) + FADE_OUT);
+    const trD = transitionDur(sub, final); // a page's own transition takes its time from the end, not from the reading
+    const dur = Math.max(3.4, lastIn + read + (final ? 1.2 : 0) + FADE_OUT + trD);
     scenes.push({ name, sub, t0, dur, lastIn, read, final, reveal: scene.reveal === 'blur' ? 'blur' : 'rise' });
   };
   if (mode === 'story') {
@@ -73,7 +75,7 @@ function buildProjectPlan(pages, mode, pace) {
     sc.final = i === pages.length - 1;
     // a set length is kept, but a page never ends before its words were on screen long enough to read
     if (pg.dur) sc.dur = Math.max(pg.dur, sc.lastIn + sc.read + FADE_OUT);
-    else if (!sc.final) sc.dur = Math.min(sc.dur, 14);
+    else if (!sc.final) sc.dur = Math.min(sc.dur, 14 + transitionDur(sc.sub, sc.final));
     scenes.push(sc);
   });
   let t = 0; for (const s of scenes) { s.start = t; t += s.dur; }
@@ -101,7 +103,7 @@ function checkPlan(plan) {
       if (e._ink.y + e._ink.h + RISE > safe.y + safe.h + 40) warn.push(`${roleName(e)} could touch the edge while rising in`);
     }
     const words_ = sc.sub.elements.filter((e) => !e.hidden).reduce((s, e) => s + words(e), 0);
-    const holdOk = sc.dur - sc.lastIn - FADE_OUT >= (sc.final && plan.mode === 'story' ? 3.5 : Math.min(words_ / 3.4, 6));
+    const holdOk = sc.dur - sc.lastIn - FADE_OUT - transitionDur(sc.sub, sc.final) >= (sc.final && plan.mode === 'story' ? 3.5 : Math.min(words_ / 3.4, 6));
     if (!holdOk) warn.push('not enough reading time');
     critical += r.critical.length;
     out.push({ name: sc.name, score: r.score, critical: r.critical.map((i) => i.msg), warn, dur: sc.dur });
@@ -163,11 +165,13 @@ function drawFrame(c, plan, T, scale) {
   const { W, H } = FORMATS[plan.format];
   const p = scenePalette(sc.sub);
   const still = sc.sub.motion === 'video'; // story pages (videos and films): the background is the motion
-  const cam = cameraAt(sc.sub, u);
+  const ck = cameraAt(sc.sub, u), cp = cameraPresetAt(sc.sub, u, sc.dur);
+  const cam = ck || cp ? { z: (ck?.z ?? 1) * (cp?.z ?? 1), x: (ck?.x || 0) + (cp?.x || 0), y: (ck?.y || 0) + (cp?.y || 0), blur: cp?.blur || 0 } : null;
   const zoom = (still ? 1 : 1 + 0.035 * clamp(T / plan.total, 0, 1)) * (cam?.z ?? 1);
-  renderScene(c, sc.sub, { scale, zoom, pan: cam ? [cam.x || 0, cam.y || 0] : null, time: u, dur: sc.dur, only: plan._only, anim: animFor(sc, u), under: still || (sc.sub.objects || []).length ? null : (cx) => particles(cx, plan, T, p.line || p.accent || '#C9A45C', W, H) });
-  // pages with a different background cross-fade into the next one while the words fade out
+  renderScene(c, sc.sub, { scale, zoom, pan: cam ? [cam.x || 0, cam.y || 0] : null, camBlur: cam?.blur || 0, time: u, dur: sc.dur, only: plan._only, anim: animFor(sc, u), under: still || (sc.sub.objects || []).length ? null : (cx) => particles(cx, plan, T, p.line || p.accent || '#C9A45C', W, H) });
+  // a page's own transition into the next (12o); otherwise pages with a different background cross-fade
   const nx = scs[i + 1], XF = FADE_OUT;
+  if (nx && drawTransition(c, plan, sc, nx, u, scale)) { if (T < 0.5) { c.save(); c.setTransform(scale, 0, 0, scale, 0, 0); c.globalAlpha = 1 - T / 0.5; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.restore(); } return; }
   const mediaOf = (s) => { const m = s.sub.media?.[s.sub.bg.media]; return m ? videoKey(m) : ''; };
   if (nx && u > sc.dur - XF && bgKey(nx.sub, 1) + mediaOf(nx) !== bgKey(sc.sub, 1) + mediaOf(sc)) {
     c.save(); c.setTransform(scale, 0, 0, scale, 0, 0); c.globalAlpha = easeInOut((u - (sc.dur - XF)) / XF);

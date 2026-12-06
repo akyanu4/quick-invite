@@ -56,7 +56,7 @@ function dfPreview(item) {
   };
   DFP.raf = requestAnimationFrame(step);
 }
-const DF_KIND_NOTE = { material: 'How the letters are filled. Drop it on a line, or on the background for the names, headings and venue.', treatment: 'A look for every kind of line on the page.', text: 'How the words arrive. Drop it on one line, or on the background for every line.', hold: 'A quiet movement while the words are read.', exit: 'How the words leave before the next page.', pic: 'How a picture arrives.', loop: 'How a picture moves after it arrives.', object: 'An animation on the page, behind the words.', style: 'A whole set: entrances, emphasis, exits and page animations.' };
+const DF_KIND_NOTE = { preset: 'A complete look for the page.', transition: 'How this page hands over to the next.', particle: 'Particles behind the words.', atmos: 'Light and air over the picture.', camera: 'How the camera moves over the page.', material: 'How the letters are filled. Drop it on a line, or on the background for the names, headings and venue.', treatment: 'A look for every kind of line on the page.', text: 'How the words arrive. Drop it on one line, or on the background for every line.', hold: 'A quiet movement while the words are read.', exit: 'How the words leave before the next page.', pic: 'How a picture arrives.', loop: 'How a picture moves after it arrives.', object: 'An animation on the page, behind the words.', style: 'A whole set: entrances, emphasis, exits and page animations.' };
 
 function dragTiles(body) {
   body.appendChild(h(`<h3>Drag onto the page</h3>`));
@@ -64,7 +64,7 @@ function dragTiles(body) {
   const pv = h(`<div class="df-preview"><canvas id="df-prev"></canvas><div><b id="df-prev-name">Point at an effect</b><p id="df-prev-desc" class="note">It plays here on your own page.</p></div></div>`);
   const { W, H } = FORMATS[S.scene.format]; const pc = $('canvas', pv); pc.width = 150; pc.height = Math.round((150 * H) / W);
   body.appendChild(pv);
-  const groups = [['treatment', 'Typography sets'], ['material', 'Letter materials'], ['text', 'Text: Adobe-style', (x) => TEXT_FX[x.id]?.adobe], ['text', 'Text: elegant', (x) => !TEXT_FX[x.id]?.adobe], ['hold', 'While it is read'], ['pic', 'Pictures'], ['loop', 'Picture loops'], ['object', 'Page animations'], ['exit', 'Words leave'], ['style', 'Whole styles']];
+  const groups = [['preset', 'Presets (complete looks)'], ['transition', 'Transitions to the next page'], ['particle', 'Particles'], ['atmos', 'Atmosphere'], ['camera', 'Camera moves'], ['treatment', 'Typography sets'], ['material', 'Letter materials'], ['text', 'Text: Adobe-style', (x) => TEXT_FX[x.id]?.adobe], ['text', 'Text: elegant', (x) => !TEXT_FX[x.id]?.adobe], ['hold', 'While it is read'], ['pic', 'Pictures'], ['loop', 'Picture loops'], ['object', 'Page animations'], ['exit', 'Words leave'], ['style', 'Whole styles']];
   const cat = motionCatalog();
   for (const [kind, title, keep] of groups) {
     const items = cat.filter((x) => x.kind === kind && (!keep || keep(x)));

@@ -3,7 +3,7 @@
 // invitation. Previews draw only while on screen, about 24 times a second, from one shared loop.
 
 const ML = { filter: 'style', cards: [], raf: 0, seen: new Set() };
-const ML_KINDS = [['style', 'Motion styles'], ['treatment', 'Typography sets'], ['material', 'Letter materials'], ['text', 'Text entrances'], ['hold', 'While it is read'], ['exit', 'Text exits'], ['pic', 'Pictures'], ['loop', 'Picture loops'], ['object', 'Page animations']];
+const ML_KINDS = [['preset', 'Presets (50)'], ['style', 'Motion styles'], ['transition', 'Transitions'], ['particle', 'Particles'], ['atmos', 'Atmosphere'], ['camera', 'Camera'], ['treatment', 'Typography sets'], ['material', 'Letter materials'], ['text', 'Text entrances'], ['hold', 'While it is read'], ['exit', 'Text exits'], ['pic', 'Pictures'], ['loop', 'Picture loops'], ['object', 'Page animations']];
 
 /** A sample page for a preview: a real design, with the effect on it. */
 function mlPage(item) {
@@ -20,6 +20,11 @@ function mlPage(item) {
   if (item.kind === 'object') p.objects = [{ id: item.id, amount: 'medium' }];
   if (item.kind === 'material') p.elements.filter((e) => e.type === 'text' && ['names', 'heading', 'venue', 'arabic'].includes(e.role)).forEach((e) => (e.material = item.id));
   if (item.kind === 'treatment') applyTreatment(p, item.id);
+  if (item.kind === 'particle') p.particles = [{ kind: item.id }];
+  if (item.kind === 'atmos') p.atmos = [{ kind: item.id, intensity: 1 }];
+  if (item.kind === 'camera') p.camera = { preset: { id: item.id, intensity: 1.6 } };
+  if (item.kind === 'preset') applyPreset(p, item.id);
+  if (item.kind === 'transition') p.transition = { id: item.id, dur: 1.4 };
   // pictures need a picture: the design's monogram, set larger
   if ((item.kind === 'pic' || item.kind === 'loop') && !p.elements.some((e) => e.type === 'decor')) p.elements.unshift(newDecorEl('monogram', true));
   return p;
@@ -33,10 +38,11 @@ function mlPlan(item, page = null) {
     else mlApply(item, [p]);
     if (item.kind === 'style') applyMotionStyle(p, item.id);
   }
-  // exits need a next page to leave for
-  const plan = buildProjectPlan(item.kind === 'exit' ? [p, clone(p)] : [p], 'reveal', 1);
+  // exits and transitions need a next page to leave for (a transition shows a different design next)
+  const next = item.kind === 'transition' ? makeScene('wedding', p.template === 'walima_champagne' ? 'royal_nizami' : 'walima_champagne', p.format) : clone(p);
+  const plan = buildProjectPlan(item.kind === 'exit' || item.kind === 'transition' || item.kind === 'preset' ? [p, next] : [p], 'reveal', 1);
   const sc = plan.scenes[0];
-  const range = item.kind === 'exit' ? [Math.max(0, sc.dur - 2.6), sc.dur + 0.15] : item.kind === 'hold' || item.kind === 'loop' || item.kind === 'object' ? [sc.lastIn - 0.5, sc.lastIn + 5] : [Math.max(0, Math.min(...[...sc.t0.values()].filter((x) => x != null), sc.lastIn) - 0.3), Math.min(sc.dur - 0.8, sc.lastIn + 1.6)];
+  const range = item.kind === 'transition' || item.kind === 'preset' ? [Math.max(0, sc.dur - 2.4), sc.dur + 0.6] : item.kind === 'exit' ? [Math.max(0, sc.dur - 2.6), sc.dur + 0.15] : item.kind === 'hold' || item.kind === 'loop' || item.kind === 'object' ? [sc.lastIn - 0.5, sc.lastIn + 5] : [Math.max(0, Math.min(...[...sc.t0.values()].filter((x) => x != null), sc.lastIn) - 0.3), Math.min(sc.dur - 0.8, sc.lastIn + 1.6)];
   return { plan, range };
 }
 
@@ -95,6 +101,11 @@ function mlApply(item, pages) {
     if (item.kind === 'loop') p.picLoop = item.id;
     if (item.kind === 'material') p.elements.filter((e) => e.type === 'text' && ['names', 'heading', 'venue', 'arabic'].includes(e.role)).forEach((e) => (e.material = item.id));
     if (item.kind === 'treatment') applyTreatment(p, item.id);
+    if (item.kind === 'particle') { p.particles = (p.particles || []).filter((x) => x.kind !== item.id); p.particles.push({ kind: item.id }); if (p.particles.length > 3) p.particles.shift(); }
+    if (item.kind === 'atmos') { p.atmos = (p.atmos || []).filter((x) => x.kind !== item.id); p.atmos.push({ kind: item.id, intensity: 1 }); }
+    if (item.kind === 'camera') p.camera = { ...(p.camera || {}), preset: { id: item.id, intensity: 1 } };
+    if (item.kind === 'transition') p.transition = { id: item.id, dur: 1.2 };
+    if (item.kind === 'preset') applyPreset(p, item.id);
     if (item.kind === 'object') {
       p.objects = p.objects || [];
       if (!p.objects.some((o) => o.id === item.id)) { if (p.objects.length >= 3) p.objects.shift(); p.objects.push({ id: item.id, amount: 'medium' }); }
