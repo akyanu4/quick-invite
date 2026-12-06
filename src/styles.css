@@ -506,7 +506,11 @@ input[type=range] { width: 100%; accent-color: var(--emerald); height: 30px }
 .df-group { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; background: var(--paper) }
 .df-group summary { cursor: pointer; padding: 8px 10px; font: 600 13px Lato, sans-serif }
 .df-tiles { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 10px }
-.df-tile { touch-action: none; cursor: grab; padding: 7px 10px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font: 600 12px Lato, sans-serif; color: var(--ink); user-select: none }
+.df-tile { touch-action: none; cursor: grab; padding: 7px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); font: 600 12.5px Lato, sans-serif; color: var(--ink); user-select: none }
+.df-tile:hover { border-color: var(--gold, #B08D4C); background: var(--gold-soft) }
+.df-preview { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: start; padding: 8px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper) }
+.df-preview canvas { width: 150px; border-radius: 8px; background: #000 }
+.df-preview b { display: block; font-size: 14px; margin-top: 4px }
 .df-tile[data-k=text], .df-tile[data-k=hold], .df-tile[data-k=exit] { border-color: #C9A45C }
 .df-tile[data-k=pic], .df-tile[data-k=loop] { border-color: #6E8B5A }
 .df-tile[data-k=object], .df-tile[data-k=style] { border-color: #8C6BB1 }

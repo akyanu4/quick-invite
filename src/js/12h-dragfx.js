@@ -34,9 +34,31 @@ function dropFx(item, el) {
   return `${item.name} on this page.`;
 }
 
+/** The preview at the top of the tiles: plays the effect under the pointer (or the one tapped) on this page. */
+const DFP = { raf: 0, item: null };
+function dfPreview(item) {
+  const cv = $('#df-prev'); if (!cv) return;
+  DFP.item = item; cancelAnimationFrame(DFP.raf);
+  $('#df-prev-name').textContent = item.name;
+  $('#df-prev-desc').textContent = item.desc || DF_KIND_NOTE[item.kind] || '';
+  let built; try { built = mlPlan(item, S.scene); } catch (e) { $('#df-prev-desc').textContent = e.message; return; }
+  const { W } = FORMATS[S.scene.format], k = cv.width / W, t0 = performance.now(), [a, b] = built.range;
+  const step = (now) => {
+    if (DFP.item !== item || !cv.isConnected) return;
+    const T = a + (((now - t0) / 1000) % (b - a + 0.8));
+    try { drawFrame(cv.getContext('2d'), built.plan, Math.min(T, b), k); } catch {}
+    DFP.raf = requestAnimationFrame(step);
+  };
+  DFP.raf = requestAnimationFrame(step);
+}
+const DF_KIND_NOTE = { text: 'How the words arrive. Drop it on one line, or on the background for every line.', hold: 'A quiet movement while the words are read.', exit: 'How the words leave before the next page.', pic: 'How a picture arrives.', loop: 'How a picture moves after it arrives.', object: 'An animation on the page, behind the words.', style: 'A whole set: entrances, emphasis, exits and page animations.' };
+
 function dragTiles(body) {
   body.appendChild(h(`<h3>Drag onto the page</h3>`));
-  body.appendChild(h(`<p class="note">Drag an effect onto a line, a picture or the background. Or tap one, then tap where it should go.</p>`));
+  body.appendChild(h(`<p class="note">Point at an effect (or tap it) to see it play on this page below. Drag it onto a line, a picture or the background; or tap it, then tap where it should go.</p>`));
+  const pv = h(`<div class="df-preview"><canvas id="df-prev"></canvas><div><b id="df-prev-name">Point at an effect</b><p id="df-prev-desc" class="note">It plays here on your own page.</p></div></div>`);
+  const { W, H } = FORMATS[S.scene.format]; const pc = $('canvas', pv); pc.width = 150; pc.height = Math.round((150 * H) / W);
+  body.appendChild(pv);
   const groups = [['text', 'Text: Adobe-style', (x) => TEXT_FX[x.id]?.adobe], ['text', 'Text: elegant', (x) => !TEXT_FX[x.id]?.adobe], ['hold', 'While it is read'], ['pic', 'Pictures'], ['loop', 'Picture loops'], ['object', 'Page animations'], ['exit', 'Words leave'], ['style', 'Whole styles']];
   const cat = motionCatalog();
   for (const [kind, title, keep] of groups) {
@@ -46,7 +68,9 @@ function dragTiles(body) {
     const wrap = $('.df-tiles', det);
     for (const item of items) {
       const tile = h(`<button class="df-tile" data-k="${kind}">${esc(item.name)}</button>`);
-      tile.addEventListener('pointerdown', (ev) => dragStart(ev, item, tile));
+      tile.title = item.desc || item.name;
+      tile.addEventListener('pointerdown', (ev) => { dfPreview(item); dragStart(ev, item, tile); });
+      tile.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse') dfPreview(item); });
       wrap.appendChild(tile);
     }
     body.appendChild(det);

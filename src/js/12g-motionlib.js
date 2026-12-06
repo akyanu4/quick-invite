@@ -23,12 +23,18 @@ function mlPage(item) {
   return p;
 }
 
-function mlPlan(item) {
-  const p = mlPage(item);
+function mlPlan(item, page = null) {
+  let p = mlPage(item);
+  if (page) { // the person's own page with the effect on it (a copy: nothing changes until they drop it)
+    p = clone(page); p.objects = (p.objects || []).slice();
+    if (item.kind === 'text') { p.fx = item.id; p.elements.forEach((e) => (e.fx = null)); }
+    else mlApply(item, [p]);
+    if (item.kind === 'style') applyMotionStyle(p, item.id);
+  }
   // exits need a next page to leave for
   const plan = buildProjectPlan(item.kind === 'exit' ? [p, clone(p)] : [p], 'reveal', 1);
   const sc = plan.scenes[0];
-  const range = item.kind === 'exit' ? [Math.max(0, sc.dur - 2.6), sc.dur + 0.15] : item.kind === 'hold' || item.kind === 'loop' || item.kind === 'object' ? [sc.lastIn - 0.5, sc.lastIn + 5] : [0, Math.min(sc.dur - 0.8, sc.lastIn + 1.6)];
+  const range = item.kind === 'exit' ? [Math.max(0, sc.dur - 2.6), sc.dur + 0.15] : item.kind === 'hold' || item.kind === 'loop' || item.kind === 'object' ? [sc.lastIn - 0.5, sc.lastIn + 5] : [Math.max(0, Math.min(...[...sc.t0.values()].filter((x) => x != null), sc.lastIn) - 0.3), Math.min(sc.dur - 0.8, sc.lastIn + 1.6)];
   return { plan, range };
 }
 
