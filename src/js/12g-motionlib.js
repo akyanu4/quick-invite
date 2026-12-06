@@ -2,12 +2,12 @@
 // Every effect in the library playing on a real design, filtered by kind, with buttons that put it on the open
 // invitation. Previews draw only while on screen, about 24 times a second, from one shared loop.
 
-const ML = { filter: 'style', cards: [], raf: 0, seen: new Set() };
+const ML = { filter: 'style', look: '', cards: [], raf: 0, seen: new Set() };
 const ML_KINDS = [['preset', 'Presets (50)'], ['style', 'Motion styles'], ['transition', 'Transitions'], ['particle', 'Particles'], ['atmos', 'Atmosphere'], ['camera', 'Camera'], ['treatment', 'Typography sets'], ['material', 'Letter materials'], ['text', 'Text entrances'], ['hold', 'While it is read'], ['exit', 'Text exits'], ['pic', 'Pictures'], ['loop', 'Picture loops'], ['object', 'Page animations']];
 
 /** A sample page for a preview: a real design, with the effect on it. */
 function mlPage(item) {
-  const tid = item.kind === 'pic' || item.kind === 'loop' ? 'royal_nizami' : item.kind === 'style' ? ({ nikah: 'nikah_arch', modern_luxury: 'modern_luxury', mughal: 'mughal_royal', minimal_floral: 'floral_blush', emerald_gold: 'emerald_lantern', ivory_champagne: 'walima_champagne', contemporary: 'royal_marigold' }[item.id] || 'royal_nizami') : 'royal_nizami';
+  const tid = item.kind === 'pic' || item.kind === 'loop' ? 'royal_nizami' : item.kind === 'style' ? ({ nikah: 'nikah_arch', modern_luxury: 'modern_luxury', mughal: 'mughal_royal', minimal_floral: 'floral_blush', emerald_gold: 'emerald_lantern', ivory_champagne: 'walima_champagne', contemporary: 'royal_marigold' }[item.id] || 'royal_nizami') : ({ modern: 'modern_luxury', classic: 'walima_champagne' }[itemLook(item) === 'any' ? ML.look : itemLook(item)] || 'royal_nizami'); // shown on a design of its own look
   const p = makeScene('wedding', tid, 'story');
   p.motionStyle = item.kind === 'style' ? item.id : 'royal_nizami';
   if (item.kind === 'style') applyMotionStyle(p, item.id);
@@ -54,11 +54,15 @@ function renderMotionLib() {
     b.onclick = () => { ML.filter = k; renderMotionLib(); };
     bar.appendChild(b);
   }
+  // look filter, with how many of this kind each look has (items for any look count everywhere)
+  const ofKind = motionCatalog().filter((x) => x.kind === ML.filter), counts = {};
+  for (const [k] of LOOKS) counts[k] = ofKind.filter((x) => lookMatch(itemLook(x), k)).length;
+  const lk = $('#ml-look'); if (lk) lk.replaceChildren(lookChips(ML.look, (k) => { ML.look = k; renderMotionLib(); }, counts));
   cancelAnimationFrame(ML.raf); box.innerHTML = ''; ML.cards = [];
   const io = new IntersectionObserver((es) => es.forEach((en) => (en.isIntersecting ? ML.seen.add(en.target) : ML.seen.delete(en.target))));
-  const items = motionCatalog().filter((x) => x.kind === ML.filter);
+  const items = ofKind.filter((x) => lookMatch(itemLook(x), ML.look));
   for (const item of items) {
-    const card = h(`<div class="ml-card"><canvas width="180" height="320"></canvas><div class="ml-info"><b>${esc(item.name)}</b>${item.desc ? `<p>${esc(item.desc)}</p>` : ''}<div class="ml-acts"></div></div></div>`);
+    const card = h(`<div class="ml-card"><canvas width="180" height="320"></canvas><div class="ml-info"><b>${esc(item.name)}</b>${lookBadge(itemLook(item))}${item.desc ? `<p>${esc(item.desc)}</p>` : ''}<div class="ml-acts"></div></div></div>`);
     const acts = $('.ml-acts', card);
     if (S.scene) {
       const one = h(`<button class="btn ghost sm">Use on this page</button>`), all = h(`<button class="btn primary sm">Use on every page</button>`);

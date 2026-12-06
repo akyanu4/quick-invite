@@ -5,7 +5,7 @@
 // preview, the share video and the HD worker draw the same thing.
 
 const FXUI = { mode: (() => { try { return localStorage.getItem('qi-fx-mode') || 'simple'; } catch { return 'simple'; } })(), tag: '' };
-const PRESET_TAGS = [['', 'All'], ['royal', 'Royal'], ['classic', 'Classic'], ['modern', 'Modern'], ['romantic', 'Romantic'], ['festive', 'Festive'], ['vintage', 'Vintage']];
+const PRESET_TAGS = [['', 'All'], ['royal', 'Royal'], ['classic', 'Classic'], ['modern', 'Modern'], ['romantic', 'Romantic'], ['festive', 'Festive'], ['vintage', 'Vintage']]; // moods inside a look
 const AREAS = { all: ['Whole page', [0, 0, 1, 1]], top: ['Top', [0, 0, 1, 0.35]], bottom: ['Bottom', [0, 0.65, 1, 1]], sides: ['Sides', [0, 0, 1, 1]], centre: ['Around the words', [0.15, 0.25, 0.85, 0.75]] };
 
 function fxRange(label, min, max, step, val, fmt, on) {
@@ -48,13 +48,11 @@ function effectsPanel(body, s, refresh, renderTab) {
       body.appendChild(h(`<p class="note fx-why">${esc(FXUI.why)}</p>`));
       if (S.pages.length > 1) { const all = h(`<button class="btn block">Use this look on every page</button>`); all.onclick = () => { go(true); toast('Look set on every page.'); }; body.appendChild(all); }
     }
-    const tags = h(`<div class="fx-tags"></div>`);
-    for (const [t, name] of PRESET_TAGS) { const b = h(`<button class="${FXUI.tag === t ? 'on' : ''}">${name}</button>`); b.onclick = () => { FXUI.tag = t; renderTab(); }; tags.appendChild(b); }
-    body.appendChild(tags);
+    body.appendChild(lookChips(FXUI.look || '', (k) => { FXUI.look = k; FXUI.tag = ''; renderTab(); }));
     const g = h(`<div class="ms-grid fx-presets"></div>`), cur = s.preset?.id;
     for (const [id, pr] of Object.entries(PRESETS)) {
-      if (FXUI.tag && pr.tags !== FXUI.tag) continue;
-      const b = h(`<button class="${cur === id ? 'on' : ''}"><b>${esc(pr.name)}</b>${esc(TRANSITIONS[pr.transition].name)} · ${esc(CAMERA_PRESETS[pr.camera].name.toLowerCase())}</button>`);
+      if (FXUI.look && PRESET_LOOK[pr.tags] !== FXUI.look) continue;
+      const b = h(`<button class="${cur === id ? 'on' : ''}"><b>${esc(pr.name)}</b>${lookBadge(PRESET_LOOK[pr.tags])}${esc(TRANSITIONS[pr.transition].name)} · ${esc(CAMERA_PRESETS[pr.camera].name.toLowerCase())}</button>`);
       b.onclick = () => { applyPreset(s, id, { intensity: s.preset?.intensity ?? 1, duration: s.preset?.duration ?? 1.2 }); changed(); };
       g.appendChild(b);
     }

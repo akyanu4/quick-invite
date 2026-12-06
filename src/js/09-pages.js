@@ -1,7 +1,7 @@
 // ───────────────────────────── app state, routing, home, events, gallery, projects ─────────────────────────────
 const S = {
   view: 'home', event: '', scene: null, pages: [], page: 0, sel: null, tab: 'details', hist: new History(), report: null,
-  gal: { event: '', style: '', price: '', q: '', col: '', colour: '' }, dirty: false,
+  gal: { event: '', style: '', price: '', q: '', col: '', colour: '', look: '' }, dirty: false,
 };
 
 const VIEWS = ['home', 'events', 'templates', 'videos', 'projects', 'editor', 'review', 'motion', 'shop', 'admin'];
@@ -74,7 +74,7 @@ function tplCard(t, event) {
   const ev = event && t.events.includes(event) ? event : t.events[0];
   const el = document.createElement('article');
   el.className = 'tcard';
-  el.innerHTML = `<div class="pic" role="button" tabindex="0" aria-label="Preview ${esc(t.name)}"><canvas></canvas><span class="badge ${t.premium ? 'premium' : ''}">${t.premium ? icon('crown', 13) + 'Premium' : 'Free'}</span></div>
+  el.innerHTML = `<div class="pic" role="button" tabindex="0" aria-label="Preview ${esc(t.name)}"><canvas></canvas><span class="badge ${t.premium ? 'premium' : ''}">${t.premium ? icon('crown', 13) + 'Premium' : 'Free'}</span>${lookBadge(templateLook(t))}</div>
     <div class="meta"><b>${esc(t.name)}</b><span>${esc(t.collection || t.style)} · ${t.variants.length} colours</span></div>
     <div class="acts">${isStory(t.id) ? `<button class="btn ghost" data-a="custom">Customise</button><button class="btn primary" data-a="quick">${icon('video', 16)}Quick video</button>` : `<button class="btn ghost" data-a="preview">${icon('eye', 16)}Preview</button><button class="btn primary" data-a="custom">Customise</button>`}</div>`;
   lazyThumb($('canvas', el), t.id, ev, 0, 260);
@@ -143,11 +143,13 @@ function renderGallery() {
   const colours = COLOURS.filter((c) => live.some((t) => (t.colors || []).includes(c)));
   $('#gal-colour').innerHTML = '<option value="">Any colour</option>' + colours.map((c) => `<option value="${c}" ${c === S.gal.colour ? 'selected' : ''}>${esc(c[0].toUpperCase() + c.slice(1))}</option>`).join('');
   $('#gal-price').value = S.gal.price;
+  const counts = {}; for (const t of live) if (!ev || t.events.includes(ev)) counts[templateLook(t)] = (counts[templateLook(t)] || 0) + 1;
+  $('#gal-look').replaceChildren(lookChips(S.gal.look, (k) => { S.gal.look = k; renderGallery(); }, counts));
   $('#gal-search').value = S.gal.q;
   const q = S.gal.q.trim().toLowerCase();
-  const list = live.filter((t) => (!ev || t.events.includes(ev)) && (!S.gal.style || t.style === S.gal.style) && (!S.gal.price || (S.gal.price === 'premium') === !!t.premium)
+  const list = live.filter((t) => (!ev || t.events.includes(ev)) && (!S.gal.look || templateLook(t) === S.gal.look) && (!S.gal.style || t.style === S.gal.style) && (!S.gal.price || (S.gal.price === 'premium') === !!t.premium)
     && (!S.gal.col || t.collection === S.gal.col) && (!S.gal.colour || (t.colors || []).includes(S.gal.colour))
-    && (!q || [t.name, t.style, t.blurb, t.collection, ...(t.colors || []), ...t.events, ...t.variants.map((v) => v.name)].join(' ').toLowerCase().includes(q)));
+    && (!q || [t.name, t.style, t.blurb, t.collection, lookName(templateLook(t)), ...(t.colors || []), ...t.events, ...t.variants.map((v) => v.name)].join(' ').toLowerCase().includes(q)));
   const g = $('#gal-grid'); g.innerHTML = '';
   list.forEach((t) => g.appendChild(tplCard(t, ev)));
   $('#gal-empty').hidden = !!list.length;
@@ -171,7 +173,7 @@ function openTemplate(tid, ev) {
   $('#m-tpl-title').textContent = t.name;
   $('#m-tpl-blurb').textContent = t.blurb;
   const p = t.fonts || PAIRINGS[t.pairing];
-  $('#m-tpl-meta').innerHTML = `<dl class="kv">${t.collection ? `<dt>Collection</dt><dd>${esc(t.collection)}</dd>` : ''}<dt>Style</dt><dd>${esc(t.style)}</dd><dt>Fonts</dt><dd>${esc(p.display)} · ${esc(p.script)} · ${esc(p.body)}</dd><dt>Suits</dt><dd>${t.events.map((e) => esc(eventById(e).label)).join(', ')}</dd><dt>Price</dt><dd>${t.premium ? 'Premium' : 'Free'}</dd></dl>`;
+  $('#m-tpl-meta').innerHTML = `<dl class="kv">${t.collection ? `<dt>Collection</dt><dd>${esc(t.collection)}</dd>` : ''}<dt>Look</dt><dd>${lookName(templateLook(t))}</dd><dt>Style</dt><dd>${esc(t.style)}</dd><dt>Fonts</dt><dd>${esc(p.display)} · ${esc(p.script)} · ${esc(p.body)}</dd><dt>Suits</dt><dd>${t.events.map((e) => esc(eventById(e).label)).join(', ')}</dd><dt>Price</dt><dd>${t.premium ? 'Premium' : 'Free'}</dd></dl>`;
   const draw = () => {
     const s = sampleScene(tid, ev, variant);
     const cv = $('#tpl-big'); const W = 1080, scale = 520 * Math.min(2, devicePixelRatio || 1) / W;

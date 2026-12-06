@@ -627,3 +627,12 @@ body.tl-open .editor { height: calc(100dvh - 320px) }
 .adm-promo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px }
 .adm-promo input { min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); font: 14px Lato, sans-serif; width: 120px }
 #pc-pct { width: 70px } #pc-note { width: 180px }
+
+/* looks: Modern, Classic, Traditional */
+.look-chips { margin: 8px 0 }
+.look-chips small { color: var(--muted); font-weight: 400 }
+.look-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font: 700 10.5px Lato, sans-serif; letter-spacing: .02em; vertical-align: 2px }
+.look-badge.modern { background: #E3ECF7; color: #1E3E66 } .look-badge.classic { background: #F4EADB; color: #6B4A1E } .look-badge.traditional { background: #F2E0E0; color: #7A1F2B }
+.tcard .pic .look-badge { position: absolute; left: 8px; bottom: 8px; margin: 0; box-shadow: 0 1px 4px rgba(0,0,0,.15) }
+.look-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 6px; vertical-align: 1px }
+.look-dot.modern { background: #3D6FB3 } .look-dot.classic { background: #B08D4C } .look-dot.traditional { background: #A3283A }

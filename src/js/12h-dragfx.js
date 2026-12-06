@@ -1,3 +1,4 @@
+const DF_LOOK = { k: '' };
 // ───────────────────────────── drag an effect onto the page ─────────────────────────────
 // Tiles in the Motion tab: drag one onto a line, a picture or the empty page, like dropping an animation preset onto
 // a layer. Works with a mouse and a finger (pointer events, not HTML drag). Tapping a tile then tapping the page
@@ -68,13 +69,14 @@ function dragTiles(body) {
   requestAnimationFrame(() => { try { renderScene(pc.getContext('2d'), S.scene, { scale: 150 / W }); } catch {} }); // until an effect is pointed at
   const groups = [['preset', 'Presets (complete looks)'], ['transition', 'Transitions to the next page'], ['particle', 'Particles'], ['atmos', 'Atmosphere'], ['camera', 'Camera moves'], ['treatment', 'Typography sets'], ['material', 'Letter materials'], ['text', 'Text: Adobe-style', (x) => TEXT_FX[x.id]?.adobe], ['text', 'Text: elegant', (x) => !TEXT_FX[x.id]?.adobe], ['hold', 'While it is read'], ['pic', 'Pictures'], ['loop', 'Picture loops'], ['object', 'Page animations'], ['exit', 'Words leave'], ['style', 'Whole styles']];
   const cat = motionCatalog();
+  box.appendChild(lookChips(DF_LOOK.k, (k) => { DF_LOOK.k = k; renderTab(); }));
   for (const [kind, title, keep] of groups) {
-    const items = cat.filter((x) => x.kind === kind && (!keep || keep(x)));
+    const items = cat.filter((x) => x.kind === kind && (!keep || keep(x)) && lookMatch(itemLook(x), DF_LOOK.k));
     if (!items.length) continue;
     const det = h(`<details class="df-group" ${(kind === 'text' && title.includes('Adobe')) || kind === 'material' ? 'open' : ''}><summary>${esc(title)} <span class="muted">${items.length}</span></summary><div class="df-tiles"></div></details>`);
     const wrap = $('.df-tiles', det);
     for (const item of items) {
-      const tile = h(`<button class="df-tile" data-k="${kind}">${esc(item.name)}</button>`);
+      const lk = itemLook(item), tile = h(`<button class="df-tile" data-k="${kind}">${esc(item.name)}${lk !== 'any' ? `<i class="look-dot ${lk}" title="${lookName(lk)}"></i>` : ''}</button>`);
       tile.title = item.desc || item.name;
       tile.addEventListener('pointerdown', (ev) => { dfPreview(item); dragStart(ev, item, tile); });
       tile.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse') dfPreview(item); });
