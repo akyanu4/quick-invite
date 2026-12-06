@@ -186,6 +186,49 @@ export async function probeVideo(file, want, ffprobe = 'ffprobe') {
 }
 
 /**
+ * Looks at the finished MP4: black stretches (outside the opening fade-in) and a frozen picture on pages whose
+ * background should be moving (a video or film). Still pages are meant to hold still, so they are not checked.
+ * Returns { ok, problems: [..] }.
+ */
+export async function qcVideo(file, spans = [], ffmpeg = 'ffmpeg') {
+  const err = await new Promise((ok, fail) => {
+    const p = spawn(ffmpeg, ['-hide_banner', '-nostats', '-i', file, '-vf', 'blackdetect=d=0.25:pix_th=0.06,freezedetect=n=-55dB:d=1.2', '-an', '-f', 'null', '-'], { windowsHide: true });
+    let e = ''; p.stderr.on('data', (d) => (e += d)); p.on('error', fail); p.on('close', () => ok(e));
+  });
+  const problems = [];
+  for (const m of err.matchAll(/black_start:([\d.]+) black_end:([\d.]+)/g)) {
+    const a = +m[1], b = +m[2];
+    if (b <= 1.5) continue; // the opening fade-in
+    problems.push(`black picture from ${a.toFixed(1)} s to ${b.toFixed(1)} s`);
+  }
+  const fs = [...err.matchAll(/freeze_start: ([\d.]+)/g)].map((m) => +m[1]), fe = [...err.matchAll(/freeze_end: ([\d.]+)/g)].map((m) => +m[1]);
+  fs.forEach((a, i) => {
+    const b = fe[i] ?? Infinity;
+    for (const s of spans) {
+      if (!s.moving) continue;
+      const x0 = Math.max(a, s.start + 0.6), x1 = Math.min(b, s.start + s.dur - 0.6); // a page's own edges may hold
+      if (x1 - x0 >= 1.2) { problems.push(`the moving picture stops from ${x0.toFixed(1)} s to ${x1.toFixed(1)} s`); break; }
+    }
+  });
+  return { ok: !problems.length, problems };
+}
+
+/**
+ * Renders, then checks the MP4 (qcVideo). A failed check renders once more straight away; if it fails again the
+ * error is marked so the worker hands the order back for another try.
+ */
+export async function renderChecked(manifest, outFile, opts = {}, onProgress = () => {}) {
+  for (let attempt = 1; ; attempt++) {
+    const r = await renderVideo(manifest, outFile, opts, onProgress);
+    const qc = await qcVideo(outFile, r.spans, opts.ffmpeg || 'ffmpeg');
+    r.qc = qc;
+    if (qc.ok || opts.noQc) return r;
+    if (attempt >= 2) throw Object.assign(new Error('The finished video failed its check: ' + qc.problems.join('; ')), { qcFailed: true, qc });
+    if (opts.log) opts.log('video check failed (' + qc.problems.join('; ') + '); rendering again');
+  }
+}
+
+/**
  * Renders one design. manifest = { pages: [scene…], mode: 'story'|'reveal', pace, music: 'pad'|'none'|'file', musicUrl? }
  * or { sample: { template, event, format, urdu } } for sample wording. onProgress(done, total) is called as frames finish.
  */
@@ -307,13 +350,14 @@ if (isMain) {
     manifest = { sample: { template: opt.sample, event: opt.event, format: opt.format, urdu: !!opt.urdu, video, story: !!opt.story }, mode: opt.mode || 'story', music: opt.music || 'pad' };
   }
   let last = 0;
-  renderVideo(manifest, resolve(opt.out), { ...opt, force: !!opt.force, gpu: !!opt.gpu, profile: !!opt.profile, maxFrames: opt['max-frames'], hdTemplates: opt['hd-templates'] }, (d, t) => {
+  renderChecked(manifest, resolve(opt.out), { ...opt, noQc: !!opt['no-qc'], log: (m) => console.log('  ' + m), force: !!opt.force, gpu: !!opt.gpu, profile: !!opt.profile, maxFrames: opt['max-frames'], hdTemplates: opt['hd-templates'] }, (d, t) => {
     const pct = Math.floor((d / t) * 100);
     if (pct >= last + 10 || d === t) { last = pct; process.stdout.write(`  ${pct}% (${d}/${t} frames)\n`); }
   }).then((r) => {
     console.log(`Done: ${opt.out}\n  ${r.probe.width}×${r.probe.height} ${r.probe.codec} ${r.probe.pix_fmt}, audio ${r.probe.audio || 'none'}, ${r.probe.seconds.toFixed(2)} s, ${(r.probe.bytes / 1048576).toFixed(1)} MB`);
     console.log(`  rendered in ${r.renderSeconds.toFixed(0)} s (${(r.frames / r.renderSeconds).toFixed(1)} frames/s)`);
     console.log(`  scenes: ${r.scenes.map((s) => `${s.name} ${s.seconds}s (score ${s.score})`).join(', ')}`);
+    console.log(`  video check: ${r.qc ? (r.qc.ok ? 'passed (no black stretches, moving pictures keep moving)' : 'FAILED: ' + r.qc.problems.join('; ')) : 'skipped'}`);
     if (r.warnings.length) console.log('  warnings:\n   - ' + r.warnings.join('\n   - '));
     if (r.fontsMissing.length) console.log('  fonts not available:', r.fontsMissing.join(', '));
     if (opt.profile) {

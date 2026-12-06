@@ -156,7 +156,9 @@ function drawTextFx(c, scene, el, an) {
     const i = el._ink || el._box, band = Math.max(60, i.h * 0.9), pos = i.x - band + (i.w + band * 2) * an.sweep;
     x.setTransform(m); x.globalCompositeOperation = 'source-atop';
     const g = x.createLinearGradient(pos - band, i.y, pos + band, i.y + i.h * 0.6);
-    g.addColorStop(0, 'rgba(255,248,225,0)'); g.addColorStop(0.5, 'rgba(255,250,232,0.85)'); g.addColorStop(1, 'rgba(255,248,225,0)');
+    // on a light card a white band would wash the words out: there the light reads as a deeper gold glint
+    const onLight = (el._bgLum ?? 0.3) > 0.62, col = onLight ? '150,92,12' : '255,250,232';
+    g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(0.5, `rgba(${col},${onLight ? 0.5 : 0.85})`); g.addColorStop(1, `rgba(${col},0)`);
     x.fillStyle = g; x.fillRect(i.x - 10, i.y - 10, i.w + 20, i.h + 20);
     x.globalCompositeOperation = 'source-over';
   }

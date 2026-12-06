@@ -73,6 +73,8 @@ async function renderLoad(manifest) {
     ok: !critical.length, critical, inspection: seen, panelAdded: fixedPages,
     warnings: [...check.scenes.flatMap((s) => s.warn.map((m) => `${s.name}: ${m}`)), ...seen.filter((r) => r.level === 'warn').map((r) => r.msg)],
     scenes: check.scenes.map((s) => ({ name: s.name, seconds: +s.dur.toFixed(2), score: s.score })),
+    // where each page sits in the video, and whether its picture should be moving (for the check after encoding)
+    spans: plan.scenes.map((sc) => ({ start: +sc.start.toFixed(3), dur: +sc.dur.toFixed(3), moving: !!(hasVideo(sc.sub) || sc.sub.bg?.kind === 'film') })),
     fontFailures, fontsMissing: [...fontState.failed],
   };
 }
@@ -86,7 +88,7 @@ async function inspectAndFix(build) {
   let plan = build(), seen = await inspectPlan(plan);
   const fixed = [];
   // first: a faint line wearing a letter material goes back to the design's own colour (materials can be too pale)
-  const mats = seen.filter((r) => r.level === 'critical' && r.elRef?.material && /hardly be seen|faint/.test(r.msg || ''));
+  const mats = seen.filter((r) => r.level !== 'ok' && r.elRef?.material && /hardly be seen|faint/.test(r.msg || '')); // a material must never cost readability
   if (mats.length) {
     for (const r of mats) { r.elRef.material = null; r.elRef.matFixed = true; if (!fixed.includes(r.pageRef)) fixed.push(r.pageRef); }
     plan = build(); seen = await inspectPlan(plan);

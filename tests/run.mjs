@@ -226,6 +226,12 @@ try {
         if (sc.dur - sc.lastIn < 1.5 + 2) bad.push('preset leaves no reading time: ' + id);
         pr++;
       }
+      // describe a look: the same words give the same look, words are kept, unknown words fall back safely
+      for (const [t, want] of [['royal night with fireflies, slow', 'nizami_night'], ['mehndi green with petals', 'mehndi_green'], ['nikah under the moon', 'moonlit_nikah'], ['qwerty', 'royal_gold']]) {
+        const a = QI.composeLook(t); if (a.preset !== want) bad.push(`“${t}” gave ${a.preset}, expected ${want}`);
+        if (JSON.stringify(a) !== JSON.stringify(QI.composeLook(t))) bad.push(`“${t}” is not repeatable`);
+        const p = base(), words = p.elements.map((e) => e.text).join('|'); QI.applyComposed(p, a); if (p.elements.map((e) => e.text).join('|') !== words) bad.push(`“${t}” changed the words`);
+      }
       return { bad, n: [Object.keys(QI.PARTICLE_KINDS).length, Object.keys(QI.ATMOS).length, Object.keys(QI.CAMERA_PRESETS).length, tr, pr] };
     });
     r.bad.forEach((b) => fail(b)); errs.forEach((e) => fail('page error: ' + e));

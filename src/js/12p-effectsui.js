@@ -38,6 +38,16 @@ function effectsPanel(body, s, refresh, renderTab) {
 
   if (FXUI.mode === 'simple') {
     body.appendChild(h(`<p class="note">A look sets the lettering, particles, light, camera and the change to the next page together. Your words don't change.</p>`));
+    // describe it in your own words (rule-based: the same words always give the same look)
+    const ds = h(`<div class="fx-describe"><input type="text" placeholder="Describe the look, e.g. royal night with fireflies, slow" maxlength="160"><button class="btn primary">${icon('wand', 16)}Make it</button></div>`);
+    const inp = $('input', ds); inp.value = FXUI.described || '';
+    const go = (all) => { const plan = composeLook(inp.value); FXUI.described = inp.value; FXUI.why = plan.why; for (const pg of all ? S.pages : [s]) applyComposed(pg, plan); changed(); };
+    $('button', ds).onclick = () => go(false); inp.onkeydown = (e) => { if (e.key === 'Enter') go(false); };
+    body.appendChild(ds);
+    if (FXUI.why && s.preset?.described) {
+      body.appendChild(h(`<p class="note fx-why">${esc(FXUI.why)}</p>`));
+      if (S.pages.length > 1) { const all = h(`<button class="btn block">Use this look on every page</button>`); all.onclick = () => { go(true); toast('Look set on every page.'); }; body.appendChild(all); }
+    }
     const tags = h(`<div class="fx-tags"></div>`);
     for (const [t, name] of PRESET_TAGS) { const b = h(`<button class="${FXUI.tag === t ? 'on' : ''}">${name}</button>`); b.onclick = () => { FXUI.tag = t; renderTab(); }; tags.appendChild(b); }
     body.appendChild(tags);

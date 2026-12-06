@@ -16,7 +16,7 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderVideo } from './render.mjs';
+import { renderChecked } from './render.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -133,15 +133,15 @@ async function doJob(job) {
   const t0 = Date.now();
   log('order', job.id, `attempt ${job.attempt}`, `${job.manifest.pages.length} page(s)`);
   try {
-    const r = await renderVideo(job.manifest, out,
-      { chrome: C.chrome, ffmpeg: C.ffmpeg, ffprobe: C.ffprobe, hdTemplates: process.env.QI_TEMPLATES_DIR, shouldStop: () => current.stop || stopping },
+    const r = await renderChecked(job.manifest, out,
+      { chrome: C.chrome, ffmpeg: C.ffmpeg, ffprobe: C.ffprobe, hdTemplates: process.env.QI_TEMPLATES_DIR, shouldStop: () => current.stop || stopping, log: (m) => log('order', job.id, m) },
       (d, t) => { pct = Math.min(95, Math.floor((d / t) * 95)); });
     pct = 96; await beat();
     if (current.stop) throw Object.assign(new Error('Stopped'), { stopped: true });
     const url = C.storage === 'local' ? uploadLocal(out, job.id) : await uploadCloudinary(out, job.id);
     const done = await api('complete', { id: job.id, video_url: url, seconds: r.probe.seconds });
     if (done.conflict) log('order', job.id, 'finished but no longer assigned to this PC; result discarded');
-    else log('ready', job.id, `${r.probe.seconds.toFixed(1)} s video, ${(r.probe.bytes / 1048576).toFixed(1)} MB, made in ${((Date.now() - t0) / 1000).toFixed(0)} s`, url);
+    else log('ready', job.id, `checked, ${r.probe.seconds.toFixed(1)} s video, ${(r.probe.bytes / 1048576).toFixed(1)} MB, made in ${((Date.now() - t0) / 1000).toFixed(0)} s`, url);
   } catch (e) {
     if (stopping) return; // shutdown() already handed the order back
     if (e.stopped) { log('stopped', job.id); return; }
