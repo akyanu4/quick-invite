@@ -140,7 +140,7 @@ async function runRead(useAI, from) {
         return fail("We couldn't read the words on this card. Try a straight photo in good light, without glare, or type your details instead.");
       }
     }
-    CR.card = card;
+    CR.card = TEXT_RULES.legacy ? card : tidyCard(card);
     cardStep('review');
   } catch (e) {
     fail(/fetch|network/i.test(e.message) ? 'No connection. Check your internet and try again.' : e.message);

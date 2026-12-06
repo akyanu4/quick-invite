@@ -25,6 +25,7 @@ async function quickCheck() {
     await Promise.all(S.pages.map((p) => loadSceneImages(p)));
     for (const p of S.pages) await prepareMedia(p);
     await Promise.all(S.pages.flatMap((p) => Object.values(p.media || {}).filter((m) => m.kind === 'video').map((m) => captureFrames(m.src, videoKey(m), m.from ?? null, m.until ?? null))));
+    { const split = splitFullPages(S.pages); if (split.length !== S.pages.length) { S.pages = split; S.page = 0; S.scene = split[0]; renderPagesBar(); } }
     say('Looking at every page of the video…');
     const build = () => withEndCard(buildProjectPlan(S.pages, 'story', 1), true);
     const r = await inspectAndFix(build);

@@ -70,3 +70,18 @@ Pilot (2 days): render mode + local renderer (Day 1); "Get HD video" order table
 - **Worker**: optional `AUTO_UPDATE=1` (fast-forward between orders, rollback on failed build, supervisor restart); `HD_CACHE_GB` cache limit (LRU).
 - **55 animated designs** (every multi-page Quick Invitations design; `wedding_journey` skipped, unreadable). Import also measures `settle_time` (share of the text area still changing): words wait for doors, curtains and camera moves. `trim_busy` keeps the text box on calm rows; `areaFull` is the designer's whole box, used by `layoutScene` only when the wording doesn't fit the calm part (`_fit.full`, and the checks use the same box). Calligraphy inside the text area joins the text flow (`inFlow` media). A page whose video hasn't reached its start point shows a captured frame from its own part (`videoSource`).
 
+
+## 8. Text rules (our own)
+`src/js/05d-textrules.js`. Quick Invitations' rules are only a reference; side-by-side test: `node tests/text-rules.mjs --all`.
+- `tidyCard()` cleans every read card before review: relations misread ("DJfo" → "D/o") and taken out of names into the
+  parents' line, ALL-CAPS made readable, Hijri date on its own quieter line, hall split from its address, times written
+  one way, functions in date order, duplicates merged. Running it twice changes nothing.
+- `storyFlowRules()` gives each story line one role and one size from a single hierarchy (`STORY_SIZE`), instead of
+  each design's pixel sizes: names large with "with" small, "S/O MR. & MRS." one quiet line above the father's name,
+  the message kept whole (the layout wraps it evenly), no capitals on lines over 30 characters, long family lines set
+  as readable text, not script.
+- A card never shows the sample family: personal lines start empty; the sending side's parents come from the hosts.
+- `splitFullPages()`: a story page whose words can't fit at a readable size continues on a second page with the same
+  picture (in the quick check and in HD rendering, after fonts and pictures load).
+- Result on all 56 animated designs × 3 test cards: imported rules 39 critical problems and 56 names with a relation
+  in them; ours 0 and 0, and half as many pages needing a soft panel.

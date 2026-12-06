@@ -75,24 +75,37 @@ function storyPage(t, sd, fields, ev) {
   p.dur = sd.dur; p.textDelay = sd.delay; p.reveal = sd.reveal; p.motion = 'video';
   if (sd.palette) p.palette = sd.palette;
   const els = [];
-  for (const it of sd.flow) {
+  const legacy = TEXT_RULES.legacy;
+  for (let it of storyFlowRules(sd.flow)) {
     if (it.kind === 'divider') { if (els.length && els[els.length - 1].type !== 'decor') els.push(newDecorEl('divider', true)); continue; }
-    const text = it.keys.map((k) => String(fields[k] ?? '').trim()).filter(Boolean).join('\n');
+    const text = it.keys.map((k) => String(fields[k] ?? '').trim()).filter(Boolean).join(it.join || '\n');
     if (!text) continue;
-    const el = newTextEl(it.role, text);
+    if (it.joiner && !els.some((e) => e.type === 'text' && e.role === 'names')) continue; // "with" needs a name before it
+    // a line meant for a few words (the families in script) that turns out long is set as readable text instead
+    const long = it.longRole && text.length > 40;
+    const el = newTextEl(long ? it.longRole : it.role, text);
     styleForTemplate(el, t.id);
-    el.fontKey = it.fontKey; el.upper = !!it.upper;
+    el.fontKey = long ? ROLES[it.longRole].fontKey : it.fontKey;
+    // capitals only for short lines: a long address or message in capitals wraps into more lines
+    el.upper = !!it.upper && (legacy || text.split('\n').every((l) => l.length <= CAPS_MAX));
+    if (it.weight) el.weight = it.weight;
     if (it.role === 'date') el.block = false;
+    // a second date line (the Hijri date) is quieter than the date itself: it becomes a small line of its own
+    if (!legacy && it.role === 'date' && text.includes('\n')) {
+      const [d1, ...more] = text.split('\n'); el.text = d1; el.upper = !!it.upper && d1.length <= CAPS_MAX;
+      it = { ...it, _extra: newTextEl('time', more.join(' ')) };
+    }
     if (it.role === 'venue') el.weight = 600; // the hall name reads as a heading: larger, semi-bold, in the accent colour
-    // Quick Invitations' pixel size, through the Studio's own font rules (scripts, capitals) so it lands the same
+    // the size from one hierarchy (legacy: Quick Invitations' pixel size), through the Studio's own font rules
     const probe = { ...el, scale: 1 };
     const fam = resolveFont(p, probe);
-    el.scale = it.size ? Math.max(0.45, Math.min(2.6, it.size / baseSize(p, probe, fam))) : 1;
-    if (it.role === 'venue') el.scale *= 1.2;
+    el.scale = it.size ? Math.max(0.45, Math.min(2.6, (long ? STORY_SIZE.message : it.size) / baseSize(p, probe, fam))) : 1;
+    if (legacy && it.role === 'venue') el.scale *= 1.2;
     // never start a line small: it must read on a phone screen (the layout still shrinks only down to the role minimum)
     const floor = STORY_FLOOR[it.role] || 36, eff = baseSize(p, el, fam);
     if (eff < floor) el.scale *= floor / eff;
     els.push(el);
+    if (it._extra) { const x = it._extra; styleForTemplate(x, t.id); x.upper = false; const fx = resolveFont(p, { ...x, scale: 1 }); x.scale = STORY_SIZE.time / baseSize(p, { ...x, scale: 1 }, fx); els.push(x); }
   }
   while (els.length && els[els.length - 1].type === 'decor') els.pop();
   if (sd.pictureOnly) p.pictureOnly = true; // the words are painted into the video
@@ -144,18 +157,19 @@ function storyPages(tid, given = {}, events = null) {
       for (const e of evs) {
         const def = storyEventDef(t, e.title);
         const pg = def && storyPage(t, { ...def, id: 'events' }, { ...fields, ...e }, /walima|valima/i.test(e.title || '') ? 'walima' : /nikah/i.test(e.title || '') ? 'nikah' : 'wedding');
-        if (pg) pages.push(pg);
+        if (pg) pages.push(...splitWhenFull(pg));
       }
       continue;
     }
     const pg = storyPage(t, sd, fields);
-    if (pg) pages.push(pg);
+    if (pg) pages.push(...splitWhenFull(pg));
   }
   return pages;
 }
 
 /** Story details from a read card (11b-cardread), so "Read my card" fills a whole story. */
 function storyFromCard(c) {
+  if (!TEXT_RULES.legacy) return storyFromCardRules(c);
   const strip = (s) => String(s || '').replace(/^\s*(s\s*\/\s*o|d\s*\/\s*o|son of|daughter of)\s*/i, '').trim();
   const f = {};
   if (c.groom_name) { f.groom_name = c.groom_name; f.groom_short = shortName(c.groom_name); }
@@ -172,4 +186,69 @@ function storyFromCard(c) {
   });
   if (events.length) { f.save_dates = events.map((e) => e.date).filter(Boolean).join(' & '); }
   return { fields: f, events };
+}
+
+/** Our own rules: a tidied card, parents split into their honorific and name, the message kept whole. */
+function storyFromCardRules(card) {
+  const c = tidyCard(card);
+  // nothing about the sample family may show on a real card: every personal line starts empty
+  const f = Object.fromEntries(['groom_name', 'groom_short', 'groom_nickname', 'groom_father', 'groom_parents_label', 'bride_name', 'bride_short', 'bride_nickname',
+    'bride_father', 'bride_parents_label', 'invite_hosts', 'compliments', 'save_days', 'save_dates'].map((k) => [k, '']));
+  for (const who of ['groom', 'bride']) {
+    const n = c[who + '_name'];
+    if (n) { f[who + '_name'] = n; f[who + '_short'] = shortName(n); }
+    if (c[who + '_parents']) {
+      const pr = splitParents(c[who + '_parents']);
+      f[who + '_father'] = pr.name;
+      f[who + '_parents_label'] = pr.label; // '' when the card names no "Mr. & Mrs.": never the sample's wording
+    }
+  }
+  if (c.hosts) f.invite_hosts = c.hosts;
+  if (c.message) { f.invite_line1 = c.message; f.invite_line2 = ''; }
+  // the hosts are the sending side's parents: when that side's parents aren't named, they come from the hosts
+  const side = c.host_side === 'bride' ? 'bride' : 'groom';
+  if (c.hosts && !f[side + '_father']) { const pr = splitParents(c.hosts); if (pr.label) { f[side + '_father'] = pr.name; f[side + '_parents_label'] = pr.label; } }
+  if (!c.message) f.invite_line2 = side === 'bride' ? 'at the wedding of their daughter' : 'at the wedding of their son';
+  if (c.note) f.compliments = String(c.note).replace(/^\s*with\s+(best\s+)?compliments\s+(from)?\s*:?\s*/i, '').trim();
+  // a couple card with one name only: no "with" hanging on its own
+  if (!f.groom_short || !f.bride_short) f.couple_joiner = '';
+  const events = (c.functions || []).map((fn) => {
+    const parts = String(fn.address || '').split(/,\s*/).filter(Boolean);
+    // the city on its own line when the address is long enough to need two
+    const a2 = parts.length > 1 && String(fn.address).length > 28 ? parts.pop() : '';
+    return { title: fn.name || 'Wedding', date: fn.date || '', time: fn.time || '', venue: fn.venue || '', address1: parts.join(', '), address2: a2 };
+  });
+  if (events.length) f.save_dates = events.map((e) => e.date.split('\n')[0]).filter(Boolean).join(' & ');
+  return { fields: f, events };
+}
+
+/** Every page that can't hold its words is split (stories only; other pages are left as they are). */
+function splitFullPages(pages) {
+  return pages.flatMap((p) => (p.story && p.format === 'story' ? splitWhenFull(p) : [p]));
+}
+
+/** A page whose words don't fit even at their smallest readable size becomes two pages with the same picture,
+ *  split between lines (never inside one), so nothing is squeezed below a size a phone can read. */
+function splitWhenFull(p) {
+  if (TEXT_RULES.legacy) return [p];
+  try { layoutScene(p); } catch { return [p]; }
+  if (!p._fit?.overflow) return [p];
+  const flow = p.elements.filter((e) => !e.behind && (e.type === 'text' || e.inFlow || (e.type === 'decor' && e.inFlow)));
+  const texts = flow.filter((e) => e.type === 'text');
+  if (texts.length < 2) return [p];
+  const hOf = (e) => (e._box ? e._box.h : 0);
+  const total = flow.reduce((a, e) => a + hOf(e), 0);
+  let acc = 0, cut = 1;
+  for (let i = 0; i < flow.length; i++) { acc += hOf(flow[i]); if (acc >= total / 2) { cut = Math.max(1, Math.min(flow.length - 1, i + 1)); break; } }
+  while (cut < flow.length && flow[cut].type === 'decor') cut++; // a divider never starts a page
+  const firstHalf = new Set(flow.slice(0, cut)), secondHalf = new Set(flow.slice(cut));
+  if (!secondHalf.size || ![...secondHalf].some((e) => e.type === 'text')) return [p];
+  const strip = (pg) => JSON.parse(JSON.stringify(pg, (k, v) => (k.startsWith('_') ? undefined : v)));
+  const a = strip(p), b = strip(p);
+  const keep = (pg, set) => { pg.elements = pg.elements.filter((e, i) => p.elements[i].behind || set.has(p.elements[i]) || !flow.includes(p.elements[i])); };
+  keep(a, firstHalf); keep(b, secondHalf);
+  while (b.elements.length && b.elements[0].type === 'decor' && !b.elements[0].behind) b.elements.shift();
+  b.id = uid('p'); b.elements.forEach((e) => (e.id = uid(e.type[0])));
+  b.name = `${p.name} (continued)`;
+  return [a, ...splitWhenFull(b)];
 }

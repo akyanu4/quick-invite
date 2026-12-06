@@ -91,6 +91,32 @@ try {
     fx.bad.forEach((b) => fail('effect ' + b)); if (!fx.bad.length) ok(`${fx.n} effects and animations draw`);
     errs.forEach((e) => fail('page error: ' + e));
   }
+  // 4 ─ text rules: cleaning a read card (side-by-side layout comparison: node tests/text-rules.mjs)
+  console.log('4. Text rules');
+  {
+    const pg = await browser.newPage();
+    await pg.goto(`${base}/index.html?render=1`); await pg.waitForFunction(() => window.QI_RENDER_READY);
+    const r = await pg.evaluate(() => {
+      const c = QI.tidyCard({ groom_name: 'MOHAMMED FAISAL RAHMAN', bride_name: 'Ayesha Siddiqua DJfo Mr. & Mrs. Syed Hameed Ali', bride_parents: '', groom_parents: '', functions: [
+        { name: 'VALIMA', date: 'SUNDAY, 14TH FEBRUARY 2027', time: '8.30 p.m.', venue: 'PEARL PALACE FUNCTION HALL, MEHDIPATNAM, HYDERABAD', address: '' },
+        { name: 'NIKAH', date: 'FRIDAY, 12TH FEBRUARY 2027 (3RD SHABAN 1448 HIJRI)', time: 'after asr', venue: 'Masjid-e-Noor', address: '' }] });
+      const twice = QI.tidyCard(c);
+      return { c, same: JSON.stringify(c) === JSON.stringify(twice), p: QI.splitParents('D/o Mr. & Mrs. Syed Hameed Ali') };
+    });
+    const want = [
+      [r.c.bride_name === 'Ayesha Siddiqua', `relation taken out of the bride's name (${r.c.bride_name})`],
+      [r.c.bride_parents === 'Mr. & Mrs. Syed Hameed Ali', `her parents kept (${r.c.bride_parents})`],
+      [r.c.groom_name === 'Mohammed Faisal Rahman', `capitals made readable (${r.c.groom_name})`],
+      [r.c.functions[0].name === 'Nikah' && r.c.functions[1].name === 'Valima', 'functions in date order'],
+      [r.c.functions[0].date === 'Friday, 12th February 2027\n3rd Shaban 1448 Hijri', `Hijri date on its own line (${r.c.functions[0].date})`],
+      [r.c.functions[1].time === '8:30 PM' && r.c.functions[0].time === 'After Asr', 'times written one way'],
+      [r.c.functions[1].venue === 'Pearl Palace Function Hall' && r.c.functions[1].address === 'Mehdipatnam, Hyderabad', 'hall and address separated'],
+      [r.same, 'cleaning twice changes nothing'],
+      [r.p.label === 'MR. & MRS.' && r.p.name === 'Syed Hameed Ali', 'parents split into honorific and name'],
+    ];
+    want.forEach(([good, msg]) => (good ? ok(msg) : fail(msg)));
+    await pg.close();
+  }
 } finally {
   await browser.close(); server.kill();
 }

@@ -47,6 +47,8 @@ async function renderLoad(manifest) {
   await Promise.all(pages.flatMap((p) => Object.values(p.media).filter((m) => m.kind === 'video').map((m) => captureFrames(m.src, videoKey(m), m.from ?? null, m.until ?? null))));
   for (const v of MEDIA.videos.values()) { v.loop = false; v.autoplay = false; v.pause(); }
   bgCache.clear();
+  // a page whose words can't fit at a readable size continues on a second page (fonts and pictures are ready now)
+  { const split = splitFullPages(pages); if (split.length !== pages.length) { pages.splice(0, pages.length, ...split); S.pages = pages; S.scene = pages[0]; } }
 
   // the order's own shop card (logo, name, phone), or ours for older orders
   const card = manifest.endCard && typeof manifest.endCard === 'object' ? { ...manifest.endCard, lead: manifest.endCard.lead || SHOP.lead } : { logo: SHOP.logo, w: 887, h: 632, lead: SHOP.lead };
