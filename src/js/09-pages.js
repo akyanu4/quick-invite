@@ -210,7 +210,9 @@ function startProject(ev, tid, variant) {
 function openProject(id) {
   const pages = loadProject(id);
   if (!pages) return toast('That invitation could not be opened.', 'bad');
-  pages.forEach((p) => { p.media = p.media || {}; });
+  // projects saved before motion styles never had one chosen: give them their design's style and page animations
+  // (pages with their own page animations or effects keep them; autoMotion leaves those alone)
+  pages.forEach((p) => { p.media = p.media || {}; if (p.motionStyle == null && p.motionAuto == null) autoMotion(p); });
   S.pages = tidyStoryPages(pages); S.page = 0; S.scene = pages[0]; S.sel = null; S.tab = 'details'; S.dirty = false;
   S.hist.reset(projectState());
   Promise.all(pages.flatMap((p) => [loadSceneImages(p), prepareMedia(p)])).then(() => { bgCache.clear(); go('editor'); });

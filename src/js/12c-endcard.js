@@ -117,7 +117,7 @@ function withEndCard(plan, on = true, card = null) {
   const sc = buildPlan(page, 'reveal', plan.pace || 1).scenes[0];
   if (!sc) return plan;
   sc.name = 'Shop card'; sc.final = true; sc.endCard = true;
-  sc.dur = Math.max(SHOP.seconds, Math.min(sc.dur, SHOP.seconds + 1));
+  sc.dur = Math.max(SHOP.seconds, Math.min(sc.dur, 7.5)); // long enough to read the name and phone number, still short
   sc.start = plan.total;
   plan.scenes.push(sc);
   plan.total += sc.dur;

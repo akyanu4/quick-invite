@@ -174,7 +174,7 @@ TEMPLATES.push(
     blurb: 'Champagne silk, a crystal chandelier and names set in airy capitals.',
     p: { bg: '#F5EAD7', bg2: '#E7D3B4', line: '#B8955A', ink: '#3A2F22', accent: '#8A6630', muted: '#76654D', light: '#FFFFFF', dark: '#221A10', glow: 'rgba(255,240,200,0.7)' },
     variants: [{ name: 'Champagne', p: {} }, { name: 'Blush', p: { bg: '#F5E3DC', bg2: '#E7C9BE', line: '#B98872', accent: '#8C5444' } }, { name: 'Pearl', p: { bg: '#F1EFEA', bg2: '#DEDAD2', line: '#A39C8C', accent: '#5E5648', ink: '#2E2B26' } }],
-    geo(W, H) { const jh = Math.min(H * 0.26, W * 0.38); return { jh, top: W * 0.05 }; },
+    geo(W, H) { const jh = Math.min(H * (H / W < 1.2 ? 0.2 : 0.26), W * 0.38); return { jh, top: W * 0.05 }; }, // square: a smaller chandelier leaves room for the words
     paint(c, W, H, p) {
       const g = this.geo(W, H);
       O.fillBg(c, W, H, p.bg, p.bg2);

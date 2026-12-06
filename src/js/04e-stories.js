@@ -5,9 +5,9 @@
 // blur, like Quick Invitations. Data: media/qi/stories.json (tools/import_qi_stories.py). Everything stays editable.
 
 const STORIES = { data: null, ready: null };
-// Stories that still need a fix wait on the review page (#review) instead of the gallery. fc_story_ivory: on the groom
-// page the parents' line crosses the painted couple's heads (a face in the background, which the checks cannot see).
-const STORY_REVIEW = new Set(['fc_story_ivory']);
+// Stories that still need a fix wait on the review page (#review) instead of the gallery. fc_story_ivory was checked
+// on 2026-12-06 (groom page clear of the faces through the whole page) and is in the gallery again.
+const STORY_REVIEW = new Set([]);
 
 const QI_SHORT_SKIP = /^(mohammed|mohammad|muhammad|mohd\.?|md\.?|syed|syeda|sayed|sayyed|mir|mirza|shaik|shaikh|sheikh|mr\.?|mrs\.?|miss|ms\.?|dr\.?|hafiz|hafiza|janab|mohtarma)$/i;
 
