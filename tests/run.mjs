@@ -291,6 +291,26 @@ try {
     if (!r.bad.length) ok(`${r.n} art pieces in ${r.cats} groups load; calligraphy replaces a typed Bismillah; no overlaps`);
     await pg.close();
   }
+  // 10 ─ payments: off (no UPI ID) = free as before; on = pay first, promo codes, UTR check, shops, admin
+  console.log('10. Payments, shops and admin');
+  {
+    const manifest = { mode: 'reveal' };
+    const pg = await browser.newPage(); await pg.goto(`${base}/index.html?render=1`); await pg.waitForFunction(() => window.QI_RENDER_READY);
+    manifest.pages = [await pg.evaluate(() => JSON.parse(JSON.stringify(QI.makeScene('wedding', 'royal_nizami', 'story'), (k, v) => (k.startsWith('_') ? undefined : v))))];
+    await pg.close();
+    const free = await (await fetch(`${base}/api/hd-order`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Free', phone: '9811111111', manifest }) })).json();
+    (free.price === 0 && free.pay_status === 'paid' ? ok : fail)('payments off (no UPI ID): HD orders stay free, as before');
+    const port2 = port + 7;
+    const srv2 = spawn(process.execPath, [join(root, 'tools/dev-server.mjs'), String(port2)], { env: { ...process.env, PGLITE_DIR: 'memory', WORKER_SECRET: 'test-secret-0123456789abcdef', UPI_VPA: 'studio@upi', SESSION_SECRET: 'session-secret-0123456789abcdef', ADMIN_PASSWORD: 'admin-pass-123456' }, stdio: 'ignore' });
+    try {
+      for (let i = 0; i < 50; i++) { try { await fetch(`http://127.0.0.1:${port2}/api/hd-pay?op=config`); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
+      const { paymentFlow } = await import(join(root, 'tests/payments.mjs'));
+      const rows = await paymentFlow(`http://127.0.0.1:${port2}`, manifest);
+      const bad = rows.filter((r) => r.startsWith('FAIL'));
+      bad.forEach((r) => fail(r.slice(5)));
+      if (!bad.length) ok(`${rows.length} payment checks: pay first, promo codes, UTR, admin approval, shop price, password lock`);
+    } finally { srv2.kill(); }
+  }
 } finally {
   await browser.close(); server.kill();
 }

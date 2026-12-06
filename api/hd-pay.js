@@ -1,0 +1,58 @@
+// /api/hd-pay — paying for an HD video (pay first, then it is made). The order's key (t) is needed for every call.
+// GET  ?op=config                                   → { on, prices, payee }
+// POST ?op=promo  { id, t, code }                   → { price, pay_status }   (100% codes make it free at once)
+// POST ?op=utr    { id, t, utr }                    → { pay_status: 'submitted' }  (the admin checks it, then it is made)
+
+import { HttpError, fail, json, one, payConfig, q, readJson, sha256, str, upiLink } from './_lib/hd.js';
+
+async function order(id, t) {
+  const o = await one('SELECT id, token_hash, price, pay_status FROM hd_jobs WHERE id = $1', [str(id, 40)]);
+  if (!o || !o.token_hash.split(' ').includes(sha256(str(t, 64)))) throw new HttpError(404, 'Order not found.');
+  return o;
+}
+
+export async function GET(request) {
+  try {
+    const u = new URL(request.url);
+    if (u.searchParams.get('op') === 'qr') { // the UPI QR code of one order, to scan with a phone
+      const o = await order(u.searchParams.get('id'), u.searchParams.get('t'));
+      if (!payConfig().on || o.pay_status === 'paid') throw new HttpError(404, 'Nothing to pay.');
+      const full = await one('SELECT id, price FROM hd_jobs WHERE id = $1', [o.id]);
+      const QR = (await import('qrcode')).default;
+      const png = await QR.toBuffer(upiLink(full), { width: 480, margin: 1, color: { dark: '#1F2A24', light: '#FFFFFF' } });
+      return new Response(new Uint8Array(png), { headers: { 'content-type': 'image/png', 'cache-control': 'no-store' } });
+    }
+    const c = payConfig();
+    return json({ on: c.on, prices: c.prices, payee: c.payee });
+  } catch (e) { return fail(e); }
+}
+
+export async function POST(request) {
+  try {
+    const op = new URL(request.url).searchParams.get('op');
+    const x = await readJson(request, 10_000);
+    const o = await order(x.id, x.t);
+    if (o.pay_status === 'paid') return json({ price: o.price, pay_status: 'paid' });
+    if (op === 'promo') {
+      const code = str(x.code, 40).toUpperCase();
+      const p = await one('SELECT * FROM studio_promos WHERE code = $1', [code]);
+      if (!p || !p.active || (p.expires_at && new Date(p.expires_at) < new Date())) throw new HttpError(400, 'This promo code is not valid or has expired.');
+      const claimed = await one('UPDATE studio_promos SET used = used + 1 WHERE code = $1 AND (max_uses IS NULL OR used < max_uses) RETURNING discount_pct', [code]);
+      if (!claimed) throw new HttpError(400, 'This promo code has been fully used.');
+      const price = Math.max(0, Math.round((o.price * (100 - claimed.discount_pct)) / 100));
+      const r = await one(`UPDATE hd_jobs SET price = $2, promo_code = $3, pay_note = NULL,
+          pay_status = CASE WHEN $2 = 0 THEN 'paid' ELSE pay_status END, paid_at = CASE WHEN $2 = 0 THEN now() ELSE paid_at END
+        WHERE id = $1 RETURNING price, pay_status`, [o.id, price, code]);
+      return json(r);
+    }
+    if (op === 'utr') {
+      const utr = str(x.utr, 30).replace(/\s/g, '');
+      if (!/^[A-Za-z0-9]{8,22}$/.test(utr)) throw new HttpError(400, 'Enter the UPI transaction ID (UTR) from your payment app, usually 12 digits.');
+      const dup = await one(`SELECT id FROM hd_jobs WHERE utr = $1 AND id <> $2 AND pay_status IN ('submitted','paid')`, [utr, o.id]);
+      if (dup) throw new HttpError(409, 'This transaction ID was already used for another video.');
+      await q(`UPDATE hd_jobs SET utr = $2, pay_status = 'submitted', pay_note = NULL WHERE id = $1`, [o.id, utr]);
+      return json({ price: o.price, pay_status: 'submitted' });
+    }
+    throw new HttpError(400, 'Unknown request.');
+  } catch (e) { return fail(e); }
+}

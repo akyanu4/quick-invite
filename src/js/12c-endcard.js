@@ -20,7 +20,7 @@ function shopCard() {
   try { mine = JSON.parse(localStorage.getItem(SHOP_KEY) || 'null'); } catch {}
   return mine && (mine.logo || mine.name) ? { ...mine, lead: mine.lead || SHOP.lead } : { logo: SHOP.logo, w: 887, h: 632, name: '', phone: '', lead: SHOP.lead };
 }
-function saveShopCard(card) { try { card ? localStorage.setItem(SHOP_KEY, JSON.stringify(card)) : localStorage.removeItem(SHOP_KEY); } catch { toast('Could not save the shop card on this device.', 'bad'); } }
+function saveShopCard(card) { try { card ? localStorage.setItem(SHOP_KEY, JSON.stringify(card)) : localStorage.removeItem(SHOP_KEY); } catch { toast('Could not save the shop card on this device.', 'bad'); } shopCardSync(card); }
 
 /**
  * A logo picture with its plain backdrop (white, black or any one colour) taken away, so it sits on the card

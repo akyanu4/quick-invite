@@ -4,7 +4,7 @@ const S = {
   gal: { event: '', style: '', price: '', q: '', col: '', colour: '' }, dirty: false,
 };
 
-const VIEWS = ['home', 'events', 'templates', 'videos', 'projects', 'editor', 'review', 'motion'];
+const VIEWS = ['home', 'events', 'templates', 'videos', 'projects', 'editor', 'review', 'motion', 'shop', 'admin'];
 function go(name) {
   if (typeof galleryStop === 'function') galleryStop(); if (location.hash !== '#' + name) location.hash = name; else route(); }
 function route() {
@@ -23,6 +23,8 @@ function route() {
   if (v === 'projects') renderProjects();
   if (v === 'review') renderReview();
   if (v === 'motion') renderMotionLib();
+  if (v === 'shop') renderShop();
+  if (v === 'admin') renderAdmin();
   if (v === 'videos') showVideoApp();
   if (v === 'editor') enterEditor();
   if (v !== 'editor') window.scrollTo(0, 0);

@@ -599,3 +599,31 @@ body.tl-open .editor { height: calc(100dvh - 320px) }
 .art-item { display: grid; gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); cursor: pointer; text-align: left; font: 600 12.5px Lato, sans-serif; color: var(--ink) }
 .art-item canvas { width: 100%; height: auto; border-radius: 8px }
 .art-item:hover { border-color: var(--gold, #B08D4C) }
+
+/* payments, shop accounts, admin */
+.hd-pay { margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper) }
+.hd-pay-grid { display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: center }
+.hd-pay-grid img { width: 120px; height: 120px; border-radius: 8px; background: #fff }
+.hd-inrow { display: flex; gap: 6px }
+.hd-inrow input { flex: 1; min-width: 0; min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); font: 14px Lato, sans-serif }
+.hd-promo { margin-top: 8px; font-size: 13px }
+.hd-promo summary { cursor: pointer; color: var(--muted) }
+.acct-form { max-width: 420px }
+.acct-card { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; margin-bottom: 8px }
+.acct-card .issue { max-width: 420px }
+.acct-table { overflow: auto; margin: 6px 0 16px; border: 1px solid var(--line); border-radius: 12px }
+.acct-table table { width: 100%; border-collapse: collapse; font-size: 13.5px }
+.acct-table th, .acct-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top }
+.acct-table th { font-weight: 700; color: var(--muted); background: var(--paper) }
+.acct-table tr.off { opacity: .5 }
+.mono { font-family: ui-monospace, Menlo, Consolas, monospace }
+.adm-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px }
+.adm-stat { padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); display: grid }
+.adm-stat b { font-size: 20px } .adm-stat b.ok { color: var(--ok) } .adm-stat b.bad { color: var(--danger) }
+.adm-stat span { font-size: 12.5px; color: var(--muted) }
+.adm-tabs { margin-bottom: 12px }
+.adm-pay { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; background: var(--paper) }
+.adm-btns { display: flex; gap: 6px }
+.adm-promo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px }
+.adm-promo input { min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); font: 14px Lato, sans-serif; width: 120px }
+#pc-pct { width: 70px } #pc-note { width: 180px }

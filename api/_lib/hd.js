@@ -2,7 +2,7 @@
 // Database: Neon Postgres via DATABASE_URL (or POSTGRES_URL). Local tests: PGLITE_DIR=memory (or a folder).
 // Only the table hd_jobs (and hd_workers) is used, so it can live in its own database or next to other apps' tables.
 
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -74,6 +74,36 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS hd_jobs_queue_idx ON hd_jobs (status, created_at)`,
   `CREATE INDEX IF NOT EXISTS hd_jobs_phone_idx ON hd_jobs (phone, created_at)`,
   `CREATE TABLE IF NOT EXISTS hd_workers (id TEXT PRIMARY KEY, seen_at TIMESTAMPTZ NOT NULL DEFAULT now(), info JSONB)`,
+  // payments (pay first, then it is made). Orders from before payments count as paid; new orders set it themselves.
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS pay_status TEXT NOT NULL DEFAULT 'paid'`, // unpaid | submitted | paid | rejected
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS price INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS utr TEXT`,
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS promo_code TEXT`,
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS pay_note TEXT`,
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS shop_id TEXT`,
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ`,
+  `CREATE INDEX IF NOT EXISTS hd_jobs_pay_idx ON hd_jobs (pay_status, created_at)`,
+  // shops: sign in for the shop price and their own end card; approved by the admin
+  `CREATE TABLE IF NOT EXISTS studio_shops (
+     id TEXT PRIMARY KEY,
+     phone TEXT UNIQUE NOT NULL,
+     name TEXT NOT NULL,
+     shop_name TEXT NOT NULL,
+     city TEXT NOT NULL DEFAULT '',
+     pass_hash TEXT NOT NULL,
+     status TEXT NOT NULL DEFAULT 'pending',
+     card JSONB,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+  `CREATE TABLE IF NOT EXISTS studio_promos (
+     code TEXT PRIMARY KEY,
+     discount_pct INTEGER NOT NULL DEFAULT 100,
+     max_uses INTEGER,
+     used INTEGER NOT NULL DEFAULT 0,
+     expires_at TIMESTAMPTZ,
+     active BOOLEAN NOT NULL DEFAULT true,
+     note TEXT NOT NULL DEFAULT '',
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+  `CREATE TABLE IF NOT EXISTS studio_logins (key TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, until TIMESTAMPTZ)`,
 ];
 
 export async function q(text, params = []) {
@@ -163,3 +193,56 @@ export function requireWorker(request) {
   const h = request.headers.get('authorization') || '';
   if (!h.startsWith('Bearer ') || !safeEqual(h.slice(7), secret)) throw new HttpError(401, 'Not the rendering PC.');
 }
+
+// ── payments, shops and admin ──
+const envv = (k, d = '') => (process.env[k] || '').trim() || d;
+/** Payments are on once a UPI ID is set (UPI_VPA). Until then HD videos stay free, as before. */
+export function payConfig() {
+  const vpa = envv('UPI_VPA');
+  return { on: !!vpa, vpa, payee: envv('UPI_NAME', 'Quick Invite Studio'), prices: { customer: Math.max(0, +envv('PRICE_CUSTOMER', '200') || 0), shop: Math.max(0, +envv('PRICE_SHOP', '50') || 0) } };
+}
+export function upiLink(order) {
+  const c = payConfig();
+  return `upi://pay?pa=${encodeURIComponent(c.vpa)}&pn=${encodeURIComponent(c.payee)}&am=${order.price}.00&cu=INR&tn=${encodeURIComponent('HD video ' + order.id.slice(-8))}`;
+}
+
+export function hashPassword(p) { const salt = randomBytes(16); return `scrypt$${salt.toString('base64')}$${scryptSync(p, salt, 32).toString('base64')}`; }
+export function checkPassword(p, stored) {
+  const [, s, h] = String(stored || '').split('$'); if (!s || !h) return false;
+  const want = Buffer.from(h, 'base64'); return timingSafeEqual(want, scryptSync(p, Buffer.from(s, 'base64'), want.length));
+}
+function sessionSecret() {
+  const s = envv('SESSION_SECRET');
+  if (s.length < 24) throw new HttpError(503, 'Sign-in is not switched on yet (SESSION_SECRET is not set).');
+  return s;
+}
+export function signToken(claims, days = 60) {
+  const body = Buffer.from(JSON.stringify({ ...claims, exp: Date.now() + days * 86400_000 })).toString('base64url');
+  return `${body}.${createHmac('sha256', sessionSecret()).update(body).digest('base64url')}`;
+}
+export function readToken(request) {
+  const h = request.headers.get('authorization') || '', t = h.startsWith('Bearer ') ? h.slice(7) : '';
+  const [body, mac] = t.split('.'); if (!body || !mac || !envv('SESSION_SECRET')) return null;
+  if (!safeEqual(createHmac('sha256', sessionSecret()).update(body).digest('base64url'), mac)) return null;
+  try { const c = JSON.parse(Buffer.from(body, 'base64url').toString()); return c.exp > Date.now() ? c : null; } catch { return null; }
+}
+export async function currentShop(request) {
+  const t = readToken(request); if (!t || t.role !== 'shop') return null;
+  return one('SELECT * FROM studio_shops WHERE id = $1', [t.sub]);
+}
+export function requireAdmin(request) {
+  const t = readToken(request); if (!t || t.role !== 'admin') throw new HttpError(401, 'Admin sign-in required.');
+}
+/** Slows down password guessing: 5 wrong tries lock that phone (or the admin login) for 15 minutes. */
+export async function loginGuard(key) {
+  const r = await one('SELECT fails, until FROM studio_logins WHERE key = $1', [key]);
+  if (r?.until && new Date(r.until) > new Date()) throw new HttpError(429, 'Too many wrong passwords. Try again in 15 minutes.');
+}
+export async function loginResult(key, ok) {
+  if (ok) { await q('DELETE FROM studio_logins WHERE key = $1', [key]); return; }
+  await q(`UPDATE studio_logins SET fails = 0, until = NULL WHERE key = $1 AND until IS NOT NULL AND until < now()`, [key]); // an old lock is over
+  await q(`INSERT INTO studio_logins (key, fails) VALUES ($1, 1) ON CONFLICT (key) DO UPDATE SET fails = studio_logins.fails + 1,
+    until = CASE WHEN studio_logins.fails + 1 >= 5 THEN now() + interval '15 minutes' ELSE NULL END`, [key]);
+}
+export const publicShop = (u) => u && ({ id: u.id, phone: u.phone, name: u.name, shop_name: u.shop_name, city: u.city, status: u.status, card: u.card || null, created_at: u.created_at });
+export { STR as str, shopCardOf };

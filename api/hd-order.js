@@ -2,7 +2,7 @@
 // Body: { name, phone, manifest: { pages, mode, pace, music } }  →  { id, token, status }
 // The token is shown only once; /api/hd-status needs it, so only the person who ordered can see the video link.
 
-import { HttpError, LIMITS, checkManifest, clientIp, fail, json, normName, normPhone, one, q, randomId, readJson, sha256 } from './_lib/hd.js';
+import { HttpError, LIMITS, checkManifest, clientIp, currentShop, fail, json, normName, normPhone, one, payConfig, q, randomId, readJson, sha256 } from './_lib/hd.js';
 import { randomBytes } from 'node:crypto';
 
 export async function POST(request) {
@@ -28,11 +28,17 @@ export async function POST(request) {
     const recent = await one(`SELECT count(*)::int AS n FROM hd_jobs WHERE ip = $1 AND created_at > now() - interval '1 hour'`, [ip]);
     if (recent.n >= LIMITS.perIpPerHour) throw new HttpError(429, 'Too many videos ordered from here in the last hour. Please try again later.');
 
+    // price: an approved shop pays the shop price; payments off (no UPI ID set) = free, as before
+    const pay = payConfig(), shop = await currentShop(request).catch(() => null);
+    const price = !pay.on ? 0 : shop && shop.status === 'approved' ? pay.prices.shop : pay.prices.customer;
+    // an approved shop's own end card goes on its videos (unless the video turned the card off)
+    if (shop && shop.status === 'approved' && shop.card && manifest.endCard !== false) manifest.endCard = shop.card;
     const id = randomId('hd'), token = randomBytes(18).toString('base64url');
     await q(
-      `INSERT INTO hd_jobs (id, token_hash, name, phone, manifest, manifest_hash, ip) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [id, sha256(token), name, phone, JSON.stringify(manifest), mhash, ip]);
-    return json({ id, token, status: 'PENDING' }, 201);
+      `INSERT INTO hd_jobs (id, token_hash, name, phone, manifest, manifest_hash, ip, price, pay_status, shop_id, paid_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CASE WHEN $9 = 'paid' THEN now() END)`,
+      [id, sha256(token), name, phone, JSON.stringify(manifest), mhash, ip, price, price > 0 ? 'unpaid' : 'paid', shop?.id || null]);
+    return json({ id, token, status: 'PENDING', price, pay_status: price > 0 ? 'unpaid' : 'paid' }, 201);
   } catch (e) {
     return fail(e);
   }

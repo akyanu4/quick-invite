@@ -57,7 +57,7 @@ async function hdSend(box) {
   if (phone.replace(/\D/g, '').length < 10) return toast('Enter a valid mobile number.', 'bad');
   HD.busy = true; $('#hd-send').disabled = true;
   try {
-    const r = await fetch('/api/hd-order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, phone, manifest: hdManifest() }) });
+    const r = await fetch('/api/hd-order', { method: 'POST', headers: { 'content-type': 'application/json', ...shopAuth() }, body: JSON.stringify({ name, phone, manifest: hdManifest() }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'The order could not be sent. Please try again.');
     try { localStorage.setItem('quickinvite.hd.me', JSON.stringify({ name, phone })); } catch {}
@@ -65,10 +65,10 @@ async function hdSend(box) {
     // a story's first page is the Bismillah: name the order after the couple instead
     const named = S.pages.flatMap((p) => p.elements).find((e) => e.type === 'text' && e.role === 'names' && e.text.trim());
     const title = named ? named.text.replace(/\s*\n\s*/g, ' ').trim() : sceneTitle(S.pages[0]);
-    list.unshift({ id: j.id, token: j.token, title, at: Date.now(), status: 'PENDING' });
+    list.unshift({ id: j.id, token: j.token, title, at: Date.now(), status: 'PENDING', price: j.price, pay_status: j.pay_status || 'paid' });
     hdSave(list);
     box.innerHTML = '';
-    toast(j.duplicate ? 'This video was already ordered. Showing it below.' : 'Sent. Your HD video is in the queue.');
+    toast(j.duplicate ? 'This video was already ordered. Showing it below.' : j.pay_status === 'unpaid' ? `Order placed. Pay ₹${j.price} below and your video is made right after.` : 'Sent. Your HD video is in the queue.');
     hdRenderList(); hdPoll(true);
   } catch (e) {
     toast(e.message, 'bad');
@@ -76,8 +76,36 @@ async function hdSend(box) {
   } finally { HD.busy = false; }
 }
 
+/** Paying for an order: UPI app button (phones), QR code (computers), the UTR box and a promo code box. */
+function hdPayBox(o) {
+  const qr = `/api/hd-pay?op=qr&id=${encodeURIComponent(o.id)}&t=${encodeURIComponent(o.token)}`;
+  const rejected = o.pay_status === 'rejected' ? `<p class="gate bad" style="margin:8px 0">${esc(o.pay_note || 'The payment could not be found.')} Check the transaction ID and send it again.</p>` : '';
+  return `<div class="hd-pay" data-pay="${esc(o.id)}">${rejected}
+    <div class="hd-pay-grid"><img alt="UPI QR code to pay ₹${o.price}" src="${qr}" loading="lazy">
+    <div><p style="margin:0 0 6px"><b style="font-size:18px">Pay ₹${o.price}</b>${o.promo_code ? ` <small class="muted">(code ${esc(o.promo_code)})</small>` : ''}<br><small class="muted">to ${esc(o.upi?.payee || 'the studio')} · ${esc(o.upi?.vpa || '')}</small></p>
+    ${o.upi?.link ? `<a class="btn primary sm" href="${esc(o.upi.link)}">Pay with a UPI app</a>` : ''}
+    <p class="muted" style="font-size:12.5px;margin:6px 0 0">On a computer, scan the code with any UPI app (GPay, PhonePe, Paytm).</p></div></div>
+    <label class="field" style="margin-top:10px"><span>After paying, enter the UPI transaction ID (UTR)</span><div class="hd-inrow"><input type="text" inputmode="numeric" maxlength="22" placeholder="12-digit UTR" data-utr><button class="btn primary sm" data-utr-send>Send</button></div></label>
+    <details class="hd-promo"><summary>Have a promo code?</summary><div class="hd-inrow"><input type="text" maxlength="40" placeholder="CODE" data-code style="text-transform:uppercase"><button class="btn sm" data-code-send>Apply</button></div></details>
+  </div>`;
+}
+async function hdPayCall(id, op, val, btn) {
+  const o = hdOrders().find((x) => x.id === id); if (!o) return;
+  btn.disabled = true;
+  try {
+    const r = await fetch(`/api/hd-pay?op=${op}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, t: o.token, [op === 'utr' ? 'utr' : 'code']: val }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Please try again.');
+    const list = hdOrders(), x = list.find((y) => y.id === id); Object.assign(x, { price: j.price ?? x.price, pay_status: j.pay_status, pay_note: null }); hdSave(list);
+    toast(j.pay_status === 'paid' ? 'Paid. Your video is in the queue.' : op === 'utr' ? 'Thank you. The payment is being checked; your video starts right after.' : `Code applied: now ₹${j.price}.`);
+    hdRenderList(); hdPoll(true);
+  } catch (e) { toast(e.message, 'bad'); } finally { btn.disabled = false; }
+}
+
 function hdRow(o) {
   const t = `<b>${esc(o.title || 'Invitation')}</b>`;
+  if (o.status === 'PENDING' && (o.pay_status === 'unpaid' || o.pay_status === 'rejected')) return `<div class="issue info hd-row" style="grid-template-columns:auto 1fr">${icon('crown', 16)}<span>${t} · waiting for payment${hdPayBox(o)}</span></div>`;
+  if (o.status === 'PENDING' && o.pay_status === 'submitted') return `<div class="issue info hd-row" style="grid-template-columns:auto 1fr">${icon('check', 16)}<span>${t} · payment sent, being checked. Your video starts as soon as it is confirmed (usually within an hour, 9 am to 10 pm).</span></div>`;
   if (o.status === 'COMPLETED' && o.video_url) {
     return `<div class="issue info hd-row" style="grid-template-columns:auto 1fr">${icon('check', 16)}<span>${t} · HD video ready${o.seconds ? ` (${Math.round(o.seconds)} s)` : ''}
       <span class="share-row" style="margin-top:8px"><button class="btn primary sm" data-hd-dl="${esc(o.id)}">${icon('download', 16)}Download</button>
@@ -96,10 +124,19 @@ function hdRow(o) {
 
 function hdRenderList() {
   const el = $('#v-hd-list'); if (!el) return;
+  // never redraw under someone typing a transaction ID or a code; keep what they typed across redraws
+  if (el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+  const typed = {}; $$('[data-pay]', el).forEach((b) => (typed[b.dataset.pay] = { utr: $('[data-utr]', b).value, code: $('[data-code]', b).value }));
   const list = hdOrders();
   el.innerHTML = list.length ? `<p class="muted" style="font-size:13px;margin:14px 0 6px"><b>Your HD videos</b></p>` + list.map(hdRow).join('') : '';
   $$('[data-hd-dl]', el).forEach((b) => (b.onclick = () => hdDownload(b.dataset.hdDl, b)));
   $$('[data-hd-wa]', el).forEach((b) => (b.onclick = () => hdShare(b.dataset.hdWa, b)));
+  $$('[data-pay]', el).forEach((box) => {
+    const id = box.dataset.pay;
+    if (typed[id]) { $('[data-utr]', box).value = typed[id].utr; $('[data-code]', box).value = typed[id].code; }
+    $('[data-utr-send]', box).onclick = (e) => { const v = $('[data-utr]', box).value.replace(/\s/g, ''); if (v.length < 8) return toast('Enter the transaction ID from your payment app (usually 12 digits).', 'bad'); hdPayCall(id, 'utr', v, e.currentTarget); };
+    $('[data-code-send]', box).onclick = (e) => { const v = $('[data-code]', box).value.trim(); if (v) hdPayCall(id, 'promo', v, e.currentTarget); };
+  });
 }
 
 async function hdFetchBlob(o, btn) {
@@ -136,7 +173,8 @@ async function hdPoll(now = false) {
         const j = await r.json();
         const x = list.find((y) => y.id === o.id);
         if (r.status === 404) { x.status = 'FAILED'; x.error = 'This order was not found.'; return; }
-        if (r.ok) Object.assign(x, { status: j.status, progress: j.progress, ahead: j.ahead, video_url: j.video_url, seconds: j.seconds, error: j.error, worker_online: j.worker_online });
+        if (r.ok) Object.assign(x, { status: j.status, progress: j.progress, ahead: j.ahead, video_url: j.video_url, seconds: j.seconds, error: j.error, worker_online: j.worker_online,
+          price: j.price ?? x.price, pay_status: j.pay_status || 'paid', pay_note: j.pay_note, promo_code: j.promo_code, upi: j.upi });
       } catch {}
     }));
     hdSave(list);
