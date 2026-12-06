@@ -289,10 +289,10 @@ function tabText(body) {
     const [lsI, lhI] = $$('input', sp); lsI.value = el.ls || 0; lhI.value = el.lh;
     lsI.oninput = () => { el.ls = +lsI.value; commit(); }; lhI.oninput = () => { el.lh = +lhI.value; commit(); };
     body.appendChild(sp);
-    const toggles = h(`<div class="field"><span>Options</span><div class="seg"><button data-t="upper">Capitals</button><button data-t="panel">Soft panel</button><button data-t="auto">Auto position</button></div></div>`);
+    const toggles = h(`<div class="field"><span>Options</span><div class="seg"><button data-t="upper">Capitals</button><button data-t="panel">Soft panel</button><button data-t="depth">Depth shadow</button><button data-t="auto">Auto position</button></div></div>`);
     $$('button', toggles).forEach((b) => {
       const k = b.dataset.t; b.classList.toggle('on', !!el[k]);
-      b.onclick = () => { el[k] = !el[k]; if (k === 'auto' && el.auto) el.align = 'auto'; commit(); renderTab(); };
+      b.onclick = () => { el[k] = k === 'depth' ? (el.depth ? 0 : 0.6) : !el[k]; if (k === 'auto' && el.auto) el.align = 'auto'; commit(); renderTab(); };
     });
     body.appendChild(toggles);
     if (!el.auto) {

@@ -63,6 +63,7 @@ Object.assign(TEXT_FX, {
   fade_words: { name: 'Fade In by Word', adobe: true, dur: (el) => clamp(0.8 + wordCount(el) * 0.22, 1.1, 3), anim: animator({ words: true, win: 0.45, each: (q) => ({ a: easeInOut(q) }) }) },
   slide_up_words: { name: 'Slide Up by Word', adobe: true, dur: (el) => clamp(0.8 + wordCount(el) * 0.22, 1.1, 3), anim: animator({ words: true, win: 0.4, each: (q) => { const e = easeOut(q); return { a: e, dy: (1 - e) * 30 }; } }) },
   blur_words: { name: 'Blur by Word', adobe: true, dur: (el) => clamp(0.8 + wordCount(el) * 0.22, 1.1, 3), anim: animator({ words: true, win: 0.45, each: (q) => { const e = easeOut(q); return { a: e, blur: (1 - e) * 12, s: 1.06 - 0.06 * e }; } }) },
+  scatter_blur: { name: 'Scattered Blur-In', adobe: true, dur: charDur(1.1, 0.03, 2.8), anim: animator({ order: 'random', win: 0.32, each: (q, f) => { const e = easeOut(q), dir = hash01(f.i + 3) > 0.5 ? 1 : -1; return { a: Math.min(1, q * 1.6), dx: dir * (1 - e) * 70, sx: 1 + (1 - e) * 0.9, mb: (1 - e) * 90, mbDir: dir }; } }) },
   wave_in: { name: 'Wave In', adobe: true, dur: charDur(0.9, 0.04), anim: animator({ win: 0.3, each: (q) => { const e = easeOut(q); return { a: Math.min(1, q * 2), dy: (1 - e) * 26 - Math.sin(e * Math.PI) * 5 }; } }) },
 });
 

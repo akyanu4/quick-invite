@@ -118,3 +118,11 @@ Pilot (2 days): render mode + local renderer (Day 1); "Get HD video" order table
   H.264 + AAC, every scene scored 100. Paid AI video was not used (owner's choice); scenes can later take Veo clips
   as their video without code changes.
 - Two pages in a row on the same video: the page on screen keeps the video until it ends (`videoTargets`).
+
+## 11. Scattered Blur look (from a customer's reference video)
+- Text entrance `scatter_blur` (Scattered Blur-In): letters in random order, each starting stretched sideways with a
+  horizontal motion blur (fading copies along its path, `t.sx`/`t.mb` in drawText) and snapping sharp into place.
+- Exit `scatter_out`: the same, in reverse. Emphasis `glint`: a sparkle travelling along the line (`drawGlint`).
+- Picture entrance `ink`: revealed through spreading ink blots (`inkBlots` clip). Text option `depth`: a stacked
+  shadow under the letters (Text tab → Options → Depth shadow).
+- Motion style `floral_blur` ("Scattered Blur") puts these together.

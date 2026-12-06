@@ -16,6 +16,7 @@ const HOLD_FX = {
   breathe: { name: 'Breathing glow', desc: 'A soft glow that rises and settles', anim: (t) => ({ glow: { color: null, s: 5 + 5 * (0.5 + 0.5 * Math.sin(t * 1.6)) } }) },
   shimmer: { name: 'Gold shimmer', desc: 'A light passes over the line every few seconds', anim: (t) => { const k = (t % 4.2) / 1.3; return k < 1 ? { sweep: k } : null; } },
   float: { name: 'Gentle float', desc: 'The line drifts up and down by a few pixels', anim: (t) => ({ dy: Math.sin(t * 1.1) * 3 }) },
+  glint: { name: 'Sparkle glint', desc: 'A sparkle of light travels along the line every few seconds', anim: (t) => { const k = (t % 3.6) / 1.4; return k < 1 ? { glint: k } : null; } },
 };
 
 // ── text exits (the last part of a page, before the next one) ──
@@ -25,7 +26,12 @@ const EXIT_FX = {
   blur_out: { name: 'Blur away', anim: (e) => ({ a: 1 - e, blur: e * 9 }) },
   scale_out: { name: 'Soft zoom out', anim: (e) => ({ a: 1 - e, s: 1 + 0.035 * e }) },
   sink: { name: 'Settle down', anim: (e) => ({ a: 1 - e, dy: e * 12 }) },
+  scatter_out: { name: 'Scattered blur-out', anim: (e) => (e <= 0 ? { a: 1 } : { a: 1, chars: { fallbackA: 1 - e, fn(f) {
+    const q = clamp((e - hash01(f.i + 11) * 0.6) / 0.4, 0, 1), dir = hash01(f.i + 5) > 0.5 ? 1 : -1, k = easeIn3(q);
+    return { a: 1 - q, dx: dir * k * 80, sx: 1 + k * 0.9, mb: k * 90, mbDir: -dir };
+  } } }) },
 };
+const easeIn3 = (x) => x * x * x;
 
 // ── pictures (calligraphy, illustrations, photos, dividers) ──
 const PIC_FX = {
@@ -35,6 +41,7 @@ const PIC_FX = {
   unveil: { name: 'Unveil', dur: 1.5, anim: (p) => { const e = easeInOut(p); return { a: Math.min(1, p * 3), clip: p < 1 ? { kind: 'center', p: e } : null }; } },
   descend: { name: 'Descend', dur: 1.3, anim: (p) => { const e = easeOut(p); return { a: e, dy: -(1 - e) * 28 }; } },
   blur: { name: 'Focus in', dur: 1.2, anim: (p) => { const e = easeOut(p); return { a: e, blur: (1 - e) * 12 }; } },
+  ink: { name: 'Ink splash reveal', dur: 1.6, anim: (p) => ({ a: Math.min(1, p * 4), clip: p < 1 ? { kind: 'ink', p: easeOut(p), seed: 3 } : null }) },
   glow_in: { name: 'Glow in', dur: 1.6, anim: (p) => { const e = easeOut(p); return { a: e, glow: { color: 'rgba(232,196,106,0.9)', s: 30 * (1 - e) + 4 } }; } },
 };
 const PIC_LOOP = {
@@ -57,6 +64,7 @@ const MOTION_STYLES = {
   emerald_gold: { name: 'Emerald & Gold', desc: 'Rich and festive: light sweeps across gold names, glowing geometry.', text: { default: 'rise', names: 'light_sweep', venue: 'golden_reveal' }, hold: { names: 'shimmer' }, out: 'rise_out', pic: 'glow_in', loop: 'glow', objects: [['gold_particles', 'medium'], ['geometric', 'light']], onVideo: [['gold_particles', 'light']] },
   ivory_champagne: { name: 'Ivory & Champagne', desc: 'Soft and romantic: a warm glow, handwritten names, jasmine.', text: { default: 'soft_glow', names: 'signature' }, hold: { names: 'breathe' }, out: 'blur_out', pic: 'rise', loop: 'float', objects: [['bokeh', 'light'], ['jasmine', 'light']], onVideo: [] },
   cinematic: { name: 'Cinematic Title', desc: 'Film titles: letters drift up, gold names revealed through light, words blur away between scenes.', text: { default: 'blur_words', pre: 'tracking_in', names: 'golden_reveal', heading: 'mask_reveal', date: 'fade_up_chars', time: 'fade_up_chars', venue: 'golden_reveal', address: 'fade_words' }, hold: { names: 'shimmer' }, out: 'blur_out', pic: 'blur', loop: 'none', objects: [], onVideo: [] },
+  floral_blur: { name: 'Scattered Blur', desc: 'Letters fly in sideways from a blur and snap into place, pictures bloom out of ink, a sparkle glints on the names.', text: { default: 'scatter_blur', pre: 'blur', message: 'blur_words', arabic: 'elegant_fade' }, hold: { names: 'glint', heading: 'glint' }, out: 'scatter_out', pic: 'ink', loop: 'float', objects: [['rose_petals', 'light']], onVideo: [] },
   contemporary: { name: 'Contemporary Indian', desc: 'Lively but graceful: words step in, marigolds fall, doves fly past.', text: { default: 'slide_reveal', names: 'word_reveal', date: 'scale_fade' }, hold: { names: 'float' }, out: 'rise_out', pic: 'rise', loop: 'float', objects: [['marigold', 'light'], ['doves', 'light']], onVideo: [['marigold', 'light']] },
 };
 
@@ -118,6 +126,8 @@ function mergeAnim(a, b) {
   if (b.blur) o.blur = Math.max(o.blur || 0, b.blur);
   if (b.glow && !o.glow) o.glow = b.glow;
   if (b.sweep != null && o.sweep == null && !o.mask) o.sweep = b.sweep;
+  if (b.glint != null) o.glint = b.glint;
+  if (b.chars && !o.chars) o.chars = b.chars;
   return o;
 }
 

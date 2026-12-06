@@ -428,7 +428,13 @@ function drawText(c, scene, el) {
           c.translate(cx + cw / 2 + (t.dx || 0), y0 - mid + (t.dy || 0));
           if (t.rot) c.rotate(t.rot);
           if (t.s != null && t.s !== 1) c.scale(t.s, t.s);
+          if (t.sx != null && t.sx !== 1) c.scale(t.sx, 1);
           if (t.blur > 0.3) c.filter = `blur(${(t.blur * k).toFixed(2)}px)`;
+          if (t.mb > 1) { // motion blur: fading copies along the way the letter travels
+            const n = 6, a0 = c.globalAlpha;
+            for (let g = n; g >= 1; g--) { c.globalAlpha = a0 * (0.5 / n) * (n - g + 1) / 1.2; c.fillText(ch, -cw / 2 - (t.mbDir || 1) * (t.mb * g) / n, mid); }
+            c.globalAlpha = a0;
+          }
           c.fillText(ch, -cw / 2, mid); c.restore();
         }
         if (inWord) gw++;
@@ -443,7 +449,38 @@ function drawText(c, scene, el) {
     c.save(); c.shadowColor = 'transparent'; c.fillStyle = 'rgba(255,250,230,0.75)'; c.globalAlpha = ga * e; pass(true, -1.6, -1.6);
     c.fillStyle = 'rgba(40,24,8,0.35)'; pass(true, 1.8, 2.2); c.restore();
   }
+  if (el.depth && !stroke) { // depth: stacked copies down and to the right, in a deeper shade of the text colour
+    c.save(); c.shadowColor = 'transparent'; const n = Math.round(4 + 6 * el.depth), dk = col.startsWith('#') ? mix(col, '#000000', 0.55) : 'rgba(0,0,0,0.5)';
+    for (let i = n; i >= 1; i--) { c.globalAlpha = (c.globalAlpha || 1) * 0.9; c.fillStyle = dk; pass(true, i * 0.9, i * 0.9); }
+    c.restore();
+  }
   pass(true, 0, 0);
+  c.restore();
+}
+/** A spreading ink blot mask (several soft-edged blobs that grow and merge), as a clip path. */
+function inkBlots(c, x, y, w, h, p, seed) {
+  let s = seed * 9301 + 49297; const R = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+  const blobs = Array.from({ length: 7 }, () => ({ cx: x + w * (0.2 + R() * 0.6), cy: y + h * (0.2 + R() * 0.6), d: R() * 0.35, r: 0.55 + R() * 0.5 }));
+  c.beginPath();
+  for (const b of blobs) {
+    const q = clamp((p - b.d) / (1 - b.d), 0, 1); if (q <= 0) continue;
+    const rr = Math.max(w, h) * b.r * easeOut(q), N = 22;
+    for (let j = 0; j <= N; j++) { const a = (j / N) * Math.PI * 2, wob = 1 + 0.16 * Math.sin(a * 5 + b.d * 40) + 0.08 * Math.sin(a * 11 + b.r * 30); const px = b.cx + Math.cos(a) * rr * wob, py = b.cy + Math.sin(a) * rr * wob; j ? c.lineTo(px, py) : c.moveTo(px, py); }
+    c.closePath();
+  }
+  if (p >= 1) { c.rect(x - 1e4, y - 1e4, 2e4, 2e4); }
+}
+/** A four-point sparkle travelling along a line (k: 0..1 across the line). */
+function drawGlint(c, ink, k, onLight) {
+  const x = ink.x + ink.w * k, y = ink.y + ink.h * (0.35 + 0.2 * Math.sin(k * Math.PI)), s = Math.max(10, ink.h * 0.45) * Math.sin(k * Math.PI);
+  if (s <= 1) return;
+  c.save(); c.globalCompositeOperation = onLight ? 'source-over' : 'lighter';
+  const col = onLight ? 'rgba(255,255,255,0.95)' : 'rgba(255,246,214,0.95)';
+  const g = c.createRadialGradient(x, y, 0, x, y, s * 0.9); g.addColorStop(0, col); g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(x, y, s * 0.9, 0, Math.PI * 2); c.fill();
+  c.fillStyle = col; c.beginPath();
+  c.moveTo(x, y - s); c.quadraticCurveTo(x, y, x + s * 0.16, y); c.quadraticCurveTo(x, y, x, y + s); c.quadraticCurveTo(x, y, x - s * 0.16, y); c.quadraticCurveTo(x, y, x, y - s); c.fill();
+  c.beginPath(); c.moveTo(x - s * 0.6, y); c.quadraticCurveTo(x, y, x, y - s * 0.1); c.quadraticCurveTo(x, y, x + s * 0.6, y); c.quadraticCurveTo(x, y, x, y + s * 0.1); c.quadraticCurveTo(x, y, x - s * 0.6, y); c.fill();
   c.restore();
 }
 
@@ -567,6 +604,7 @@ function renderScene(c, scene, opts = {}) {
         const pad = 14, w = i.w + pad * 2, h = i.h + pad * 2;
         c.beginPath();
         if (an.clip.kind === 'center') c.rect(i.x - pad + (w * (1 - an.clip.p)) / 2, i.y - pad, w * an.clip.p, h);
+        else if (an.clip.kind === 'ink') inkBlots(c, i.x - pad, i.y - pad, w, h, an.clip.p, an.clip.seed || 3);
         else { c.rect(i.x - pad, i.y - pad - 30, w, h + 30); c.clip(); c.beginPath(); c.rect(-1e5, -1e5, 2e5, 2e5); c.translate(0, (1 - an.clip.p) * h * 0.9); }
         c.clip();
       }
@@ -574,6 +612,7 @@ function renderScene(c, scene, opts = {}) {
     if (el.type === 'text') {
       if (an && (an.mask || an.sweep != null || an.dissolve != null)) drawTextFx(c, scene, el, an);
       else { c.__fxGlow = an && an.glow; c.__fxEmboss = an && an.emboss; c.__fxChars = an && an.chars; drawText(c, scene, el); c.__fxGlow = null; c.__fxEmboss = 0; c.__fxChars = null; }
+      if (an && an.glint != null && el._ink) drawGlint(c, el._ink, an.glint, (el._bgLum ?? 0.5) > 0.5);
       if (an && an.sparkle != null) drawSparkles(c, el, an.sparkle, (el._bgLum ?? 0.5) > 0.5 ? '#C99A3C' : '#FFF1C4'); // gold on light cards, pale on dark
     } else drawNonText(c, scene, el, el._box);
     c.restore();
