@@ -100,7 +100,7 @@ function splitParents(s) {
 
 // ── 2. a story page's lines ──
 // One hierarchy for every 9:16 story (pixels at 1080 × 1920 before the layout grows or shrinks the whole block).
-const STORY_SIZE = { names: 150, fullName: 118, joiner: 62, family: 60, hosts: 64, heading: 84, bigTitle: 112, pre: 38, message: 48, date: 60, time: 44, venue: 66, address: 40, note: 44, families: 78 };
+const STORY_SIZE = { names: 150, fullName: 118, joiner: 62, family: 84, hosts: 72, heading: 84, bigTitle: 112, pre: 38, message: 48, date: 60, time: 44, venue: 66, address: 40, note: 44, families: 78 };
 const CAPS_MAX = 30; // a line longer than this is never forced into capitals
 
 /** Our own lines for one flow (from stories.json). Returns [{ role, keys, join, size, fontKey, upper }]. */
@@ -119,9 +119,8 @@ function storyFlowRules(flow) {
       if (b) add(it, { role: 'names', keys: [b], size: STORY_SIZE.names });
       continue;
     }
-    if (/_relation$/.test(k0)) { // "S/O MR. & MRS." one quiet line, then the father's name as one family line
-      const who = k0.split('_')[0], next = flow[i + 1]?.keys?.[0] === `${who}_parents_label` ? flow[++i] : null;
-      add(it, { role: 'pre', keys: [k0, `${who}_parents_label`], join: ' ', size: STORY_SIZE.pre, upper: true, fontKey: next?.fontKey || it.fontKey });
+    if (/_relation$/.test(k0)) { // "S/O" a quiet line; "MR. & MRS." its own quiet line under it; then the father's name
+      add(it, { role: 'pre', keys: [k0], size: STORY_SIZE.pre, upper: true });
       continue;
     }
     if (/_parents_label$/.test(k0)) { add(it, { role: 'pre', keys: it.keys, size: STORY_SIZE.pre }); continue; }
@@ -141,26 +140,56 @@ function storyFlowRules(flow) {
 
 // ── 3. a finished story page (also older projects and HD orders made before these rules) ──
 const HONOR_PAIR = /^\s*[.,·\-–]*\s*(mr|mrs|ms|dr|janab|alhaj|haji|begum)\.?\s*(&|and)\s*(mr|mrs|ms|dr|begum)\.?(\s|$)/i;
-/** Fixes what reads wrong on a page whatever the design: "MRS & MR." above a name that already starts "Mrs. & Mr."
- *  (shown once, with the name), stray dots at the start of a line, and "INVITED BY" set under the hosts' names. */
+/** Fixes what reads wrong on a page whatever the design: "Mrs. & Mr." on its own line above the name (never said
+ *  twice), stray dots at the start of a line, and "INVITED BY" set under the hosts' names. */
 function tidyStoryPage(p) {
   if (!p || !p.story || TEXT_RULES.legacy) return p;
   const texts = () => p.elements.filter((e) => e.type === 'text');
   for (const e of texts()) e.text = e.text.replace(/^[\s.,·\-–]+(?=\S)/, '');
-  // the honorific line said twice
-  for (const e of texts()) {
-    const name = texts().find((x) => x !== e && HONOR_PAIR.test(x.text) && p.elements.indexOf(x) > p.elements.indexOf(e));
-    if (!name) continue;
-    if (HONOR_PAIR.test(e.text) && e.text.replace(HONOR_PAIR, '').trim() === '') { p.elements.splice(p.elements.indexOf(e), 1); continue; }
-    // "S/O MRS & MR." (our merged line): keep the relation only
-    const m = e.text.match(/^\s*([SDW]\/O)\s+(mr|mrs|ms|dr)\.?\s*(&|and)\s*(mr|mrs|ms|dr)\.?\s*$/i);
-    if (m) e.text = m[1];
-  }
   // a label that introduces names comes before them
   const lab = texts().find((e) => /^invited by$/i.test(e.text.trim()));
   if (lab) {
     const i = p.elements.indexOf(lab), host = p.elements.slice(0, i).reverse().find((e) => e.type === 'text');
     if (host && (host.role === 'heading' || host.role === 'names')) { p.elements.splice(i, 1); p.elements.splice(p.elements.indexOf(host), 0, lab); }
+  }
+  // Rule: "Mrs. & Mr." goes on its own short line and the name on the next, so the name can be set larger.
+  // When the page already has an honorific line above the name (the design's "MRS & MR.", or "S/O MRS & MR."),
+  // that line carries the card's own wording and the name keeps only the name.
+  const HONOR_ONLY = /^\s*(?:([SDW]\/O)\s+)?(mr|mrs|ms|dr|janab|alhaj|haji|begum)\.?\s*(&|and)\s*(mr|mrs|ms|dr|begum)\.?\s*$/i;
+  for (const e of texts()) {
+    if (!['heading', 'venue', 'names', 'note', 'message'].includes(e.role)) continue;
+    const m = e.text.match(HONOR_PAIR);
+    const rest = m ? e.text.slice(m[0].length).trim() : '';
+    if (!m || !rest) continue;
+    const honor = m[0].replace(/^[\s.,·\-–]+/, '').trim().toUpperCase();
+    const sc0 = e.scale || 1;
+    // the name alone is shorter, so it gets larger (the layout still shrinks the whole block if space runs out)
+    e.scale = (e.scale || 1) * Math.min(1.35, Math.sqrt(e.text.length / Math.max(1, rest.length)) * 1.08);
+    e.text = rest;
+    const i = p.elements.indexOf(e);
+    const before = p.elements.slice(0, i).reverse().find((x) => x.type === 'text');
+    const lab = before && before.text.match(HONOR_ONLY);
+    if (lab) {
+      if (!lab[1]) { before.text = honor; continue; }
+      // an older "S/O MRS & MR." line: "S/O" stays, the honorific goes on its own line under it
+      before.text = lab[1].toUpperCase();
+      const hl = newTextEl('pre', honor); styleForTemplate(hl, p.template);
+      Object.assign(hl, { upper: true, fontKey: before.fontKey, scale: before.scale });
+      p.elements.splice(p.elements.indexOf(e), 0, hl);
+      continue;
+    }
+    const line = newTextEl('pre', honor);
+    styleForTemplate(line, p.template); line.upper = true;
+    if (before && before.role === 'pre') { line.fontKey = before.fontKey; line.scale = before.scale; }
+    p.elements.splice(i, 0, line);
+    // only when it really makes the name larger: on a page with little room the extra line can make it smaller
+    try {
+      const big = () => { layoutScene(p); return e._L ? Math.max(...e._L.lines.map((l) => l.size)) * Math.min(1, (p._fit?.col?.h || 1) / Math.max(1, p._fit?.total || 1)) : 0; };
+      const split = big(), sc = e.scale;
+      p.elements.splice(p.elements.indexOf(line), 1); e.text = m[0].replace(/^[\s.,·\-–]+/, '').trim() + ' ' + rest; e.scale = sc0;
+      const joined = big();
+      if (split >= joined) { e.text = rest; e.scale = sc; p.elements.splice(p.elements.indexOf(e), 0, line); }
+    } catch {}
   }
   return p;
 }
