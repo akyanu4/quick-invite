@@ -72,12 +72,13 @@ function tplCard(t, event) {
   el.className = 'tcard';
   el.innerHTML = `<div class="pic" role="button" tabindex="0" aria-label="Preview ${esc(t.name)}"><canvas></canvas><span class="badge ${t.premium ? 'premium' : ''}">${t.premium ? icon('crown', 13) + 'Premium' : 'Free'}</span></div>
     <div class="meta"><b>${esc(t.name)}</b><span>${esc(t.collection || t.style)} · ${t.variants.length} colours</span></div>
-    <div class="acts"><button class="btn ghost" data-a="preview">${icon('eye', 16)}Preview</button><button class="btn primary" data-a="custom">Customise</button></div>`;
+    <div class="acts">${isStory(t.id) ? `<button class="btn ghost" data-a="custom">Customise</button><button class="btn primary" data-a="quick">${icon('video', 16)}Quick video</button>` : `<button class="btn ghost" data-a="preview">${icon('eye', 16)}Preview</button><button class="btn primary" data-a="custom">Customise</button>`}</div>`;
   lazyThumb($('canvas', el), t.id, ev, 0, 260);
   const open = () => openTemplate(t.id, ev);
   $('.pic', el).addEventListener('click', open);
   $('.pic', el).addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
-  $('[data-a=preview]', el).addEventListener('click', open);
+  $('[data-a=preview]', el)?.addEventListener('click', open);
+  $('[data-a=quick]', el)?.addEventListener('click', () => quickVideo(t.id, ev));
   $('[data-a=custom]', el).addEventListener('click', () => startProject(ev, t.id, 0));
   return el;
 }
@@ -181,6 +182,11 @@ function openTemplate(tid, ev) {
     vs.appendChild(b);
   });
   $('#m-tpl-go').onclick = () => { closeModal('m-tpl'); startProject(ev, tid, variant); };
+  // animated designs: straight from the printed card to a checked HD video
+  let qb = $('#m-tpl-quick');
+  if (!qb) { qb = h(`<button class="btn ghost lg block" id="m-tpl-quick" style="margin-top:8px">${icon('video', 18)}Quick video from my card photo</button>`); $('#m-tpl-go').after(qb); }
+  qb.hidden = !isStory(tid);
+  qb.onclick = () => { closeModal('m-tpl'); quickVideo(tid, ev); };
   openModal('m-tpl'); draw();
 }
 

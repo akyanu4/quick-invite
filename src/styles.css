@@ -477,3 +477,14 @@ input[type=range] { width: 100%; accent-color: var(--emerald); height: 30px }
 .shop-logo img { max-width: 88px; max-height: 56px }
 .shop-btns { display: flex; flex-wrap: wrap; gap: 6px }
 .shop-fields { display: grid; gap: 4px; margin-top: 8px }
+
+.quick-busy { display: grid; justify-items: center; gap: 12px; padding: 30px 0 }
+.spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--emerald); animation: spin 0.9s linear infinite }
+@keyframes spin { to { transform: rotate(360deg) } }
+.quick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 12px 0 }
+.quick-page { display: grid; gap: 4px; justify-items: center; cursor: pointer; font-size: 12px }
+.quick-page canvas { border-radius: 8px; box-shadow: 0 1px 6px rgba(0,0,0,.12); outline: 2px solid transparent }
+.quick-page.bad canvas { outline-color: #C0392B }
+.quick-page.bad span { color: #C0392B; font-weight: 700 }
+.quick-list { display: grid; gap: 8px; margin-bottom: 10px }
+.quick-acts { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px }

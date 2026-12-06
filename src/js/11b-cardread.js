@@ -100,7 +100,11 @@ function cardPick(body) {
     inp.value = ''; show();
   };
   go.onclick = () => runRead(aiOn(), 'pick');
-  typeInstead.onclick = () => { closeModal('m-card'); if (CR.mode === 'new') { S.gal.event = ''; go_('events'); } };
+  typeInstead.onclick = () => {
+    closeModal('m-card');
+    if (CR.mode === 'new') { S.gal.event = ''; go_('events'); }
+    if (CR.mode === 'quick') { startProject(Q.ev, Q.tid, 0); setTimeout(() => toast('Type your details in the Details tab, then press "Check & make video".'), 400); }
+  };
   body.append(drop, thumbs, err, aiBox, go, typeInstead, h(`<p class="muted cr-small cr-how">${howText()}</p>`));
   drawAI();
   show();
@@ -236,9 +240,10 @@ function cardReview(body) {
   const actions = h(`<div class="cr-actions"></div>`);
   const back = h(`<button class="btn ghost">${icon('back', 18)}Photos</button>`);
   back.onclick = () => cardStep('pick');
-  const make = h(`<button class="btn primary lg">${icon('wand', 18)}${CR.mode === 'fill' ? 'Use these details' : 'Create my invitation'}</button>`);
+  const make = h(`<button class="btn primary lg">${icon('wand', 18)}${CR.mode === 'fill' ? 'Use these details' : CR.mode === 'quick' ? 'Place my text and check' : 'Create my invitation'}</button>`);
   make.onclick = () => {
     if (CR.mode === 'fill') confirmBox('Replace the wording on every page with these details? Your design stays, and you can undo.', 'Replace wording', () => { closeModal('m-card'); applyCard(c, S.scene); });
+    else if (CR.mode === 'quick') { closeModal('m-card'); applyCard(c, null, Q.tid); setTimeout(quickCheck, 600); }
     else { closeModal('m-card'); applyCard(c, null); }
   };
   actions.append(back, make);
@@ -284,10 +289,10 @@ function fnEvent(c, fn) {
   return c.event;
 }
 
-function applyCard(c, base) {
+function applyCard(c, base, designId = null) {
   const fns = c.functions.filter((f) => Object.values(f).some((v) => String(v).trim()));
   if (!fns.length) fns.push({ name: '', date: '', time: '', venue: '', address: '' });
-  const tid = base ? base.template : CARD_TPL[c.event] || 'minimal_ivory';
+  const tid = base ? base.template : designId || CARD_TPL[c.event] || 'minimal_ivory';
   // a story design: the card fills the whole story, one event page per function on the card
   const sc = isStory(tid) ? storyFromCard(c) : null;
   const pages = sc ? storyPages(tid, sc.fields, sc.events) : fns.map((fn, i) => {

@@ -210,6 +210,7 @@
         <button class="score-pill" data-act="check" id="score-pill" aria-label="Layout check">–</button>
         <button class="btn ghost sm hide-sm" data-act="preview">${'eye'}Preview</button>
         <button class="btn ghost sm" data-act="video">${'video'}<span class="hide-xs">Video</span></button>
+        <button class="btn primary sm" data-act="quick">${'crown'}<span class="hide-xs">Check &amp; make video</span></button>
         <button class="btn primary sm" data-act="export">${'share'}<span class="hide-xs">Export</span></button>
       </div>
     </div>
@@ -304,6 +305,13 @@
   </div>
 </div>
 
+<div class="modal" id="m-quick" hidden role="dialog" aria-modal="true" aria-labelledby="m-quick-title">
+  <div class="sheet">
+    <button class="icon-btn close" data-close aria-label="Close">${'close'}</button>
+    <h2 id="m-quick-title">Check &amp; make video</h2>
+    <div id="m-quick-body"></div>
+  </div>
+</div>
 <div class="modal" id="m-preview" hidden role="dialog" aria-modal="true" aria-label="Preview">
   <div class="sheet preview-sheet">
     <button class="icon-btn close light" data-close aria-label="Close">${'close'}</button>

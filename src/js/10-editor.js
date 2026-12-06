@@ -703,6 +703,7 @@ function editorAction(act) {
   if (act === 'preview') openPreview();
   if (act === 'export') { closeModal('m-preview'); openExport(); }
   if (act === 'video') openVideo();
+  if (act === 'quick') quickCheck();
   if (act === 'leave') { saveNow(true); go(S.gal.event || S.event ? 'templates' : 'home'); }
 }
 document.addEventListener('keydown', (e) => {
