@@ -77,7 +77,7 @@ async function renderAdmin() {
   if (!adminToken()) {
     box.innerHTML = `<div class="acct-form"><label class="field"><span>Admin password</span><input id="ad-pass" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false"></label><label class="check-row" style="margin:-4px 0 10px"><input type="checkbox" id="ad-show"><span>Show the password</span></label><button class="btn primary block" id="ad-go">Sign in</button></div>`;
     const go = async (e) => { try { const j = await api('/api/admin?op=login', { password: $('#ad-pass').value }); sessionStorage.setItem(ACC.adminKey, j.token); renderAdmin(); } catch (err) { toast(err.message, 'bad'); } };
-    $('#ad-go').onclick = go; $('#ad-pass').onkeydown = (e) => e.key === 'Enter' && go();
+    $('#ad-go').onclick = go; $('#ad-pass').onkeydown = (e) => { if (e.key === 'Enter') go(); }; // braces: returning false from onkeydown would cancel every other key
     $('#ad-show').onchange = (e) => { $('#ad-pass').type = e.target.checked ? 'text' : 'password'; $('#ad-pass').focus(); };
     return;
   }

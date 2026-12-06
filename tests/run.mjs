@@ -291,6 +291,19 @@ try {
     if (!r.bad.length) ok(`${r.n} art pieces in ${r.cats} groups load; calligraphy replaces a typed Bismillah; no overlaps`);
     await pg.close();
   }
+  // 9b ─ typing with real key presses in the sign-in forms (setting .value directly would hide a handler that eats keys)
+  console.log('9b. Typing in the sign-in forms');
+  {
+    const pg = await browser.newPage(); const bad = [];
+    for (const [hash, sel] of [['playground', '#pg-pass'], ['admin', '#ad-pass'], ['shop', '#sa-phone'], ['shop', '#sa-pass']]) {
+      await pg.goto(`${base}/#${hash}`); await pg.waitForFunction(() => window.QI); await pg.waitForSelector(sel, { timeout: 8000 }).catch(() => {});
+      if (!(await pg.$(sel))) { bad.push(`${hash}: ${sel} not shown`); continue; }
+      await pg.click(sel); await pg.keyboard.type('ab12', { delay: 20 });
+      const v = await pg.$eval(sel, (i) => i.value); if (v !== 'ab12') bad.push(`${hash} ${sel}: typed “ab12”, the box has “${v}”`);
+    }
+    bad.forEach((m) => fail(m)); if (!bad.length) ok('the Playground, admin and shop sign-in boxes accept typing');
+    await pg.close();
+  }
   // 10 ─ payments: off (no UPI ID) = free as before; on = pay first, promo codes, UTR check, shops, admin
   console.log('10. Payments, shops and admin');
   {

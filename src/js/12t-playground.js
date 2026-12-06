@@ -15,7 +15,7 @@ const when = (t) => (t ? new Date(t).toLocaleString([], { dateStyle: 'medium', t
 function adminSignIn(box, after) {
   box.innerHTML = `<div class="acct-form"><p class="muted">The Effects Playground is for the studio. Sign in with the admin password.</p><label class="field"><span>Admin password</span><input id="pg-pass" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false"></label><label class="check-row" style="margin:-4px 0 10px"><input type="checkbox" id="pg-show"><span>Show the password</span></label><button class="btn primary block" id="pg-go">Sign in</button></div>`;
   const go = async () => { try { const j = await api('/api/admin?op=login', { password: $('#pg-pass').value }); sessionStorage.setItem(ACC.adminKey, j.token); after(); } catch (err) { toast(err.message, 'bad'); } };
-  $('#pg-go').onclick = go; $('#pg-pass').onkeydown = (e) => e.key === 'Enter' && go();
+  $('#pg-go').onclick = go; $('#pg-pass').onkeydown = (e) => { if (e.key === 'Enter') go(); }; // braces: returning false from onkeydown would cancel every other key
   $('#pg-show').onchange = (e) => { $('#pg-pass').type = e.target.checked ? 'text' : 'password'; $('#pg-pass').focus(); };
   setTimeout(() => $('#pg-pass')?.focus(), 50);
 }
