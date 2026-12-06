@@ -25,6 +25,11 @@ function dropFx(item, el) {
     if (el) { if (item.kind === 'text') el.fx = item.id; else el.fxHold = item.id; s.motionAuto = false; return `${item.name} on “${el.text.split('\n')[0].slice(0, 30)}”.`; }
     mlApply(item, [s]); return `${item.name} on every line of this page.`;
   }
+  if (item.kind === 'material') {
+    if (isPic) return `${item.name} is for words. Drop it on a line.`;
+    if (el) { el.material = item.id; s.motionAuto = false; return `${item.name} on “${el.text.split('\n')[0].slice(0, 30)}”.`; }
+    mlApply(item, [s]); return `${item.name} on the names, headings and venue.`;
+  }
   if (item.kind === 'pic' || item.kind === 'loop') {
     if (el && el.type === 'text') return `${item.name} is for pictures. Drop it on a picture, or on the page.`;
     if (el) { if (item.kind === 'pic') el.fx = item.id; else el.fxLoop = item.id; s.motionAuto = false; return `${item.name} on this picture.`; }
@@ -51,7 +56,7 @@ function dfPreview(item) {
   };
   DFP.raf = requestAnimationFrame(step);
 }
-const DF_KIND_NOTE = { text: 'How the words arrive. Drop it on one line, or on the background for every line.', hold: 'A quiet movement while the words are read.', exit: 'How the words leave before the next page.', pic: 'How a picture arrives.', loop: 'How a picture moves after it arrives.', object: 'An animation on the page, behind the words.', style: 'A whole set: entrances, emphasis, exits and page animations.' };
+const DF_KIND_NOTE = { material: 'How the letters are filled. Drop it on a line, or on the background for the names, headings and venue.', treatment: 'A look for every kind of line on the page.', text: 'How the words arrive. Drop it on one line, or on the background for every line.', hold: 'A quiet movement while the words are read.', exit: 'How the words leave before the next page.', pic: 'How a picture arrives.', loop: 'How a picture moves after it arrives.', object: 'An animation on the page, behind the words.', style: 'A whole set: entrances, emphasis, exits and page animations.' };
 
 function dragTiles(body) {
   body.appendChild(h(`<h3>Drag onto the page</h3>`));
@@ -59,12 +64,12 @@ function dragTiles(body) {
   const pv = h(`<div class="df-preview"><canvas id="df-prev"></canvas><div><b id="df-prev-name">Point at an effect</b><p id="df-prev-desc" class="note">It plays here on your own page.</p></div></div>`);
   const { W, H } = FORMATS[S.scene.format]; const pc = $('canvas', pv); pc.width = 150; pc.height = Math.round((150 * H) / W);
   body.appendChild(pv);
-  const groups = [['text', 'Text: Adobe-style', (x) => TEXT_FX[x.id]?.adobe], ['text', 'Text: elegant', (x) => !TEXT_FX[x.id]?.adobe], ['hold', 'While it is read'], ['pic', 'Pictures'], ['loop', 'Picture loops'], ['object', 'Page animations'], ['exit', 'Words leave'], ['style', 'Whole styles']];
+  const groups = [['treatment', 'Typography sets'], ['material', 'Letter materials'], ['text', 'Text: Adobe-style', (x) => TEXT_FX[x.id]?.adobe], ['text', 'Text: elegant', (x) => !TEXT_FX[x.id]?.adobe], ['hold', 'While it is read'], ['pic', 'Pictures'], ['loop', 'Picture loops'], ['object', 'Page animations'], ['exit', 'Words leave'], ['style', 'Whole styles']];
   const cat = motionCatalog();
   for (const [kind, title, keep] of groups) {
     const items = cat.filter((x) => x.kind === kind && (!keep || keep(x)));
     if (!items.length) continue;
-    const det = h(`<details class="df-group" ${kind === 'text' && title.includes('Adobe') ? 'open' : ''}><summary>${esc(title)} <span class="muted">${items.length}</span></summary><div class="df-tiles"></div></details>`);
+    const det = h(`<details class="df-group" ${(kind === 'text' && title.includes('Adobe')) || kind === 'material' ? 'open' : ''}><summary>${esc(title)} <span class="muted">${items.length}</span></summary><div class="df-tiles"></div></details>`);
     const wrap = $('.df-tiles', det);
     for (const item of items) {
       const tile = h(`<button class="df-tile" data-k="${kind}">${esc(item.name)}</button>`);

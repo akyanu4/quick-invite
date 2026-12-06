@@ -388,6 +388,7 @@ function drawText(c, scene, el) {
   c.save();
   c.fillStyle = col;
   if (el._shadow) { c.shadowColor = el._shadow; c.shadowBlur = 10; c.shadowOffsetY = 1; }
+  const MAT = materialFill(c, el, col); // a material (gold foil, pearl…): its fill and glow (12m)
   // effects (12d-effects.js): a soft glow, an embossed edge, or the outline only (Stroke Draw)
   const k = Math.hypot(c.getTransform().a, c.getTransform().b) || 1;
   if (c.__fxGlow && c.__fxGlow.s > 0.2) {
@@ -400,19 +401,21 @@ function drawText(c, scene, el) {
   const fc = c.__fxChars;
   const nChars = fc ? L.lines.reduce((a, ln) => a + (ln.parts ? 0 : [...ln.text].filter((ch) => ch.trim()).length), 0) : 0;
   const nWords = fc ? L.lines.reduce((a, ln) => a + (ln.parts ? 0 : ln.text.split(/\s+/).filter(Boolean).length), 0) : 0;
-  const pass = (fill, ox, oy) => {
+  let strokeOnly = false; // material edges: the same pass, outlines only
+  const pass = (fill, ox, oy, styler = null) => {
     let gi = 0, gw = 0;
     for (const ln of L.lines) {
+      if (styler && !ln.parts) c.fillStyle = styler(b.y + L.padTop + ln.top + ln.base - ln.size * 0.78, ln.size * 0.95);
       if (ln.parts) { // date block: several runs of type and two hairline rules
         for (const pt of ln.parts) {
           if (pt.rule) { c.save(); c.globalAlpha *= 0.65; c.fillRect(ln.x + pt.dx + ox, b.y + pt.dy + oy, Math.max(1, pt.w), pt.h); c.restore(); continue; }
           setFont(c, pt.fam, pt.weight, pt.size, pt.ls, false);
-          if (stroke) { c.lineWidth = Math.max(1, pt.size * 0.014); c.strokeText(pt.text, ln.x + pt.dx + ox, b.y + pt.dy + oy); } else c.fillText(pt.text, ln.x + pt.dx + ox, b.y + pt.dy + oy);
+          if (stroke || strokeOnly) { if (!strokeOnly) c.lineWidth = Math.max(1, pt.size * 0.014); c.strokeText(pt.text, ln.x + pt.dx + ox, b.y + pt.dy + oy); } else c.fillText(pt.text, ln.x + pt.dx + ox, b.y + pt.dy + oy);
         }
         continue;
       }
       setFont(c, ln.conn ? connFont(scene) : L.fam, ln.conn ? 400 : L.weight, ln.size, L.ls, L.rtl);
-      if (fc && !stroke) {
+      if (fc && !stroke && !strokeOnly) {
         if (L.rtl || ln.conn) { c.save(); c.globalAlpha *= fc.fallbackA; c.fillText(ln.text, ln.x + ln.left + ox, b.y + L.padTop + ln.top + ln.base + oy); c.restore(); continue; } // joined scripts are never cut apart
         const chars = [...ln.text], y0 = b.y + L.padTop + ln.top + ln.base + oy, x0 = ln.x + ln.left + ox;
         const nl = chars.filter((ch) => ch.trim()).length; let prefix = '', j = 0, inWord = false;
@@ -440,21 +443,34 @@ function drawText(c, scene, el) {
         if (inWord) gw++;
         continue;
       }
-      if (stroke) { c.lineWidth = Math.max(1, ln.size * 0.014); c.strokeText(ln.text, ln.x + ln.left + ox, b.y + L.padTop + ln.top + ln.base + oy); }
+      if (stroke || strokeOnly) { if (!strokeOnly) c.lineWidth = Math.max(1, ln.size * 0.014); c.strokeText(ln.text, ln.x + ln.left + ox, b.y + L.padTop + ln.top + ln.base + oy); }
       else c.fillText(ln.text, ln.x + ln.left + ox, b.y + L.padTop + ln.top + ln.base + oy);
     }
   };
-  if (c.__fxEmboss > 0 && !stroke) { // Gold Emboss: a light edge above-left, a soft shade below-right
-    const e = c.__fxEmboss, ga = c.globalAlpha;
+  const embossK = Math.max(c.__fxEmboss || 0, MAT?.m.emboss || 0);
+  if (embossK > 0 && !stroke) { // Gold Emboss: a light edge above-left, a soft shade below-right
+    const e = embossK, ga = c.globalAlpha, keep = c.fillStyle;
     c.save(); c.shadowColor = 'transparent'; c.fillStyle = 'rgba(255,250,230,0.75)'; c.globalAlpha = ga * e; pass(true, -1.6, -1.6);
-    c.fillStyle = 'rgba(40,24,8,0.35)'; pass(true, 1.8, 2.2); c.restore();
+    c.fillStyle = 'rgba(40,24,8,0.35)'; pass(true, 1.8, 2.2); c.restore(); c.fillStyle = keep;
   }
-  if (el.depth && !stroke) { // depth: stacked copies down and to the right, in a deeper shade of the text colour
-    c.save(); c.shadowColor = 'transparent'; const n = Math.round(4 + 6 * el.depth), dk = col.startsWith('#') ? mix(col, '#000000', 0.55) : 'rgba(0,0,0,0.5)';
+  const depthK = el.depth || MAT?.m.depth || 0;
+  if (depthK && !stroke) { // depth: stacked copies down and to the right, in a deeper shade of the text colour
+    const keep = c.fillStyle;
+    c.save(); c.shadowColor = 'transparent'; const n = Math.round(4 + 6 * depthK), dk = MAT?.m.depthCol || (col.startsWith('#') ? mix(col, '#000000', 0.55) : 'rgba(0,0,0,0.5)');
     for (let i = n; i >= 1; i--) { c.globalAlpha = (c.globalAlpha || 1) * 0.9; c.fillStyle = dk; pass(true, i * 0.9, i * 0.9); }
-    c.restore();
+    c.restore(); c.fillStyle = keep;
   }
-  pass(true, 0, 0);
+  pass(true, 0, 0, MAT && MAT.lineFill && !stroke ? MAT.lineFill : null);
+  if (MAT && !stroke) {
+    const m = MAT.m, i = el._ink || el._box;
+    c.shadowColor = 'transparent';
+    if (m.foil) { c.save(); c.globalCompositeOperation = 'overlay'; c.globalAlpha *= m.foil; c.fillStyle = foilPattern(c); pass(true, 0, 0); c.restore(); }
+    if (m.sheen && i) { // a band of light across the top half of the letters
+      c.save(); c.globalCompositeOperation = MAT.onLight ? 'soft-light' : 'screen'; c.globalAlpha *= m.sheen;
+      pass(true, 0, 0, (y0, hh) => { const g = c.createLinearGradient(0, y0, 0, y0 + hh); g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.45, 'rgba(255,255,255,0.15)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); return g; }); c.restore();
+    }
+    if (m.edge) { c.save(); c.strokeStyle = MAT.onLight && m.edge[0].includes('255,255,255') ? 'rgba(40,40,40,0.5)' : m.edge[0]; c.lineWidth = Math.max(0.8, (L.lines[0]?.size || 40) * m.edge[1]); c.lineJoin = 'round'; strokeOnly = true; pass(false, 0, 0); strokeOnly = false; c.restore(); }
+  }
   c.restore();
 }
 /** A spreading ink blot mask (several soft-edged blobs that grow and merge), as a clip path. */
@@ -613,6 +629,7 @@ function renderScene(c, scene, opts = {}) {
       if (an && (an.mask || an.sweep != null || an.dissolve != null)) drawTextFx(c, scene, el, an);
       else { c.__fxGlow = an && an.glow; c.__fxEmboss = an && an.emboss; c.__fxChars = an && an.chars; drawText(c, scene, el); c.__fxGlow = null; c.__fxEmboss = 0; c.__fxChars = null; }
       if (an && an.glint != null && el._ink) drawGlint(c, el._ink, an.glint, (el._bgLum ?? 0.5) > 0.5);
+      if (an && an.dust != null && el._ink) drawDust(c, el._ink, an.dust, (el._bgLum ?? 0.5) > 0.6);
       if (an && an.sparkle != null) drawSparkles(c, el, an.sparkle, (el._bgLum ?? 0.5) > 0.5 ? '#C99A3C' : '#FFF1C4'); // gold on light cards, pale on dark
     } else drawNonText(c, scene, el, el._box);
     c.restore();

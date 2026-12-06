@@ -32,3 +32,20 @@ editor preview, the browser preview and the HD worker (Chrome + FFmpeg on the Wi
 | 6 | Effects Factory UI: library left, canvas centre, properties right, multi-track timeline bottom; simple/advanced mode | Partly: Motion tab, drag tiles, live previews, timeline |
 | 7 | AI-assisted composition (describe a look → presets, layers, timing; deterministic render) and QC (vision checks on frames, auto-fix, re-render) | QC exists (layout + frame inspection + black-frame scan); AI later |
 | 8 | Test and optimise: render times on the PC, file sizes, regression tests | Ongoing (`npm test`) |
+
+## The 40-effect list → implemented ids
+Entrances: Cinematic Fade In `cinematic_fade` · Elegant Slow Reveal `slow_reveal` · Letter-by-Letter `letter_reveal` ·
+Word-by-Word `word_reveal`/`fade_words` · Character Stagger `fade_up_chars` · Gold Shimmer `golden_reveal` · Mask
+`mask_reveal` · Blur-to-Sharp `blur` · Light Sweep `light_sweep` · 3D Flip `flip3d` · Rotating Letter `rotate_chars` ·
+Cinematic Tracking `tracking_in` · Floating `floating` · Elegant Rise `rise` · Soft Focus `soft_focus`.
+Typography (materials): gold_foil, metallic_gold, rose_gold, champagne, silver_emboss, pearl, crystal, neon,
+edge_glow, embossed, depth (Elegant Shadow Depth, Text tab), gradient_metal, glass, extruded, illuminated.
+Exits: Elegant Fade Out `fade` · Letter Dissolve `letter_dissolve` · Particle Dissolve `particle_dissolve` · Floating
+Exit `rise_out` · Blur Exit `blur_out` · Light Sweep Exit `sweep_out` · Mask Collapse `mask_collapse` · Cinematic Zoom
+Exit `zoom_exit` · Character Scatter `scatter_out` · Soft Glow Disappearance `glow_out`.
+
+## Font pairings (all OFL, in media/fonts for the HD worker)
+Royal: Cormorant Garamond + Pinyon Script + Montserrat Light · Modern: Playfair Display + Lora + Montserrat Light ·
+Traditional: Cinzel + EB Garamond + Great Vibes · Urdu: Noto Nastaliq Urdu (or Gulzar) + Cormorant Garamond ·
+Arabic greetings: Amiri or Noto Naskh Arabic. Arabic/Urdu are shaped by the browser's text engine (never split into
+letters by animators; they fade whole).

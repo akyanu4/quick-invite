@@ -156,6 +156,23 @@ try {
     errs.forEach((e) => fail('page error: ' + e));
     await pg.close();
   }
+  // 5b ─ typography: every material and treatment draws on dark and light designs
+  console.log('5b. Typography materials and treatments');
+  {
+    const pg = await browser.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(`${base}/index.html?render=1`); await pg.waitForFunction(() => window.QI_RENDER_READY);
+    const r = await pg.evaluate(() => {
+      const bad = [];
+      for (const tid of ['royal_nizami', 'walima_champagne']) {
+        for (const id of Object.keys(QI.MATERIALS)) { try { const p = QI.makeScene('wedding', tid, 'story'); p.elements.forEach((e) => { if (e.type === 'text') e.material = id; }); QI.renderToCanvas(p, 216); } catch (e) { bad.push(`${id} on ${tid}: ${e.message}`); } }
+        for (const id of Object.keys(QI.TREATMENTS)) { try { const p = QI.makeScene('wedding', tid, 'story'); QI.applyTreatment(p, id); const plan = QI.buildProjectPlan([p, JSON.parse(JSON.stringify(p))], 'reveal', 1); const c = document.createElement('canvas'); c.width = 216; c.height = 384; for (const T of [1, 3, plan.scenes[0].dur - 0.3]) QI.drawFrame(c.getContext('2d'), plan, T, 0.2); } catch (e) { bad.push(`${id} on ${tid}: ${e.message}`); } }
+      }
+      return { bad, m: Object.keys(QI.MATERIALS).length, t: Object.keys(QI.TREATMENTS).length };
+    });
+    r.bad.forEach((b) => fail(b)); errs.forEach((e) => fail('page error: ' + e));
+    if (!r.bad.length) ok(`${r.m} materials and ${r.t} typography sets draw on dark and light designs, with their exits`);
+    await pg.close();
+  }
   // 6 ─ Effects Factory: keyframes, easing, effect controls
   console.log('6. Keyframes and effect controls');
   {

@@ -296,6 +296,9 @@ function tabText(body) {
       b.onclick = () => { el[k] = k === 'depth' ? (el.depth ? 0 : 0.6) : !el[k]; if (k === 'auto' && el.auto) el.align = 'auto'; commit(); renderTab(); };
     });
     body.appendChild(toggles);
+    const mat = h(`<label class="field"><span>Letters</span><select><option value="">Plain colour</option>${Object.entries(MATERIALS).map(([id, m]) => `<option value="${id}" ${el.material === id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`);
+    $('select', mat).onchange = (e) => { el.material = e.target.value || null; commit(); };
+    body.appendChild(mat);
     if (!el.auto) {
       const wr = h(`<label class="field"><span>Text box width</span><input type="range" min="160" max="1000" step="2"></label>`);
       $('input', wr).value = el.w; $('input', wr).oninput = (e) => { el.w = +e.target.value; commit(); };

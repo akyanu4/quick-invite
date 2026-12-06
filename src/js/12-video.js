@@ -123,7 +123,7 @@ function animForEl(sc, u, el) {
     const o = optOf(el), sp = Math.max(0.2, +o.speed || 1), K = clamp(+o.intensity ?? 1, 0, 3), D = o.dir < 0 ? -1 : 1;
     const outStart = sc.dur - FADE_OUT, t = (u - s) * sp;
     // the exit from the motion library (the whole page leaves together; the last page stays)
-    const ex = !sc.isLast && u > outStart ? EXIT_FX[exitFx(sc.sub)].anim(easeInOut(clamp((u - outStart) / FADE_OUT, 0, 1))) : null;
+    const ex = !sc.isLast && u > outStart ? EXIT_FX[EXIT_FX[el.fxOut] ? el.fxOut : exitFx(sc.sub)].anim(easeInOut(clamp((u - outStart) / FADE_OUT, 0, 1))) : null;
     if (el.type === 'text') { // entrance from the library, then a quiet emphasis while it is read
       const id = fxOf(sc.sub, el), d = fxDur(id, el);
       let an = TEXT_FX[id].anim(clamp(t / d, 0, 1), Math.max(0, t), el);

@@ -127,6 +127,8 @@ function mergeAnim(a, b) {
   if (b.glow && !o.glow) o.glow = b.glow;
   if (b.sweep != null && o.sweep == null && !o.mask) o.sweep = b.sweep;
   if (b.glint != null) o.glint = b.glint;
+  if (b.dust != null) o.dust = b.dust;
+  if (b.clip && !o.clip) o.clip = b.clip;
   if (b.chars && !o.chars) o.chars = b.chars;
   return o;
 }
@@ -141,5 +143,7 @@ function motionCatalog() {
   for (const [id, f] of Object.entries(PIC_LOOP)) if (id !== 'none') L.push({ kind: 'loop', id, name: f.name });
   for (const [id, f] of Object.entries(OBJ_FX)) L.push({ kind: 'object', id, name: f.name });
   for (const [id, f] of Object.entries(MOTION_STYLES)) L.push({ kind: 'style', id, name: f.name, desc: f.desc });
+  for (const [id, f] of Object.entries(MATERIALS)) L.push({ kind: 'material', id, name: f.name, desc: 'How the letters are filled. Drop it on a line.' });
+  for (const [id, f] of Object.entries(TREATMENTS)) L.push({ kind: 'treatment', id, name: f.name, desc: 'A look for every kind of line on the page: names, headings, date, venue, greetings.' });
   return L;
 }

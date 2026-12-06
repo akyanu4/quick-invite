@@ -560,3 +560,5 @@ body.tl-open .editor { height: calc(100dvh - 320px) }
 .tl-dia { border: 1px solid var(--line); background: none; color: #3E7BD6; cursor: pointer; border-radius: 4px }
 .tl-dia.has { background: #3E7BD6; color: #fff }
 .tl-clear { border: 0; background: none; cursor: pointer; color: var(--muted, #8a7f72) }
+
+.df-tile[data-k=material], .df-tile[data-k=treatment] { border-color: #D9B25E; background: linear-gradient(180deg, rgba(217,178,94,.18), rgba(217,178,94,.04)) }

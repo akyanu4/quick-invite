@@ -3,7 +3,7 @@
 // invitation. Previews draw only while on screen, about 24 times a second, from one shared loop.
 
 const ML = { filter: 'style', cards: [], raf: 0, seen: new Set() };
-const ML_KINDS = [['style', 'Motion styles'], ['text', 'Text entrances'], ['hold', 'While it is read'], ['exit', 'Text exits'], ['pic', 'Pictures'], ['loop', 'Picture loops'], ['object', 'Page animations']];
+const ML_KINDS = [['style', 'Motion styles'], ['treatment', 'Typography sets'], ['material', 'Letter materials'], ['text', 'Text entrances'], ['hold', 'While it is read'], ['exit', 'Text exits'], ['pic', 'Pictures'], ['loop', 'Picture loops'], ['object', 'Page animations']];
 
 /** A sample page for a preview: a real design, with the effect on it. */
 function mlPage(item) {
@@ -18,6 +18,8 @@ function mlPage(item) {
   if (item.kind === 'pic') { p.picFx = item.id; p.picLoop = 'none'; }
   if (item.kind === 'loop') p.picLoop = item.id;
   if (item.kind === 'object') p.objects = [{ id: item.id, amount: 'medium' }];
+  if (item.kind === 'material') p.elements.filter((e) => e.type === 'text' && ['names', 'heading', 'venue', 'arabic'].includes(e.role)).forEach((e) => (e.material = item.id));
+  if (item.kind === 'treatment') applyTreatment(p, item.id);
   // pictures need a picture: the design's monogram, set larger
   if ((item.kind === 'pic' || item.kind === 'loop') && !p.elements.some((e) => e.type === 'decor')) p.elements.unshift(newDecorEl('monogram', true));
   return p;
@@ -91,6 +93,8 @@ function mlApply(item, pages) {
     if (item.kind === 'exit') p.fxOut = item.id;
     if (item.kind === 'pic') p.picFx = item.id;
     if (item.kind === 'loop') p.picLoop = item.id;
+    if (item.kind === 'material') p.elements.filter((e) => e.type === 'text' && ['names', 'heading', 'venue', 'arabic'].includes(e.role)).forEach((e) => (e.material = item.id));
+    if (item.kind === 'treatment') applyTreatment(p, item.id);
     if (item.kind === 'object') {
       p.objects = p.objects || [];
       if (!p.objects.some((o) => o.id === item.id)) { if (p.objects.length >= 3) p.objects.shift(); p.objects.push({ id: item.id, amount: 'medium' }); }
