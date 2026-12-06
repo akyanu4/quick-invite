@@ -130,7 +130,7 @@ function mediaSource(scene, id) {
 function hasVideo(scene) {
   if (!scene?.media) return false;
   const used = new Set(scene.elements.filter((e) => e.type === 'media' && !e.hidden).map((e) => e.media));
-  if (scene.bg.kind === 'video') used.add(scene.bg.media);
+  if ((scene.bg.kind === 'video' || scene.bg.kind === 'film') && scene.bg.media) used.add(scene.bg.media);
   return [...used].some((id) => scene.media[id]?.kind === 'video');
 }
 
@@ -186,6 +186,7 @@ function addLibraryMedia(scene, item) {
 /** Where text may go on a picture background (keeps words off people and scenery), in card pixels. */
 function bgTextArea(scene, full = false) {
   if (scene.bg.kind === 'image' && scene.bg.text && scene.bg.iw) return areaOn(scene, scene.bg.iw, scene.bg.ih, scene.bg.text); // their own photo
+  if (scene.bg.kind === 'film') return filmTextArea(scene);
   if (scene.bg.kind !== 'video') return null;
   const m = scene.media?.[scene.bg.media];
   if (!m || !m.text || !m.w || !m.h) return null;

@@ -309,9 +309,10 @@ function layoutIn(scene, area) {
 
 // ───── background (cached) ─────
 const bgCache = new Map();
-function bgKey(scene, scale) { const b = scene.bg; return [scene.template, scene.variant, scene.format, b.kind, b.color, b.asset, b.dim, scale, artReady(tplById(scene.template)) ? 1 : 0].join('|'); }
-function drawBackground(c, scene, scale) {
+function bgKey(scene, scale) { const b = scene.bg; return [scene.template, scene.variant, scene.format, b.kind, b.color, b.asset, b.dim, b.film, b.scene, scale, artReady(tplById(scene.template)) ? 1 : 0].join('|'); }
+function drawBackground(c, scene, scale, time, dur) {
   if (scene.bg.kind === 'video') return drawVideoBackground(c, scene);
+  if (scene.bg.kind === 'film') return drawFilmBackground(c, scene, time, dur); // drawn every frame
   const key = bgKey(scene, scale);
   let cv = bgCache.get(key);
   if (!cv) {
@@ -514,7 +515,7 @@ function resolveColors(scene) {
     el._contrast = worstContrast(lums, chosen, panel);
     el._bgLum = avg;
     // a whisper of shadow on busy photo backgrounds only
-    el._shadow = (scene.bg.kind === 'image' || scene.bg.kind === 'video') && !el.panel ? (relLum(hexToRgb(chosen)) > 0.5 ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.5)') : null;
+    el._shadow = (scene.bg.kind === 'image' || scene.bg.kind === 'video' || scene.bg.kind === 'film') && !el.panel ? (relLum(hexToRgb(chosen)) > 0.5 ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.5)') : null;
   }
 }
 
@@ -542,8 +543,8 @@ function renderScene(c, scene, opts = {}) {
   c.save();
   c.setTransform(scale, 0, 0, scale, 0, 0);
   c.clearRect(0, 0, W, H);
-  if (opts.zoom && opts.zoom !== 1) { c.save(); c.translate(W / 2, H / 2); c.scale(opts.zoom, opts.zoom); c.translate(-W / 2, -H / 2); drawBackground(c, scene, scale); c.restore(); }
-  else drawBackground(c, scene, scale);
+  if (opts.zoom && opts.zoom !== 1) { c.save(); c.translate(W / 2, H / 2); c.scale(opts.zoom, opts.zoom); c.translate(-W / 2, -H / 2); drawBackground(c, scene, scale, opts.time, opts.dur); c.restore(); }
+  else drawBackground(c, scene, scale, opts.time, opts.dur);
   if (opts.under) opts.under(c);
   // a soft panel behind the words where the picture is too busy to read on (set by the frame inspection)
   if (scene.panel && !opts.noPanel) drawTextPanel(c, scene);

@@ -102,3 +102,19 @@ Pilot (2 days): render mode + local renderer (Day 1); "Get HD video" order table
   or the page** (mouse or finger; tap-then-tap also works).
 - Tests (`npm test` §5): every item settles before it must be read, never moves words more than a few pixels while
   they are read, and draws through the same video code as the HD renderer.
+
+## 10. Cinematic films (background kind 'film')
+- `12i-film.js`: the film engine. A film is a story whose pages have `bg: { kind: 'film', film, scene, media? }`.
+  `drawFilmBackground(c, scene, u, pageDur)` draws the scene at time u: cached layers moved by a camera with parallax
+  (`filmLayer`, `filmCamAt`, `filmDepth`), light (`rays`, `filmGlow`, `filmDarkReveal`, `lightSweep`), particles
+  (`dust`, `petals`, `fireflies`), objects that move on their own (`chandelier`, `lantern`, doors), and transitions
+  drawn into the picture (`tin`/`tout`: warm bloom or dip to dark). `filmOnVideo()` runs a scene on one of the
+  existing painted videos (camera on the video, our light/particles over it); text areas are the video's own.
+- `12j-film-mughal.js`: **Royal Mughal Palace** (on painted videos: moonlit arch, royal doors, chandelier hall,
+  lantern courtyard, palace at night) and **Mughal Night Palace** (fully drawn). Creative concept and scene list at
+  the top of the file. Words come only from the person's details, through the same text rules, layout and checks.
+- Same pipeline as every design: Motion style "Cinematic Title" is chosen automatically; the HD worker renders it.
+  Tested as a real MP4 (`node worker/render.mjs --sample film_mughal_royal --story --out film.mp4`): 1080x1920
+  H.264 + AAC, every scene scored 100. Paid AI video was not used (owner's choice); scenes can later take Veo clips
+  as their video without code changes.
+- Two pages in a row on the same video: the page on screen keeps the video until it ends (`videoTargets`).

@@ -154,16 +154,16 @@ function drawFrame(c, plan, T, scale) {
   const u = T - sc.start;
   const { W, H } = FORMATS[plan.format];
   const p = scenePalette(sc.sub);
-  const still = sc.sub.motion === 'video'; // story pages: the background is the motion
+  const still = sc.sub.motion === 'video'; // story pages (videos and films): the background is the motion
   const zoom = still ? 1 : 1 + 0.035 * clamp(T / plan.total, 0, 1);
-  renderScene(c, sc.sub, { scale, zoom, time: u, only: plan._only, anim: animFor(sc, u), under: still || (sc.sub.objects || []).length ? null : (cx) => particles(cx, plan, T, p.line || p.accent || '#C9A45C', W, H) });
+  renderScene(c, sc.sub, { scale, zoom, time: u, dur: sc.dur, only: plan._only, anim: animFor(sc, u), under: still || (sc.sub.objects || []).length ? null : (cx) => particles(cx, plan, T, p.line || p.accent || '#C9A45C', W, H) });
   // pages with a different background cross-fade into the next one while the words fade out
   const nx = scs[i + 1], XF = FADE_OUT;
   const mediaOf = (s) => { const m = s.sub.media?.[s.sub.bg.media]; return m ? videoKey(m) : ''; };
   if (nx && u > sc.dur - XF && bgKey(nx.sub, 1) + mediaOf(nx) !== bgKey(sc.sub, 1) + mediaOf(sc)) {
     c.save(); c.setTransform(scale, 0, 0, scale, 0, 0); c.globalAlpha = easeInOut((u - (sc.dur - XF)) / XF);
     c.translate(W / 2, H / 2); c.scale(zoom, zoom); c.translate(-W / 2, -H / 2);
-    drawBackground(c, nx.sub, scale); c.restore();
+    drawBackground(c, nx.sub, scale, 0); c.restore();
   }
   // gentle fade from and to the plain background at the very start/end
   if (T < 0.5) { c.save(); c.setTransform(scale, 0, 0, scale, 0, 0); c.globalAlpha = 1 - T / 0.5; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.restore(); }
@@ -177,11 +177,12 @@ function videoTargets(plan, T) {
   const out = new Map();
   const scs = plan.scenes;
   let i = scs.findIndex((s) => T < s.start + s.dur); if (i < 0) i = scs.length - 1;
-  const add = (sc) => {
+  const add = (sc, next = false) => {
     const u = T - sc.start;
     for (const m of Object.values(sc.sub.media || {})) {
       if (m.kind !== 'video') continue;
       const key = videoKey(m), v = MEDIA.videos.get(key);
+      if (next && out.has(key)) continue; // the same video on the page on screen: that page keeps it until it ends
       const d = v && isFinite(v.duration) ? v.duration : 0;
       if (!d) continue;
       if (m.from != null) out.set(key, { t: clamp(m.from + Math.max(0, u), 0, d - 0.04), exact: true, waiting: u < 0 });
@@ -190,7 +191,7 @@ function videoTargets(plan, T) {
   };
   add(scs[i]);
   // the next page: fading in during the last moments, and waiting on its first frame for a little before that
-  if (scs[i + 1] && T - scs[i].start > scs[i].dur - FADE_OUT - 1.5) add(scs[i + 1]);
+  if (scs[i + 1] && T - scs[i].start > scs[i].dur - FADE_OUT - 1.5) add(scs[i + 1], true);
   return out;
 }
 /** HD render: seek every video to its exact frame and wait for it. */

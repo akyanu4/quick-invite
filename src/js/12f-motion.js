@@ -56,6 +56,7 @@ const MOTION_STYLES = {
   minimal_floral: { name: 'Minimal Floral', desc: 'Light and airy: letters appear one by one, a few drifting petals.', text: { default: 'elegant_fade', names: 'letter_reveal' }, hold: {}, out: 'fade', pic: 'bloom', loop: 'sway', objects: [['rose_petals', 'light']], onVideo: [['rose_petals', 'light']] },
   emerald_gold: { name: 'Emerald & Gold', desc: 'Rich and festive: light sweeps across gold names, glowing geometry.', text: { default: 'rise', names: 'light_sweep', venue: 'golden_reveal' }, hold: { names: 'shimmer' }, out: 'rise_out', pic: 'glow_in', loop: 'glow', objects: [['gold_particles', 'medium'], ['geometric', 'light']], onVideo: [['gold_particles', 'light']] },
   ivory_champagne: { name: 'Ivory & Champagne', desc: 'Soft and romantic: a warm glow, handwritten names, jasmine.', text: { default: 'soft_glow', names: 'signature' }, hold: { names: 'breathe' }, out: 'blur_out', pic: 'rise', loop: 'float', objects: [['bokeh', 'light'], ['jasmine', 'light']], onVideo: [] },
+  cinematic: { name: 'Cinematic Title', desc: 'Film titles: letters drift up, gold names revealed through light, words blur away between scenes.', text: { default: 'blur_words', pre: 'tracking_in', names: 'golden_reveal', heading: 'mask_reveal', date: 'fade_up_chars', time: 'fade_up_chars', venue: 'golden_reveal', address: 'fade_words' }, hold: { names: 'shimmer' }, out: 'blur_out', pic: 'blur', loop: 'none', objects: [], onVideo: [] },
   contemporary: { name: 'Contemporary Indian', desc: 'Lively but graceful: words step in, marigolds fall, doves fly past.', text: { default: 'slide_reveal', names: 'word_reveal', date: 'scale_fade' }, hold: { names: 'float' }, out: 'rise_out', pic: 'rise', loop: 'float', objects: [['marigold', 'light'], ['doves', 'light']], onVideo: [['marigold', 'light']] },
 };
 
@@ -63,6 +64,7 @@ const MOTION_STYLES = {
 function autoMotionStyle(scene) {
   const t = tplById(scene.template) || {};
   const words = `${t.id} ${t.name} ${t.style || ''} ${(t.tags || t.story?.tags || []).join(' ')} ${scene.event || ''}`.toLowerCase();
+  if (t.film) return 'cinematic';
   if (/nikah|islamic|crescent|noor|moon/.test(words)) return 'nikah';
   if (/emerald|peacock|lantern night/.test(words)) return 'emerald_gold';
   if (/mughal|jharokha|courtyard|palace arch|doors/.test(words)) return 'mughal';
@@ -93,7 +95,7 @@ const picLoop = (scene, el) => (PIC_LOOP[el.fxLoop] ? el.fxLoop : PIC_LOOP[scene
 function applyMotionStyle(page, id) {
   const st = MOTION_STYLES[id]; if (!st) return page;
   page.motionStyle = id; page.motionAuto = false; page.fx = null; page.fxOut = null; page.fxHold = null; page.picFx = null; page.picLoop = null;
-  const moving = page.bg && page.bg.kind === 'video';
+  const moving = page.bg && (page.bg.kind === 'video' || page.bg.kind === 'film');
   page.objects = (moving ? st.onVideo : st.objects).map(([oid, amount]) => ({ id: oid, amount }));
   return page;
 }

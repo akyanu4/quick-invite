@@ -43,11 +43,29 @@ function loadStories() {
       if (!COLLECTIONS.includes('Animated Stories')) COLLECTIONS.unshift('Animated Stories');
       // first in the gallery: the animated stories are the headline designs
       TEMPLATES.unshift(...d.stories.filter((s) => !TEMPLATES.some((t) => t.id === s.id)).map(storyTemplate));
+      // cinematic films (12i, 12j) come first of all
+      TEMPLATES.unshift(...FILM_STORIES.filter((s) => !TEMPLATES.some((t) => t.id === s.id)).map(filmTemplate));
       return d;
     })
     .catch(() => null);
 }
 STORIES.ready = loadStories();
+
+/** A film is a story whose backgrounds are drawn scenes; its thumbnail is a still from the hall. */
+function filmTemplate(s) {
+  const t = storyTemplate(s);
+  t.collection = 'Cinematic Films'; t.style = 'Cinematic film'; t.art = null; t.film = s.film;
+  t.paint = (c, W, H) => {
+    const sd = s.scenes.find((x) => x.id === 'couple') || s.scenes[0];
+    if (sd.video) { // films on painted videos: their poster frame
+      const im = artImage(`media/qi/posters/${sd.video.hd}.jpg`), f = artFit(W, H, 540, 960);
+      if (im.complete && im.naturalWidth) c.drawImage(im, f.x, f.y, f.w, f.h); else O.fillBg(c, W, H, '#2A1C18', '#120C0A');
+      return;
+    }
+    drawFilmBackground(c, { format: 'story', bg: { kind: 'film', film: s.film, scene: sd.scene || 'hall' }, dur: 6 }, 4);
+  };
+  return t;
+}
 
 const STORY_FLOOR = { pre: 36, time: 36, address: 36, note: 40, message: 40, date: 50, venue: 62, heading: 58, names: 100 };
 const isStory = (tid) => !!tplById(tid)?.story && tplById(tid).id === tid;
@@ -68,10 +86,16 @@ function storyPage(t, sd, fields, ev) {
   p.name = sd.id === 'events' ? fields.title || 'Event' : ({ bismillah: 'Bismillah', invite: 'Invitation', couple: 'The couple', groom: 'The groom', bride: 'The bride', save: 'Save the date', closing: 'Closing', dua: 'Dua' }[sd.id] || sd.id);
   p.story = { id: sd.id };
   const bgId = 'bg_' + sd.id;
-  p.media = {
-    [bgId]: { kind: 'video', src: 'lib:' + sd.bg.file, name: t.name, w: 540, h: 960, text: sd.area, textFull: sd.areaFull, tone: 'light', from: sd.bg.from, until: sd.bg.until, hd: sd.bg.hd },
-  };
-  p.bg = { kind: 'video', media: bgId, dim: 0, frame: false };
+  if (sd.film) { // a film scene: drawn, or on one of the existing painted videos
+    p.media = sd.video ? { [bgId]: { kind: 'video', src: 'lib:' + sd.video.file, name: t.name, w: 540, h: 960, text: sd.area, textFull: sd.areaFull, tone: 'light', from: sd.video.from, until: sd.video.until, hd: sd.video.hd } } : {};
+    p.bg = { kind: 'film', film: sd.film, scene: sd.scene, ...(sd.video ? { media: bgId } : {}) };
+  }
+  else {
+    p.media = {
+      [bgId]: { kind: 'video', src: 'lib:' + sd.bg.file, name: t.name, w: 540, h: 960, text: sd.area, textFull: sd.areaFull, tone: 'light', from: sd.bg.from, until: sd.bg.until, hd: sd.bg.hd },
+    };
+    p.bg = { kind: 'video', media: bgId, dim: 0, frame: false };
+  }
   p.dur = sd.dur; p.textDelay = sd.delay; p.reveal = sd.reveal; p.motion = 'video';
   if (sd.palette) p.palette = sd.palette;
   const els = [];
