@@ -117,6 +117,45 @@ try {
     want.forEach(([good, msg]) => (good ? ok(msg) : fail(msg)));
     await pg.close();
   }
+  // 5 ─ motion library: every effect settles, stays near its place, and draws on a real page
+  console.log('5. Motion library');
+  {
+    const pg = await browser.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(`${base}/index.html?render=1`); await pg.waitForFunction(() => window.QI_RENDER_READY);
+    const r = await pg.evaluate(async () => {
+      const bad = [];
+      const far = (an, lim = 50) => an && (Math.abs(an.dy || 0) > lim || Math.abs(an.dx || 0) > lim || (an.s && (an.s < 0.85 || an.s > 1.15)) || Math.abs(an.rot || 0) > 0.05);
+      for (const [id, f] of Object.entries(QI.TEXT_FX)) {
+        const el = { text: 'Ayesha Fatima', _L: { rtl: false } }, d = typeof f.dur === 'function' ? f.dur(el) : f.dur;
+        if (d > 3.3) bad.push(`text ${id}: ${d}s is too long to wait for`);
+        for (let k = 0; k <= 10; k++) if (far(f.anim(k / 10, (k / 10) * d, el))) bad.push(`text ${id} moves too far at ${k * 10}%`);
+        const end = f.anim(1, d + 0.05, el);
+        if ((end.a ?? 1) < 0.99 || end.mask || end.clip || end.dissolve != null || (end.blur || 0) > 0.3 || Math.abs(end.dy || 0) > 4 || Math.abs((end.s || 1) - 1) > 0.01) bad.push(`text ${id} not settled when it should be read`);
+      }
+      for (const [id, f] of Object.entries(QI.HOLD_FX)) for (let t = 0; t < 12; t += 0.37) { const an = f.anim(t); if (far(an, 5) || (an && an.a != null && an.a < 1)) { bad.push(`hold ${id} moves the words while they are read`); break; } }
+      for (const [id, f] of Object.entries(QI.EXIT_FX)) for (let k = 0; k <= 10; k++) if (far(f.anim(k / 10), 30)) bad.push(`exit ${id} moves too far`);
+      for (const [id, f] of Object.entries(QI.PIC_FX)) { const end = f.anim(1, f.dur); if ((end.a ?? 1) < 0.99 || Math.abs(end.dy || 0) > 1 || Math.abs((end.s || 1) - 1) > 0.01 || (end.blur || 0) > 0.3 || (end.clip && end.clip.p < 0.99)) bad.push(`picture ${id} not settled`); }
+      for (const [id, f] of Object.entries(QI.PIC_LOOP)) for (let t = 0; t < 12; t += 0.41) if (far(f.anim(t), 8)) { bad.push(`picture loop ${id} moves too much`); break; }
+      // every library item on a real page, through the same video code as the HD renderer
+      const cv = document.createElement('canvas'); cv.width = 216; cv.height = 384;
+      for (const item of QI.motionCatalog()) {
+        try {
+          const p = QI.makeScene('wedding', 'royal_nizami', 'story');
+          QI.mlApply(item, [p]); if (item.kind === 'style') QI.applyMotionStyle(p, item.id);
+          const plan = QI.buildProjectPlan([p, JSON.parse(JSON.stringify(p))], 'reveal', 1);
+          for (const T of [0.3, 1, 2.2, plan.scenes[0].lastIn + 0.5, plan.scenes[0].dur - 0.4, plan.scenes[0].dur + 0.6]) QI.drawFrame(cv.getContext('2d'), plan, T, 0.2);
+        } catch (e) { bad.push(`${item.kind} ${item.id}: ${e.message}`); }
+      }
+      // every design gets a style of its own without anyone choosing
+      const styles = new Set(QI.TEMPLATES.map((t) => QI.autoMotionStyle({ template: t.id, event: 'wedding' })));
+      return { bad, n: QI.motionCatalog().length, styles: styles.size };
+    });
+    r.bad.forEach((b) => fail(b));
+    if (!r.bad.length) ok(`${r.n} library items settle in time, stay in place and draw on a real page`);
+    r.styles >= 6 ? ok(`designs get ${r.styles} different motion styles automatically`) : fail(`only ${r.styles} motion styles chosen automatically`);
+    errs.forEach((e) => fail('page error: ' + e));
+    await pg.close();
+  }
 } finally {
   await browser.close(); server.kill();
 }

@@ -600,12 +600,33 @@ function tabMotion(body) {
   $('button', pv).onclick = play;
   setTimeout(play, 60);
 
+  dragTiles(body);
+
+  // motion style: a designer's set of entrances, emphasis, exits, picture and page animations
+  if (!line) {
+    const auto = autoMotionStyle(s), curSt = s.motionStyle || auto;
+    body.appendChild(h(`<h3>Motion style</h3>`));
+    body.appendChild(h(`<p class="note">${s.motionAuto || !s.motionStyle ? `Chosen for this design: <b>${esc(MOTION_STYLES[auto].name)}</b>. ` : ''}A style sets how the words arrive and leave, how the names stay alive, and the animations on the page. <a href="#motion">See them all playing</a>.</p>`));
+    const mg = h(`<div class="ms-grid"></div>`);
+    for (const [id, st] of Object.entries(MOTION_STYLES)) {
+      const b = h(`<button class="${curSt === id ? 'on' : ''}"><b>${esc(st.name)}</b>${esc(st.desc.split(':')[0])}</button>`);
+      b.onclick = () => { applyMotionStyle(s, id); refresh(); renderTab(); };
+      mg.appendChild(b);
+    }
+    body.appendChild(mg);
+    if (S.pages.length > 1) {
+      const all = h(`<button class="btn block">Use “${esc(MOTION_STYLES[curSt].name)}” on every page</button>`);
+      all.onclick = () => { for (const pg of S.pages) applyMotionStyle(pg, curSt); refresh(); renderTab(); toast('Motion style set on every page.'); };
+      body.appendChild(all);
+    }
+  }
+
   // text effect for the page (or for the selected line)
   const cur = line ? line.fx || '' : s.fx || '';
   body.appendChild(h(`<h3>${line ? 'Effect for the selected line' : 'Text effect for this page'}</h3>`));
   if (line) body.appendChild(h(`<p class="note">“${esc(line.text.split('\n')[0].slice(0, 40))}” · pick “Same as page” to follow the page.</p>`));
   const g = h(`<div class="fx-grid"></div>`);
-  const opts = [['', line ? 'Same as page' : 'Gentle Rise (default)'], ...Object.entries(TEXT_FX).filter(([id]) => line || id !== 'rise').map(([id, f]) => [id, f.name])];
+  const opts = [['', line ? 'Same as page' : 'From the style'], ...Object.entries(TEXT_FX).map(([id, f]) => [id, f.name])];
   for (const [id, name] of opts) {
     const b = h(`<button class="${cur === id ? 'on' : ''}">${esc(name)}</button>`);
     b.onclick = () => { if (line) line.fx = id || null; else s.fx = id || null; refresh(); renderTab(); };
@@ -619,6 +640,27 @@ function tabMotion(body) {
   }
   if (!line) body.appendChild(h(`<p class="note">Select a line on the card to give it its own effect, for example Signature Writing on the names.</p>`));
 
+  // while it is read, and how the words leave
+  const pick = (title, note, lib, cur, set) => {
+    body.appendChild(h(`<h3>${title}</h3>`)); if (note) body.appendChild(h(`<p class="note">${note}</p>`));
+    const gg = h(`<div class="fx-grid"></div>`);
+    for (const [id, f] of [['', 'From the style'], ...Object.entries(lib).map(([k, v]) => [k, v.name])]) {
+      const b = h(`<button class="${(cur || '') === id ? 'on' : ''}">${esc(f)}</button>`);
+      b.onclick = () => { set(id || null); s.motionAuto = false; refresh(); renderTab(); };
+      gg.appendChild(b);
+    }
+    body.appendChild(gg);
+  };
+  if (line) pick('While it is read', 'A quiet movement after the line has arrived. Keep it to the names.', HOLD_FX, line.fxHold, (v) => { line.fxHold = v; });
+  else {
+    pick('While it is read', 'For the whole page. Styles use this on the names only.', HOLD_FX, s.fxHold, (v) => { s.fxHold = v; });
+    pick('How the words leave', 'Before the next page starts. The last page stays.', EXIT_FX, s.fxOut, (v) => { s.fxOut = v; });
+    if (s.elements.some((e) => e.type === 'media' || (e.type === 'decor' && e.inFlow))) {
+      pick('Pictures arrive', 'Calligraphy, illustrations, photos and dividers.', PIC_FX, s.picFx, (v) => { s.picFx = v; });
+      pick('Pictures after they arrive', '', PIC_LOOP, s.picLoop, (v) => { s.picLoop = v; });
+    }
+  }
+
   // object animations
   body.appendChild(h(`<h3>Animations on the page</h3>`));
   body.appendChild(h(`<p class="note">Up to 3. They move behind your words; curtains open before the text appears.</p>`));
@@ -631,7 +673,7 @@ function tabMotion(body) {
       if (on) s.objects = s.objects.filter((x) => x.id !== id);
       else if (s.objects.length >= 3) { toast('Up to 3 animations on a page. Remove one first.'); return; }
       else s.objects.push({ id, amount: 'medium' });
-      refresh(); renderTab();
+      s.motionAuto = false; refresh(); renderTab();
     };
     og.appendChild(b);
   }

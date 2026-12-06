@@ -394,7 +394,12 @@ function drawText(c, scene, el) {
   }
   const stroke = !!c.__fxStroke;
   if (stroke) { c.strokeStyle = col; c.lineJoin = 'round'; }
+  // Adobe-style animators (12d): each letter or word with its own fade, offset, turn, size and blur
+  const fc = c.__fxChars;
+  const nChars = fc ? L.lines.reduce((a, ln) => a + (ln.parts ? 0 : [...ln.text].filter((ch) => ch.trim()).length), 0) : 0;
+  const nWords = fc ? L.lines.reduce((a, ln) => a + (ln.parts ? 0 : ln.text.split(/\s+/).filter(Boolean).length), 0) : 0;
   const pass = (fill, ox, oy) => {
+    let gi = 0, gw = 0;
     for (const ln of L.lines) {
       if (ln.parts) { // date block: several runs of type and two hairline rules
         for (const pt of ln.parts) {
@@ -405,6 +410,28 @@ function drawText(c, scene, el) {
         continue;
       }
       setFont(c, ln.conn ? connFont(scene) : L.fam, ln.conn ? 400 : L.weight, ln.size, L.ls, L.rtl);
+      if (fc && !stroke) {
+        if (L.rtl || ln.conn) { c.save(); c.globalAlpha *= fc.fallbackA; c.fillText(ln.text, ln.x + ln.left + ox, b.y + L.padTop + ln.top + ln.base + oy); c.restore(); continue; } // joined scripts are never cut apart
+        const chars = [...ln.text], y0 = b.y + L.padTop + ln.top + ln.base + oy, x0 = ln.x + ln.left + ox;
+        const nl = chars.filter((ch) => ch.trim()).length; let prefix = '', j = 0, inWord = false;
+        for (const ch of chars) {
+          const cx = x0 + c.measureText(prefix).width; prefix += ch;
+          if (!ch.trim()) { if (inWord) gw++; inWord = false; continue; }
+          inWord = true;
+          const t = fc.fn({ i: gi, n: nChars, w: gw, nw: nWords, j, nl });
+          gi++; j++;
+          if (!t || t.a <= 0.003) continue;
+          const cw = c.measureText(ch).width, mid = ln.size * 0.32;
+          c.save(); c.globalAlpha *= t.a ?? 1;
+          c.translate(cx + cw / 2 + (t.dx || 0), y0 - mid + (t.dy || 0));
+          if (t.rot) c.rotate(t.rot);
+          if (t.s != null && t.s !== 1) c.scale(t.s, t.s);
+          if (t.blur > 0.3) c.filter = `blur(${(t.blur * k).toFixed(2)}px)`;
+          c.fillText(ch, -cw / 2, mid); c.restore();
+        }
+        if (inWord) gw++;
+        continue;
+      }
       if (stroke) { c.lineWidth = Math.max(1, ln.size * 0.014); c.strokeText(ln.text, ln.x + ln.left + ox, b.y + L.padTop + ln.top + ln.base + oy); }
       else c.fillText(ln.text, ln.x + ln.left + ox, b.y + L.padTop + ln.top + ln.base + oy);
     }
@@ -531,6 +558,8 @@ function renderScene(c, scene, opts = {}) {
       c.globalAlpha = an.a; c.translate(an.dx || 0, an.dy || 0);
       if (an.blur > 0.3) c.filter = `blur(${(an.blur * scale).toFixed(2)}px)`;
       const i = el._ink || el._box;
+      if (an.rot) { const cx = i.x + i.w / 2, cy = i.y + i.h / 2; c.translate(cx, cy); c.rotate(an.rot); c.translate(-cx, -cy); }
+      if (an.glow && el.type !== 'text') { c.shadowColor = an.glow.color || 'rgba(232,196,106,0.8)'; c.shadowBlur = an.glow.s * scale; }
       if ((an.s && an.s !== 1) || (an.sy && an.sy !== 1)) { const cx = i.x + i.w / 2, cy = i.y + i.h / 2; c.translate(cx, cy); c.scale(an.s || 1, (an.s || 1) * (an.sy || 1)); c.translate(-cx, -cy); }
       if (an.clip) {
         const pad = 14, w = i.w + pad * 2, h = i.h + pad * 2;
@@ -542,7 +571,7 @@ function renderScene(c, scene, opts = {}) {
     }
     if (el.type === 'text') {
       if (an && (an.mask || an.sweep != null || an.dissolve != null)) drawTextFx(c, scene, el, an);
-      else { c.__fxGlow = an && an.glow; c.__fxEmboss = an && an.emboss; drawText(c, scene, el); c.__fxGlow = null; c.__fxEmboss = 0; }
+      else { c.__fxGlow = an && an.glow; c.__fxEmboss = an && an.emboss; c.__fxChars = an && an.chars; drawText(c, scene, el); c.__fxGlow = null; c.__fxEmboss = 0; c.__fxChars = null; }
       if (an && an.sparkle != null) drawSparkles(c, el, an.sparkle, (el._bgLum ?? 0.5) > 0.5 ? '#C99A3C' : '#FFF1C4'); // gold on light cards, pale on dark
     } else drawNonText(c, scene, el, el._box);
     c.restore();

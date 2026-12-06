@@ -16,12 +16,12 @@ const TEXT_FX = {
   signature: { name: 'Signature Writing', dur: (el) => clamp(charCount(el) * 0.085, 1.4, 3.2), anim: (p) => ({ a: Math.min(1, p * 6), mask: p < 1 ? { p: easeInOut(p), soft: 0.14 } : null, glow: { color: null, s: 5 } }) },
   light_sweep: { name: 'Light Sweep', dur: 2.4, anim: (p) => ({ a: easeOut(Math.min(1, p / 0.42)), sweep: p > 0.32 && p < 1 ? (p - 0.32) / 0.68 : null }) },
   blur: { name: 'Blur Reveal', dur: 1.1, anim: (p) => { const e = easeOut(p); return { a: e, dy: (1 - e) * 9, blur: (1 - e) * 14 }; } },
-  mask_reveal: { name: 'Mask Reveal', dur: 1.3, anim: (p) => { const e = easeOut(p); return { a: Math.min(1, p * 3), clip: { kind: 'rise', p: e } }; } },
+  mask_reveal: { name: 'Mask Reveal', dur: 1.3, anim: (p) => { const e = easeOut(p); return { a: Math.min(1, p * 3), clip: p < 1 ? { kind: 'rise', p: e } : null }; } },
   glow_pulse: { name: 'Glow Pulse', dur: 1.2, anim: (p, t) => { const e = easeOut(p); return { a: e, glow: { color: null, s: (6 + 7 * (0.5 + 0.5 * Math.sin(t * 2.1))) * e } }; } },
   flip3d: { name: '3D Flip', dur: 1.3, anim: (p) => { const e = easeOut(p); return { a: Math.min(1, p * 2.2), sy: Math.max(0.03, e) }; } },
   stroke_draw: { name: 'Stroke Draw', dur: (el) => clamp(charCount(el) * 0.07, 1.6, 3), anim: (p) => (p < 1 ? { a: 1, mask: { p: Math.min(1, p / 0.6), soft: 0.08, stroke: true }, fillA: easeInOut(clamp((p - 0.6) / 0.4, 0, 1)) } : { a: 1 }) },
   dissolve: { name: 'Dissolve', dur: 1.7, anim: (p) => (p < 1 ? { a: 1, dissolve: easeInOut(p) } : { a: 1 }) },
-  curtain_reveal: { name: 'Curtain Reveal', dur: 1.4, anim: (p) => { const e = easeInOut(p); return { a: Math.min(1, p * 3), clip: { kind: 'center', p: e } }; } },
+  curtain_reveal: { name: 'Curtain Reveal', dur: 1.4, anim: (p) => { const e = easeInOut(p); return { a: Math.min(1, p * 3), clip: p < 1 ? { kind: 'center', p: e } : null }; } },
   floating: { name: 'Floating Text', dur: 1.3, anim: (p, t) => { const e = easeOut(p); return { a: e, dy: (1 - e) * 14 + Math.sin(t * 1.05) * 3.5 * Math.min(1, t / 1.3) }; } },
   gold_emboss: { name: 'Gold Emboss', dur: 1.4, anim: (p) => { const e = easeOut(p); return { a: e, dy: (1 - e) * 8, emboss: e }; } },
   word_reveal: { name: 'Word Reveal', dur: (el) => clamp(wordCount(el) * 0.3, 0.9, 3), anim: (p) => ({ a: Math.min(1, p * 5), mask: p < 1 ? { p, soft: 0.015, words: true } : null }) },
@@ -30,10 +30,46 @@ const TEXT_FX = {
   sparkle_reveal: { name: 'Sparkle Reveal', dur: 1.5, anim: (p, t) => { const e = easeOut(p); return { a: e, dy: (1 - e) * 8, sparkle: t < 3.2 ? t : null }; } },
   soft_glow: { name: 'Soft Glow', dur: 1.5, anim: (p) => { const e = easeOut(p); return { a: e, dy: (1 - e) * 8, glow: { color: null, s: 13 * e } }; } },
 };
+// ── Adobe-style animators: letters or words arrive one after another, each with its own motion ──
+// order: who goes first; win: how much of the run one letter takes (small = crisp sequence); each(e, info) → letter.
+const hash01 = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+function animator(spec) {
+  return (p, t, el) => {
+    if (p >= 1) return { a: 1 }; // finished: the line is drawn whole again (exact kerning, ready to read)
+    const win = spec.win ?? 0.35;
+    return { a: 1, chars: { fallbackA: easeOut(p), fn(info) {
+      const by = spec.words ? [info.w, info.nw] : [info.i, info.n];
+      let ord = by[1] > 1 ? by[0] / (by[1] - 1) : 0;
+      if (spec.order === 'random') ord = hash01(by[0] + 7);
+      if (spec.order === 'center') ord = info.nl > 1 ? Math.abs(info.j - (info.nl - 1) / 2) / ((info.nl - 1) / 2) : 0;
+      if (spec.order === 'all') ord = 0;
+      const q = spec.order === 'all' ? p : clamp((p - ord * (1 - win)) / win, 0, 1);
+      return spec.each(q, info);
+    } } };
+  };
+}
+const charDur = (base, per, max = 3) => (el) => clamp(base + charCount(el) * per, 1.1, max);
+Object.assign(TEXT_FX, {
+  fade_up_chars: { name: 'Fade Up Characters', adobe: true, dur: charDur(0.7, 0.04), anim: animator({ each: (q) => { const e = easeOut(q); return { a: e, dy: (1 - e) * 20 }; } }) },
+  typewriter: { name: 'Typewriter', adobe: true, dur: charDur(0.5, 0.06, 3.2), anim: animator({ win: 0.02, each: (q) => ({ a: q > 0 ? 1 : 0 }) }) },
+  blur_chars: { name: 'Blur by Character', adobe: true, dur: charDur(0.8, 0.04), anim: animator({ win: 0.45, each: (q) => { const e = easeOut(q); return { a: e, blur: (1 - e) * 10 }; } }) },
+  drop_chars: { name: 'Drop In Characters', adobe: true, dur: charDur(0.8, 0.04), anim: animator({ each: (q) => { const e = easeOut(q); return { a: Math.min(1, q * 2.5), dy: -(1 - e) * 46 }; } }) },
+  scale_chars: { name: 'Scale Up Characters', adobe: true, dur: charDur(0.8, 0.035), anim: animator({ each: (q) => { const e = easeOut(q); return { a: Math.min(1, q * 2), s: 0.35 + 0.65 * e }; } }) },
+  rotate_chars: { name: 'Rotate In Characters', adobe: true, dur: charDur(0.8, 0.04), anim: animator({ each: (q) => { const e = easeOut(q); return { a: e, rot: -(1 - e) * 0.55, dy: (1 - e) * 12 }; } }) },
+  random_fade: { name: 'Random Fade Up', adobe: true, dur: charDur(1, 0.03), anim: animator({ order: 'random', win: 0.3, each: (q) => { const e = easeOut(q); return { a: e, dy: (1 - e) * 10 }; } }) },
+  raining: { name: 'Raining Characters', adobe: true, dur: charDur(1, 0.035), anim: animator({ order: 'random', win: 0.4, each: (q) => { const e = easeOut(q); return { a: Math.min(1, q * 2), dy: -(1 - e) * 70 }; } }) },
+  center_out: { name: 'Fade from Centre', adobe: true, dur: charDur(0.9, 0.03), anim: animator({ order: 'center', win: 0.45, each: (q) => { const e = easeOut(q); return { a: e, s: 0.8 + 0.2 * e }; } }) },
+  tracking_in: { name: 'Tracking In', adobe: true, dur: 1.8, anim: animator({ order: 'all', each: (q, f) => { const e = easeInOut(q); return { a: Math.min(1, q * 1.8), dx: (f.j - (f.nl - 1) / 2) * (1 - e) * 16 }; } }) },
+  fade_words: { name: 'Fade In by Word', adobe: true, dur: (el) => clamp(0.8 + wordCount(el) * 0.22, 1.1, 3), anim: animator({ words: true, win: 0.45, each: (q) => ({ a: easeInOut(q) }) }) },
+  slide_up_words: { name: 'Slide Up by Word', adobe: true, dur: (el) => clamp(0.8 + wordCount(el) * 0.22, 1.1, 3), anim: animator({ words: true, win: 0.4, each: (q) => { const e = easeOut(q); return { a: e, dy: (1 - e) * 30 }; } }) },
+  blur_words: { name: 'Blur by Word', adobe: true, dur: (el) => clamp(0.8 + wordCount(el) * 0.22, 1.1, 3), anim: animator({ words: true, win: 0.45, each: (q) => { const e = easeOut(q); return { a: e, blur: (1 - e) * 12, s: 1.06 - 0.06 * e }; } }) },
+  wave_in: { name: 'Wave In', adobe: true, dur: charDur(0.9, 0.04), anim: animator({ win: 0.3, each: (q) => { const e = easeOut(q); return { a: Math.min(1, q * 2), dy: (1 - e) * 26 - Math.sin(e * Math.PI) * 5 }; } }) },
+});
+
 const charCount = (el) => (el && el.text ? el.text.replace(/\s+/g, '').length : 10);
 const wordCount = (el) => (el && el.text ? el.text.split(/\s+/).filter(Boolean).length : 3);
 function fxOf(scene, el) {
-  const id = (el && el.fx) || scene.fx || (scene.reveal === 'blur' ? 'blur' : FX_DEFAULT);
+  const id = (el && el.fx) || scene.fx || styleFx(scene, el) || (scene.reveal === 'blur' ? 'blur' : FX_DEFAULT);
   return TEXT_FX[id] ? id : FX_DEFAULT;
 }
 const fxDur = (id, el) => { const d = TEXT_FX[id].dur; return typeof d === 'function' ? d(el) : d; };
@@ -271,6 +307,71 @@ const OBJ_FX = {
 };
 
 /** Draws a page's object animations: the layer under the words ('under') or over everything ('over'). */
+// more page animations for the motion library (12f): each stays at the edges or behind the words, moves slowly
+Object.assign(OBJ_FX, {
+  marigold: { name: 'Falling marigolds', draw(c, e) {
+    const R = rng(e.seed + 11), n = Math.round(10 * e.amount);
+    for (let i = 0; i < n; i++) {
+      // marigolds fall near the sides, so the middle (where the words are) stays clear
+      const side = i % 2 ? R() * 0.22 : 0.78 + R() * 0.22, x0 = side * e.W, sp = 45 + R() * 45, ph = R(), r = 15 + R() * 10;
+      const y = ((ph * (e.H + 120) + e.u * sp) % (e.H + 120)) - 60, x = x0 + Math.sin(e.u * 0.7 + ph * 8) * 22;
+      c.save(); c.translate(x, y); c.rotate(e.u * (0.5 + R() * 0.5) + ph * 6); c.globalAlpha *= 0.95;
+      for (let k = 0; k < 3; k++) { // three rings of ruffled petals
+        const rr = r * (1 - k * 0.28), col = ['#E8892A', '#F2A33A', '#FBC04E'][k];
+        c.fillStyle = col; c.beginPath();
+        for (let j = 0; j <= 24; j++) { const ang = (j / 24) * Math.PI * 2, w = rr * (0.85 + 0.15 * Math.sin(j * 3 + k)); c.lineTo(Math.cos(ang) * w, Math.sin(ang) * w); }
+        c.fill();
+      }
+      c.restore();
+    }
+  } },
+  doves: { name: 'Doves flying', draw(c, e) {
+    const n = Math.max(1, Math.round(3 * e.amount)), col = e.light ? 'rgba(255,255,255,0.95)' : 'rgba(250,246,236,0.95)', edge = e.light ? 'rgba(120,110,100,0.35)' : 'rgba(0,0,0,0.25)';
+    for (let i = 0; i < n; i++) {
+      const per = 14 + i * 3, k = ((e.u + i * 4.3) % per) / per; // each dove crosses the top of the page, then returns later
+      const x = -80 + k * (e.W + 160), y = e.H * (0.07 + i * 0.045) + Math.sin(k * Math.PI * 2) * 22, s = e.W * (0.032 - i * 0.004);
+      const flap = Math.sin(e.u * 7 + i * 2);
+      c.save(); c.translate(x, y); c.globalAlpha *= Math.min(1, e.u / 1) * Math.min(1, Math.sin(k * Math.PI) * 3);
+      c.fillStyle = col; c.strokeStyle = edge; c.lineWidth = 1.2;
+      c.beginPath(); c.ellipse(0, 0, s * 1.1, s * 0.42, -0.1, 0, Math.PI * 2); c.fill(); c.stroke(); // body
+      c.beginPath(); c.arc(s * 1.05, -s * 0.18, s * 0.3, 0, Math.PI * 2); c.fill(); c.stroke(); // head
+      for (const side of [-1, 1]) { // wings, beating
+        c.beginPath(); c.moveTo(-s * 0.2, -s * 0.1);
+        c.quadraticCurveTo(-s * 0.5, -s * (0.6 + 1.4 * flap * side * 0.5 + 0.6), -s * 1.4, -s * (0.4 + flap * side * 0.9));
+        c.quadraticCurveTo(-s * 0.6, -s * 0.1, s * 0.3, -s * 0.05); c.fill(); c.stroke();
+      }
+      c.beginPath(); c.moveTo(-s * 1, 0); c.lineTo(-s * 1.7, -s * 0.25); c.lineTo(-s * 1.65, s * 0.2); c.closePath(); c.fill(); // tail
+      c.restore();
+    }
+  } },
+  diyas: { name: 'Glowing diyas', draw(c, e) {
+    const xs = [0.12, 0.3, 0.7, 0.88].slice(0, Math.max(2, Math.round(4 * Math.min(1, e.amount)))), y = e.H * 0.955, s = e.W * 0.045;
+    xs.forEach((fx, i) => {
+      const x = e.W * fx, fl = 0.85 + 0.15 * Math.sin(e.u * 9 + i * 2.3) * Math.sin(e.u * 5.3 + i);
+      c.save(); c.globalAlpha *= Math.min(1, e.u / 1);
+      const g = c.createRadialGradient(x, y - s * 1.2, 0, x, y - s * 1.2, s * 4); g.addColorStop(0, `rgba(255,190,90,${0.38 * fl})`); g.addColorStop(1, 'rgba(255,190,90,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(x, y - s * 1.2, s * 4, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#9C5A2C'; c.beginPath(); c.ellipse(x, y, s * 1.2, s * 0.45, 0, 0, Math.PI); c.fill(); // clay lamp
+      c.fillStyle = '#C47A3E'; c.beginPath(); c.ellipse(x, y, s * 1.2, s * 0.18, 0, 0, Math.PI * 2); c.fill();
+      const fg = c.createLinearGradient(x, y - s * 1.6 * fl, x, y); fg.addColorStop(0, '#FFF6C8'); fg.addColorStop(0.5, '#FFC24A'); fg.addColorStop(1, '#E8641E');
+      c.fillStyle = fg; c.beginPath(); c.moveTo(x, y - s * 1.6 * fl); c.quadraticCurveTo(x + s * 0.42, y - s * 0.5, x, y - s * 0.12); c.quadraticCurveTo(x - s * 0.42, y - s * 0.5, x, y - s * 1.6 * fl); c.fill();
+      c.restore();
+    });
+  } },
+  butterflies: { name: 'Butterflies', draw(c, e) {
+    const R = rng(e.seed + 13), n = Math.max(1, Math.round(3 * e.amount)), cols = ['#E8A6B8', '#B9C8F0', '#F2CF7A'];
+    for (let i = 0; i < n; i++) {
+      const side = i % 2 ? 0.12 : 0.88, bx = e.W * side, by = e.H * (0.25 + R() * 0.55), ph = R() * 6;
+      const x = bx + Math.sin(e.u * 0.5 + ph) * e.W * 0.07, y = by + Math.sin(e.u * 0.8 + ph * 2) * e.H * 0.04, s = e.W * 0.026, f = Math.abs(Math.sin(e.u * 6 + ph));
+      c.save(); c.translate(x, y); c.rotate(Math.sin(e.u * 0.5 + ph) * 0.3); c.globalAlpha *= 0.9 * Math.min(1, e.u / 1);
+      c.fillStyle = cols[i % 3];
+      for (const sd of [-1, 1]) { c.save(); c.scale(sd * (0.25 + 0.75 * f), 1); c.beginPath(); c.ellipse(s * 0.75, -s * 0.4, s * 0.8, s * 0.55, -0.5, 0, Math.PI * 2); c.ellipse(s * 0.55, s * 0.45, s * 0.5, s * 0.38, 0.5, 0, Math.PI * 2); c.fill(); c.restore(); }
+      c.fillStyle = 'rgba(60,40,40,0.7)'; c.fillRect(-s * 0.07, -s * 0.7, s * 0.14, s * 1.4);
+      c.restore();
+    }
+  } },
+});
+
 function drawObjects(c, scene, u, layer) {
   const list = (scene.objects || []).filter((o) => OBJ_FX[o.id] && !!OBJ_FX[o.id].over === (layer === 'over'));
   if (!list.length) return;
@@ -278,11 +379,27 @@ function drawObjects(c, scene, u, layer) {
   const p = scenePalette(scene);
   const lums = scene.elements.filter((e) => e.type === 'text' && e._bgLum != null).map((e) => e._bgLum);
   const light = lums.length ? lums.reduce((a, b) => a + b, 0) / lums.length > 0.5 : relLum(hexToRgb(p.bg || '#ffffff')) > 0.5;
+  // animations behind the words keep clear of them: drawn on their own layer, with a soft hole where the text is
+  const ink = layer === 'under' ? scene.elements.filter((e) => e.type === 'text' && !e.hidden && e._ink && e.text.trim()).map((e) => e._ink) : [];
+  const target = ink.length ? fxObjLayer(c) : null, x = target ? target.getContext('2d') : c;
+  if (target) { const m = c.getTransform(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, target.width, target.height); x.setTransform(m); x.globalAlpha = c.globalAlpha; }
   for (const o of list) {
-    c.save();
-    OBJ_FX[o.id].draw(c, { W, H, u: Math.max(0, u), p, light, amount: AMOUNTS[o.amount] || 1, seed: 31 + (o.seed || 0) });
-    c.restore();
+    x.save();
+    OBJ_FX[o.id].draw(x, { W, H, u: Math.max(0, u), p, light, amount: AMOUNTS[o.amount] || 1, seed: 31 + (o.seed || 0) });
+    x.restore();
   }
+  if (target) {
+    x.save(); x.globalCompositeOperation = 'destination-out'; x.filter = `blur(${Math.round(28 * c.getTransform().a)}px)`; x.fillStyle = '#000';
+    for (const i of ink) x.fillRect(i.x - 26, i.y - 18, i.w + 52, i.h + 36);
+    x.restore();
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.drawImage(target, 0, 0); c.restore();
+  }
+}
+const FX_OBJ = new Map();
+function fxObjLayer(c) {
+  const k = `${c.canvas.width}x${c.canvas.height}`;
+  if (!FX_OBJ.has(k)) { const cv = document.createElement('canvas'); cv.width = c.canvas.width; cv.height = c.canvas.height; FX_OBJ.set(k, cv); }
+  return FX_OBJ.get(k);
 }
 /** Extra wait before the words when an object needs the stage first (curtains opening). */
 const objectsHold = (scene) => Math.max(0, ...(scene.objects || []).map((o) => (OBJ_FX[o.id] && OBJ_FX[o.id].holdText) || 0));

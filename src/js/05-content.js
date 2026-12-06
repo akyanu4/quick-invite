@@ -167,6 +167,7 @@ function applyTemplate(scene, templateId, variant = 0) {
   if (scene.bg.kind !== 'image') scene.bg.kind = 'template';
   for (const el of scene.elements) if (el.type === 'text') { el.font = null; el.color = 'auto'; el.align = 'auto'; el.auto = true; el.panel = false; styleForTemplate(el, templateId); }
     else { el.color = 'auto'; if (el.type === 'decor' && el.inFlow) el.auto = true; }
+  if (scene.motionAuto) autoMotion(scene); // a style picked for the old design follows the new one
 }
 
 function sceneTitle(scene) {

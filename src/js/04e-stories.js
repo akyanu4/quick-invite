@@ -17,7 +17,7 @@ function storyTemplate(s) {
     id: s.id, name: s.name, collection: 'Animated Stories', style: 'Animated story', status: STORY_REVIEW.has(s.source) ? 'review' : 'live', premium: true,
     layout: `${s.scenes.length - 1 + (s.events ? 1 : 0)}+ animated scenes, one per event`, story: s, formats: ['story'],
     events: ['wedding', 'nikah', 'walima', 'engagement'], colors: ['ivory', 'gold'], blurb: s.description,
-    fonts: s.fonts, art: 'media/' + s.poster,
+    fonts: s.fonts, art: 'media/' + s.poster, tags: s.tags || [],
     variants: [{ name: 'Original', p: {} }],
     p: { bg: '#1C1712', bg2: '#120E0B', panel: '#EDE3D9', light: '#FFFFFF', dark: '#151510', ...s.palette },
     // sizes at 1080 px wide; a phone shows the video about a third of that, so 34 px reads like 12 px on screen
@@ -137,7 +137,7 @@ function storyPage(t, sd, fields, ev) {
   }
   els.unshift(...under); // drawn first, under the words
   p.elements = els;
-  return tidyStoryPage(p);
+  return autoMotion(tidyStoryPage(p));
 }
 
 function storyEventDef(t, title) {

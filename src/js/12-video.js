@@ -113,19 +113,24 @@ function animFor(sc, u) {
   return (el) => {
     const s = sc.t0.get(el.id);
     if (s == null) return { a: 1, dy: 0 };
-    const outStart = sc.dur - FADE_OUT;
-    const out = !sc.isLast && u > outStart ? 1 - easeInOut((u - outStart) / FADE_OUT) : 1;
-    if (el.type === 'text') { // the page's (or the line's own) text effect from the effects library
-      const id = fxOf(sc.sub, el), t = u - s;
-      const an = TEXT_FX[id].anim(clamp(t / fxDur(id, el), 0, 1), Math.max(0, t), el);
-      an.a = (an.a ?? 1) * (t < 0 ? 0 : 1) * out;
+    const outStart = sc.dur - FADE_OUT, t = u - s;
+    // the exit from the motion library (the whole page leaves together; the last page stays)
+    const ex = !sc.isLast && u > outStart ? EXIT_FX[exitFx(sc.sub)].anim(easeInOut(clamp((u - outStart) / FADE_OUT, 0, 1))) : null;
+    if (el.type === 'text') { // entrance from the library, then a quiet emphasis while it is read
+      const id = fxOf(sc.sub, el), d = fxDur(id, el);
+      let an = TEXT_FX[id].anim(clamp(t / d, 0, 1), Math.max(0, t), el);
+      if (t >= d) an = mergeAnim(an, HOLD_FX[holdFx(sc.sub, el)].anim(t - d));
+      an = mergeAnim(an, ex);
+      an.a = (an.a ?? 1) * (t < 0 ? 0 : 1);
       return an;
     }
-    // pictures and dividers keep the page's own entrance
-    const k = easeOut((u - s) / FADE_IN);
-    const a = k * out;
-    if (sc.reveal === 'blur') return { a, dy: (1 - k) * RISE * 0.35, blur: (1 - k) * 14 };
-    return { a, dy: (1 - k) * RISE };
+    // pictures and dividers: their own entrance, then a slow loop
+    const pf = PIC_FX[picFx(sc.sub, el)];
+    let an = pf.anim(clamp(t / pf.dur, 0, 1), Math.max(0, t));
+    if (t >= pf.dur && el.type === 'media') an = mergeAnim(an, PIC_LOOP[picLoop(sc.sub, el)].anim(t - pf.dur));
+    an = mergeAnim(an, ex);
+    an.a = (an.a ?? 1) * (t < 0 ? 0 : 1);
+    return an;
   };
 }
 

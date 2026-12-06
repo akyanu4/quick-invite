@@ -310,6 +310,7 @@ function applyCard(c, base, designId = null) {
     p.elements = base ? [...txt, ...p.elements.filter((e) => e.type !== 'text' && !(e.type === 'decor' && e.inFlow))] : txt;
     return p;
   });
+  if (!base) pages.forEach(autoMotion);
   S.pages = pages; S.page = 0; S.scene = pages[0]; S.sel = null; S.tab = 'details'; S.dirty = true;
   for (const p of [...pages]) { try { autoFix(p, 3); } catch {} }
   S.scene = S.pages[0];

@@ -488,3 +488,29 @@ input[type=range] { width: 100%; accent-color: var(--emerald); height: 30px }
 .quick-page.bad span { color: #C0392B; font-weight: 700 }
 .quick-list { display: grid; gap: 8px; margin-bottom: 10px }
 .quick-acts { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 12px }
+
+.ml-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 }
+.ml-filter button { padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); cursor: pointer; font: 600 13px Lato, sans-serif }
+.ml-filter button.on { background: var(--emerald, #134E3A); color: #fff; border-color: transparent }
+.ml-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px }
+.ml-card { display: grid; grid-template-columns: 1fr; gap: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 10px }
+.ml-card canvas { width: 100%; max-width: 180px; justify-self: center; border-radius: 10px; background: #111; aspect-ratio: 9 / 16 }
+.ml-info b { font-size: 15px }
+.ml-info p { margin: 4px 0 0; font-size: 13px; color: var(--muted, #6B6258) }
+.ml-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px }
+.ms-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px }
+.ms-grid button { text-align: left; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); cursor: pointer; font: 12px Lato, sans-serif; color: var(--ink) }
+.ms-grid button b { display: block; font-size: 13px; margin-bottom: 2px }
+.ms-grid button.on { background: var(--gold-soft); border-color: var(--gold, #B08D4C) }
+
+.df-group { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; background: var(--paper) }
+.df-group summary { cursor: pointer; padding: 8px 10px; font: 600 13px Lato, sans-serif }
+.df-tiles { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 10px }
+.df-tile { touch-action: none; cursor: grab; padding: 7px 10px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font: 600 12px Lato, sans-serif; color: var(--ink); user-select: none }
+.df-tile[data-k=text], .df-tile[data-k=hold], .df-tile[data-k=exit] { border-color: #C9A45C }
+.df-tile[data-k=pic], .df-tile[data-k=loop] { border-color: #6E8B5A }
+.df-tile[data-k=object], .df-tile[data-k=style] { border-color: #8C6BB1 }
+.df-tile.armed { background: var(--gold-soft); outline: 2px solid var(--gold, #B08D4C) }
+.df-ghost { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; padding: 8px 12px; border-radius: 999px; background: var(--emerald, #134E3A); color: #fff; font: 600 13px Lato, sans-serif; box-shadow: 0 6px 18px rgba(0,0,0,.25) }
+#overlay .df-over { outline: 3px dashed #C9A45C !important; outline-offset: 4px; background: rgba(201,164,92,.12) }
+#overlay.df-over { outline: 3px dashed #C9A45C; outline-offset: -3px }

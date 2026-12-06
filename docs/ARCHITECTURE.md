@@ -85,3 +85,20 @@ Pilot (2 days): render mode + local renderer (Day 1); "Get HD video" order table
   picture (in the quick check and in HD rendering, after fonts and pictures load).
 - Result on all 56 animated designs × 3 test cards: imported rules 39 critical problems and 56 names with a relation
   in them; ours 0 and 0, and half as many pages needing a soft panel.
+
+## 9. Motion library (one library for automatic and manual video building)
+- `12d-effects.js`: `TEXT_FX` — 21 line entrances plus 14 Adobe-style animators (`animator()`: Fade Up Characters,
+  Typewriter, Blur by Character, Drop In / Scale Up / Rotate In Characters, Random Fade Up, Raining Characters, Fade
+  from Centre, Tracking In, Fade In / Slide Up / Blur by Word, Wave In), drawn letter by letter in `drawText`
+  (`c.__fxChars`); joined scripts (Urdu, Arabic) are never cut apart, they fade whole. `OBJ_FX` — 19 page
+  animations (new: falling marigolds, doves, diyas, butterflies); they keep a soft clear zone around the words.
+- `12f-motion.js`: `HOLD_FX` (while it is read), `EXIT_FX` (words leave), `PIC_FX` + `PIC_LOOP` (calligraphy,
+  illustrations, photos, dividers), `MOTION_STYLES` (8 looks: Royal Nizami, Traditional Nikah, Modern Luxury,
+  Mughal Royal, Minimal Floral, Emerald & Gold, Ivory & Champagne, Contemporary Indian). `autoMotionStyle()` picks
+  one from the design; `autoMotion()` puts it on new pages (projects, card reader, stories, quick video) and follows
+  a design change. Order of choice: the line's own effect → the page's → the style's for that kind of line.
+- `12g-motionlib.js`: **Motion library** page (`#motion`) with every item playing on a real design, and buttons to
+  use it on the open invitation. `12h-dragfx.js`: tiles in the editor's Motion tab to **drag onto a line, a picture
+  or the page** (mouse or finger; tap-then-tap also works).
+- Tests (`npm test` §5): every item settles before it must be read, never moves words more than a few pixels while
+  they are read, and draws through the same video code as the HD renderer.
