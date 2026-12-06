@@ -238,8 +238,9 @@ function layoutIn(scene, area) {
           .map((e) => ({ x: e.x, y: e.y, w: e.w * (e.scale || 1), h: e.h * (e.scale || 1) }));
         const hits = () => { const y = colR.y + Math.max(0, (colR.h - total) / 2), r = { x: colR.x, y, w: colR.w, h: total }; return fixed.reduce((a, o) => a + overlapArea(r, o), 0); };
         const hit0 = hits();
-        // largest size (up to 1.45x) whose page still uses at most ~82% of the text area
-        let lo = f0, hi = size * 1.45;
+        // largest size whose page still uses at most ~82% of the text area: up to 1.45x, and 1.9x on animated
+        // stories and films, whose painted free space is large
+        let lo = f0, hi = size * (scene.story ? 1.9 : 1.45);
         for (let k = 0; k < 7; k++) {
           const mid = (lo + hi) / 2;
           f = mid; g = g0 * Math.min(1.3, Math.sqrt(mid / f0)); place();

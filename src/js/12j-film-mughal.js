@@ -395,9 +395,9 @@ const FILM_STORIES = [{
   tags: ['mughal', 'palace', 'royal', 'film', 'cinematic'],
   fonts: { display: 'Cinzel', script: 'Pinyon Script', body: 'Cormorant Garamond', serifBody: 'Cormorant Garamond' },
   palette: { accent: '#E6C47E', ink: '#F4EBDA', muted: '#D9C7A8', line: '#C9A45C' },
-  posterArea: [0.23, 0.38, 0.77, 0.72], defaults: {},
+  posterArea: [0.23, 0.38, 0.77, 0.72], defaults: { bismillah_arabic: BISMILLAH },
   scenes: [
-    { id: 'bismillah', scene: 'opening', delay: 2.6, reveal: 'rise', flow: [{ kind: 'text', keys: ['bismillah_line1'], role: 'heading', fontKey: 'script', size: 84 }, { kind: 'text', keys: ['bismillah_line2'], role: 'message', fontKey: 'serifBody', size: 44 }] },
+    { id: 'bismillah', scene: 'opening', delay: 2.6, reveal: 'rise', flow: [{ kind: 'text', keys: ['bismillah_arabic'], role: 'arabic', fontKey: 'arabic', size: 86 }, { kind: 'text', keys: ['bismillah_line1'], role: 'heading', fontKey: 'script', size: 84 }, { kind: 'text', keys: ['bismillah_line2'], role: 'message', fontKey: 'serifBody', size: 44 }] },
     { id: 'invite', scene: 'doors', delay: 3.5, reveal: 'rise', flow: [{ kind: 'text', keys: ['invite_label'], role: 'pre', fontKey: 'display', upper: true, size: 38 }, { kind: 'text', keys: ['invite_hosts'], role: 'heading', fontKey: 'display', upper: false, size: 64 }, { kind: 'text', keys: ['invite_line1', 'invite_line2'], role: 'message', fontKey: 'serifBody', size: 48 }] },
     { id: 'couple', scene: 'hall', delay: 1.1, reveal: 'rise', flow: [{ kind: 'text', keys: ['couple_title'], role: 'pre', fontKey: 'display', upper: true, size: 38 }, { kind: 'text', keys: ['groom_short', 'couple_joiner', 'bride_short'], role: 'names', fontKey: 'script', size: 150 }, { kind: 'text', keys: ['couple_line'], role: 'pre', fontKey: 'display', upper: true, size: 34 }] },
     { id: 'groom', scene: 'hall_left', delay: 0.8, reveal: 'rise', flow: [{ kind: 'text', keys: ['groom_label'], role: 'pre', fontKey: 'display', upper: true, size: 38 }, { kind: 'text', keys: ['groom_name'], role: 'names', fontKey: 'script', size: 118 }, { kind: 'text', keys: ['groom_relation'], role: 'pre', fontKey: 'display', upper: true, size: 36 }, { kind: 'text', keys: ['groom_parents_label'], role: 'pre', fontKey: 'display', upper: true, size: 36 }, { kind: 'text', keys: ['groom_father'], role: 'heading', fontKey: 'serifBody', size: 64 }] },
@@ -422,7 +422,7 @@ for (const s of FILM_STORIES) {
 const mgv = (file, from, until) => ({ file: `qi/bg/${file}.mp4`, hd: file, from, until });
 FILMS.mughal_live = {
   scenes: {
-    opening: { dur: 6, area: [0.1574, 0.4828, 0.8426, 0.6786], still: 5, tin: 'dark', vignette: 0.45, video: mgv('il_moonlit_arch', 32.032, 38.038),
+    opening: { dur: 6, area: [0.1574, 0.3, 0.8426, 0.72], still: 5, vignette: 0.45, video: mgv('il_moonlit_arch', 32.032, 38.038),
       draw: filmOnVideo({ z: 1.0 }, { z: 1.07, y: 10 }, (c, u) => {
         const rev = easeInOut(clamp((u - 0.3) / 2.6, 0, 1));
         filmDarkReveal(c, 540, 820, 160 + 1300 * rev, 0.55 + 0.4 * (1 - rev));
@@ -445,16 +445,17 @@ FILMS.mughal_live = {
       }) },
     hall_left: { dur: 7, area: [0.2407, 0.2661, 0.7593, 0.6227], still: 4.5, vignette: 0.35, video: mgv('il_valima_hall', 0, 7.007),
       draw: filmOnVideo({ z: 1.07, x: 50 }, { z: 1.07, x: 18 }, (c, u) => { dust(c, u, 60, { x: 80, y: 80, w: 920, h: 700 }, null, 31, '255,236,200'); petals(c, u, 4, 0.9, 43, true); }) },
-    hall_right: { dur: 7, area: [0.2407, 0.2661, 0.7593, 0.6227], still: 4.5, tout: 'dark', vignette: 0.35, video: mgv('il_valima_hall', 0, 7.007),
+    hall_right: { dur: 7, area: [0.2407, 0.2661, 0.7593, 0.6227], still: 4.5, vignette: 0.35, video: mgv('il_valima_hall', 0, 7.007),
       draw: filmOnVideo({ z: 1.07, x: -50 }, { z: 1.07, x: -18 }, (c, u) => { dust(c, u, 60, { x: 80, y: 80, w: 920, h: 700 }, null, 33, '255,236,200'); petals(c, u, 4, 0.9, 47, true); }) },
-    courtyard: { dur: 10, area: [0.1574, 0.3943, 0.8426, 0.8021], still: 6, tin: 'dark', vignette: 0.3, video: mgv('il_mughal_courtyard', 0, 10.01),
+    courtyard: { dur: 10, area: [0.1574, 0.3943, 0.8426, 0.8021], still: 6, vignette: 0.3, video: mgv('il_mughal_courtyard', 0, 10.01),
       draw: filmOnVideo({ z: 1.0, cy: 700 }, { z: 1.05, cy: 700, y: -14 }, (c, u) => {
         fireflies(c, u, 26, { x: 40, y: 1560, w: 1000, h: 320 }, 71);
         for (const [lx, ly] of [[150, 470], [930, 470]]) filmGlow(c, lx, ly, 120, 0.16 + 0.06 * Math.sin(u * 6 + lx), '255,190,110');
       }) },
-    finale: { dur: 9, area: [0.2315, 0.0677, 0.7685, 0.4635], still: 6, tout: 'dark', vignette: 0.35, video: mgv('il_night_walima', 33.367, 42.376),
-      draw: filmOnVideo({ z: 1.12, cy: 1300 }, { z: 1.0, cy: 1300 }, (c, u, k, dur) => {
-        fireflies(c, u, 40, { x: 40, y: 1450, w: 1000, h: 420 }, 61);
+    finale: { dur: 9, area: [0.1574, 0.3755, 0.8426, 0.7229], still: 6, tout: 'dark', vignette: 0.35, video: mgv('il_moonlit_arch', 33.367, 42.376),
+      draw: filmOnVideo({ z: 1.1, cy: 900 }, { z: 1.0, cy: 900 }, (c, u, k, dur) => {
+        rays(c, 540, 520, 1300, 0.8, 12, 'rgba(255,214,150,A)', 0.07, u, 5);
+        dust(c, u, 70, { x: 180, y: 360, w: 720, h: 1200 }, null, 13);
         if (u > dur - 2.4) filmBloom(c, 0.3 * Math.sin(clamp((u - (dur - 2.4)) / 2.4, 0, 1) * Math.PI));
       }, easeOut) },
   },

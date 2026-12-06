@@ -210,7 +210,10 @@ function drawFilmBackground(c, scene, u, pageDur) {
   c.save();
   c.scale(W / FILM_W, H / FILM_H);
   c.beginPath(); c.rect(0, 0, FILM_W, FILM_H); c.clip();
-  sd.draw(c, Math.max(0, t), k * (W / FILM_W), dur, scene);
+  // zoom-through: the picture pushes in as a scene ends and settles as the next begins (they dissolve into each other)
+  const push = 1 + 0.1 * Math.pow(clamp((t - (dur - 1.1)) / 1.1, 0, 1), 3) + 0.07 * (1 - easeOut(clamp(t / 1.2, 0, 1)));
+  if (push !== 1) { c.translate(FILM_W / 2, FILM_H * 0.45); c.scale(push, push); c.translate(-FILM_W / 2, -FILM_H * 0.45); }
+  sd.draw(c, Math.max(0, t), k * (W / FILM_W) * push, dur, scene);
   filmFinish(c, sd.vignette ?? 0.5);
   // transitions drawn into the picture itself: a warm bloom or a dip to dark at the start/end of the scene
   if (sd.tin === 'bloom' && t < 1) filmBloom(c, 1 - easeOut(t / 1));

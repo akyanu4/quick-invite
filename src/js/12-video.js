@@ -2,7 +2,7 @@
 // A video is a list of scenes built from the same invitation. Every scene is laid out and
 // validated by the same engine, then animated gently: fade + a short rise in, a fade out.
 
-const RISE = 26, FADE_IN = 1.1, FADE_OUT = 0.7;
+const RISE = 26, FADE_IN = 1.1, FADE_OUT = 0.7, VIDEO_FADE_SKIP = 0.5;
 const GROUPS = [
   { name: 'Opening', roles: ['arabic', 'pre', 'heading'] },
   { name: 'The couple', roles: ['message', 'names'], photos: true },
@@ -185,7 +185,12 @@ function videoTargets(plan, T) {
       if (next && out.has(key)) continue; // the same video on the page on screen: that page keeps it until it ends
       const d = v && isFinite(v.duration) ? v.duration : 0;
       if (!d) continue;
-      if (m.from != null) out.set(key, { t: clamp(m.from + Math.max(0, u), 0, d - 0.04), exact: true, waiting: u < 0 });
+      // a page longer than its part of the video plays that part slowly, so it never runs into the next part
+      // (painted story videos have dark transitions between their parts)
+      // a video's first part opens with ~0.4 s of fade from black: pages start after it (no dark dip between pages)
+      const from = m.from === 0 ? VIDEO_FADE_SKIP : m.from;
+      const seg = m.until != null ? m.until - from : Infinity, rate = seg < sc.dur ? Math.max(0.5, seg / sc.dur) : 1;
+      if (m.from != null) out.set(key, { t: clamp(from + Math.max(0, u) * rate, 0, Math.min(d, m.until ?? d) - 0.04), exact: true, waiting: u < 0, rate });
       else if (!out.has(key)) out.set(key, { t: T % d, exact: false });
     }
   };
@@ -215,9 +220,10 @@ async function syncVideos(targets, exact) {
 function nudgeVideos(targets) {
   let ready = true;
   for (const [key, v] of MEDIA.videos) if (key.includes('|') && !targets.has(key) && !v.paused) v.pause();
-  for (const [key, { t, exact: pinned, waiting }] of targets) {
+  for (const [key, { t, exact: pinned, waiting, rate = 1 }] of targets) {
     if (!pinned) continue;
     const v = MEDIA.videos.get(key); if (!v) continue;
+    if (Math.abs(v.playbackRate - rate) > 0.01) v.playbackRate = rate;
     const ahead = t - v.currentTime;
     if (waiting) { // the next page: paused on its first frame, ready to go
       if (!v.paused) v.pause();
