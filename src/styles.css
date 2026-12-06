@@ -588,3 +588,14 @@ body.tl-open .editor { height: calc(100dvh - 320px) }
 .crop-ed canvas { cursor: grab; touch-action: none; border-radius: 8px; background: var(--paper) }
 .crop-ed b { font-size: 13px }
 .crop-ed .note { margin: 4px 0 }
+
+/* art library */
+.art-sheet { max-width: 980px }
+.art-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 }
+.art-bar .fx-tags { margin: 0 }
+.art-bar small { color: var(--muted); font-weight: 400 }
+.art-q { flex: 1 1 220px; min-height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); font: 14px Lato, sans-serif }
+.art-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; max-height: 60vh; overflow: auto; padding: 2px }
+.art-item { display: grid; gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); cursor: pointer; text-align: left; font: 600 12.5px Lato, sans-serif; color: var(--ink) }
+.art-item canvas { width: 100%; height: auto; border-radius: 8px }
+.art-item:hover { border-color: var(--gold, #B08D4C) }

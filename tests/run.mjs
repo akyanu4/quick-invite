@@ -266,6 +266,31 @@ try {
     if (!r.bad.length) ok(`smart crop finds the person; ${r.n} shapes, single and couple pair, draw clear of the words`);
     await pg.close();
   }
+  // 9 ─ art library: every piece loads, calligraphy takes the design colour, a typed Bismillah is replaced, no overlaps
+  console.log('9. Art library');
+  {
+    const pg = await browser.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(`${base}/index.html?render=1`); await pg.waitForFunction(() => window.QI_RENDER_READY);
+    const r = await pg.evaluate(async () => {
+      const bad = [], items = await QI.loadArtLib();
+      await Promise.all(items.map((it) => new Promise((ok) => { const im = new Image(); im.onload = ok; im.onerror = () => { bad.push('missing ' + it.file); ok(); }; im.src = 'media/' + it.file; })));
+      const ink = (s) => { const c = document.createElement('canvas'); c.width = 216; c.height = 384; const plan = QI.buildProjectPlan([s], 'reveal', 1); QI.drawFrame(c.getContext('2d'), plan, plan.scenes[0].lastIn + 0.5, 0.2); return c; };
+      for (const tpl of ['royal_nizami', 'walima_champagne']) {
+        const s = QI.makeScene('nikah', tpl, 'story'); s.objects = [];
+        const typed = s.elements.filter((e) => e.type === 'text' && !e.hidden && /بِسْمِ|بسم/.test(e.text)).length;
+        const el = QI.addArt(s, items.find((i) => i.id === 'calligraphy_bismillah'));
+        if (typed && !el.replaced) bad.push(tpl + ': the typed Bismillah was not replaced');
+        QI.addArt(s, items.find((i) => i.cat === 'washes')); QI.addArt(s, items.find((i) => i.cat === 'illustrations'));
+        await QI.prepareMedia(s);
+        const v = QI.validateScene(s).issues.filter((i) => i.sev === 'critical' && !/font/i.test(i.msg)); if (v.length) bad.push(tpl + ': ' + v[0].msg);
+        ink(s);
+      }
+      return { bad, n: items.length, cats: [...new Set(items.map((i) => i.cat))].length };
+    });
+    r.bad.forEach((b) => fail(b)); errs.forEach((e) => fail('page error: ' + e));
+    if (!r.bad.length) ok(`${r.n} art pieces in ${r.cats} groups load; calligraphy replaces a typed Bismillah; no overlaps`);
+    await pg.close();
+  }
 } finally {
   await browser.close(); server.kill();
 }

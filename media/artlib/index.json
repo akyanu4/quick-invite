@@ -1,0 +1,450 @@
+{
+ "_help": "Art library for the editor (tools/import_art.py). tint: recoloured to the design. place: flow (above the words), behind (full page), free (clear part of the card).",
+ "items": [
+  {
+   "id": "calligraphy_allah_medallion",
+   "cat": "calligraphy",
+   "name": "Allah medallion",
+   "tags": "allah name medallion islamic",
+   "file": "artlib/calligraphy/allah_medallion.webp",
+   "w": 497,
+   "h": 497,
+   "tint": true,
+   "place": "flow"
+  },
+  {
+   "id": "calligraphy_azwaja",
+   "cat": "calligraphy",
+   "name": "Wa khalaqna kum azwaja",
+   "tags": "quran verse pairs nikah",
+   "file": "artlib/calligraphy/azwaja.webp",
+   "w": 1187,
+   "h": 307,
+   "tint": true,
+   "place": "flow"
+  },
+  {
+   "id": "calligraphy_barakallah",
+   "cat": "calligraphy",
+   "name": "Barakallahu lakuma",
+   "tags": "blessing dua nikah",
+   "file": "artlib/calligraphy/barakallah.webp",
+   "w": 919,
+   "h": 308,
+   "tint": true,
+   "place": "flow"
+  },
+  {
+   "id": "calligraphy_bismillah",
+   "cat": "calligraphy",
+   "name": "Bismillah",
+   "tags": "bismillah opening islamic",
+   "file": "artlib/calligraphy/bismillah.webp",
+   "w": 1200,
+   "h": 350,
+   "tint": true,
+   "place": "flow"
+  },
+  {
+   "id": "calligraphy_inshaallah",
+   "cat": "calligraphy",
+   "name": "In sha Allah",
+   "tags": "inshallah islamic",
+   "file": "artlib/calligraphy/inshaallah.webp",
+   "w": 805,
+   "h": 333,
+   "tint": true,
+   "place": "flow"
+  },
+  {
+   "id": "washes_haldi",
+   "cat": "washes",
+   "name": "Haldi yellow",
+   "tags": "haldi turmeric yellow",
+   "file": "artlib/washes/haldi.webp",
+   "w": 540,
+   "h": 960,
+   "place": "behind"
+  },
+  {
+   "id": "washes_ivory_top",
+   "cat": "washes",
+   "name": "Ivory glow at the top",
+   "tags": "ivory light top",
+   "file": "artlib/washes/ivory_top.webp",
+   "w": 540,
+   "h": 960,
+   "place": "behind"
+  },
+  {
+   "id": "washes_mehndi",
+   "cat": "washes",
+   "name": "Mehndi green",
+   "tags": "mehndi henna green",
+   "file": "artlib/washes/mehndi.webp",
+   "w": 540,
+   "h": 960,
+   "place": "behind"
+  },
+  {
+   "id": "washes_night_top",
+   "cat": "washes",
+   "name": "Night sky at the top",
+   "tags": "night dark top",
+   "file": "artlib/washes/night_top.webp",
+   "w": 540,
+   "h": 960,
+   "place": "behind"
+  },
+  {
+   "id": "washes_nikah",
+   "cat": "washes",
+   "name": "Nikah lilac",
+   "tags": "nikah soft lilac",
+   "file": "artlib/washes/nikah.webp",
+   "w": 540,
+   "h": 960,
+   "place": "behind"
+  },
+  {
+   "id": "washes_walima",
+   "cat": "washes",
+   "name": "Walima blue",
+   "tags": "walima valima blue night",
+   "file": "artlib/washes/walima.webp",
+   "w": 540,
+   "h": 960,
+   "place": "behind"
+  },
+  {
+   "id": "illustrations_baraat_dancers",
+   "cat": "illustrations",
+   "name": "Baraat dancers",
+   "tags": "baraat dance groom",
+   "file": "artlib/illustrations/baraat_dancers.webp",
+   "w": 688,
+   "h": 565,
+   "place": "free"
+  },
+  {
+   "id": "illustrations_blue_roses_pop_0",
+   "cat": "illustrations",
+   "name": "Blue roses (left)",
+   "tags": "flowers roses blue corner",
+   "file": "artlib/illustrations/blue_roses_pop_0.webp",
+   "w": 511,
+   "h": 494,
+   "place": "free"
+  },
+  {
+   "id": "illustrations_blue_roses_pop_1",
+   "cat": "illustrations",
+   "name": "Blue roses (right)",
+   "tags": "flowers roses blue corner",
+   "file": "artlib/illustrations/blue_roses_pop_1.webp",
+   "w": 575,
+   "h": 685,
+   "place": "free"
+  },
+  {
+   "id": "illustrations_couple_chairs",
+   "cat": "illustrations",
+   "name": "Couple on chairs",
+   "tags": "couple stage reception",
+   "file": "artlib/illustrations/couple_chairs.webp",
+   "w": 882,
+   "h": 675,
+   "place": "free"
+  },
+  {
+   "id": "illustrations_couple_nikah",
+   "cat": "illustrations",
+   "name": "Nikah couple",
+   "tags": "couple nikah bride groom",
+   "file": "artlib/illustrations/couple_nikah.webp",
+   "w": 531,
+   "h": 900,
+   "place": "free"
+  },
+  {
+   "id": "illustrations_couple_red",
+   "cat": "illustrations",
+   "name": "Couple in red",
+   "tags": "couple bride red",
+   "file": "artlib/illustrations/couple_red.webp",
+   "w": 504,
+   "h": 900,
+   "place": "free"
+  },
+  {
+   "id": "illustrations_couple_suit",
+   "cat": "illustrations",
+   "name": "Couple, groom in suit",
+   "tags": "couple reception suit",
+   "file": "artlib/illustrations/couple_suit.webp",
+   "w": 436,
+   "h": 684,
+   "place": "free"
+  },
+  {
+   "id": "illustrations_couple_valima",
+   "cat": "illustrations",
+   "name": "Walima couple",
+   "tags": "couple walima valima",
+   "file": "artlib/illustrations/couple_valima.webp",
+   "w": 544,
+   "h": 900,
+   "place": "free"
+  },
+  {
+   "id": "illustrations_dholak_women",
+   "cat": "illustrations",
+   "name": "Dholak night",
+   "tags": "dholak mehndi women songs",
+   "file": "artlib/illustrations/dholak_women.webp",
+   "w": 832,
+   "h": 547,
+   "place": "free"
+  },
+  {
+   "id": "illustrations_nikah_family",
+   "cat": "illustrations",
+   "name": "Nikah with family",
+   "tags": "family nikah",
+   "file": "artlib/illustrations/nikah_family.webp",
+   "w": 765,
+   "h": 640,
+   "place": "free"
+  },
+  {
+   "id": "illustrations_sage_reception",
+   "cat": "illustrations",
+   "name": "Reception (sage)",
+   "tags": "reception couple sage",
+   "file": "artlib/illustrations/sage_reception.webp",
+   "w": 508,
+   "h": 900,
+   "place": "free"
+  },
+  {
+   "id": "illustrations_sage_sofa",
+   "cat": "illustrations",
+   "name": "Couple on sofa (sage)",
+   "tags": "couple sofa sage",
+   "file": "artlib/illustrations/sage_sofa.webp",
+   "w": 720,
+   "h": 883,
+   "place": "free"
+  },
+  {
+   "id": "illustrations_sage_walk",
+   "cat": "illustrations",
+   "name": "Couple walking (sage)",
+   "tags": "couple walk sage",
+   "file": "artlib/illustrations/sage_walk.webp",
+   "w": 557,
+   "h": 900,
+   "place": "free"
+  },
+  {
+   "id": "sketches_sk_baraat_dancers",
+   "cat": "sketches",
+   "name": "Baraat dancers (sketch)",
+   "tags": "baraat dance groom",
+   "file": "artlib/sketches/sk_baraat_dancers.webp",
+   "w": 688,
+   "h": 565,
+   "place": "free"
+  },
+  {
+   "id": "sketches_sk_couple_chairs",
+   "cat": "sketches",
+   "name": "Couple on chairs (sketch)",
+   "tags": "couple stage reception",
+   "file": "artlib/sketches/sk_couple_chairs.webp",
+   "w": 882,
+   "h": 675,
+   "place": "free"
+  },
+  {
+   "id": "sketches_sk_couple_nikah",
+   "cat": "sketches",
+   "name": "Nikah couple (sketch)",
+   "tags": "couple nikah bride groom",
+   "file": "artlib/sketches/sk_couple_nikah.webp",
+   "w": 531,
+   "h": 900,
+   "place": "free"
+  },
+  {
+   "id": "sketches_sk_couple_suit",
+   "cat": "sketches",
+   "name": "Couple, groom in suit (sketch)",
+   "tags": "couple reception suit",
+   "file": "artlib/sketches/sk_couple_suit.webp",
+   "w": 436,
+   "h": 684,
+   "place": "free"
+  },
+  {
+   "id": "sketches_sk_dholak_women",
+   "cat": "sketches",
+   "name": "Dholak night (sketch)",
+   "tags": "dholak mehndi women songs",
+   "file": "artlib/sketches/sk_dholak_women.webp",
+   "w": 832,
+   "h": 547,
+   "place": "free"
+  },
+  {
+   "id": "sketches_sk_nikah_family",
+   "cat": "sketches",
+   "name": "Nikah with family (sketch)",
+   "tags": "family nikah",
+   "file": "artlib/sketches/sk_nikah_family.webp",
+   "w": 765,
+   "h": 640,
+   "place": "free"
+  },
+  {
+   "id": "sketches_sk_stage_family",
+   "cat": "sketches",
+   "name": "Family on stage (sketch)",
+   "tags": "family stage reception",
+   "file": "artlib/sketches/sk_stage_family.webp",
+   "w": 768,
+   "h": 773,
+   "place": "free"
+  },
+  {
+   "id": "sketches_sk_valima_hugs",
+   "cat": "sketches",
+   "name": "Walima greetings (sketch)",
+   "tags": "walima valima hugs family",
+   "file": "artlib/sketches/sk_valima_hugs.webp",
+   "w": 768,
+   "h": 791,
+   "place": "free"
+  },
+  {
+   "id": "illustrations_stage_family",
+   "cat": "illustrations",
+   "name": "Family on stage",
+   "tags": "family stage reception",
+   "file": "artlib/illustrations/stage_family.webp",
+   "w": 768,
+   "h": 773,
+   "place": "free"
+  },
+  {
+   "id": "illustrations_valima_hugs",
+   "cat": "illustrations",
+   "name": "Walima greetings",
+   "tags": "walima valima hugs family",
+   "file": "artlib/illustrations/valima_hugs.webp",
+   "w": 768,
+   "h": 791,
+   "place": "free"
+  },
+  {
+   "id": "ornaments_couple_black_mint",
+   "cat": "ornaments",
+   "name": "Couple black mint",
+   "tags": "couple black mint",
+   "file": "decor/couple_black_mint.webp",
+   "w": 715,
+   "h": 1182,
+   "place": "free"
+  },
+  {
+   "id": "ornaments_couple_gold",
+   "cat": "ornaments",
+   "name": "Couple gold",
+   "tags": "couple gold",
+   "file": "decor/couple_gold.webp",
+   "w": 675,
+   "h": 1103,
+   "place": "free"
+  },
+  {
+   "id": "ornaments_couple_ivory",
+   "cat": "ornaments",
+   "name": "Couple ivory",
+   "tags": "couple ivory",
+   "file": "decor/couple_ivory.webp",
+   "w": 713,
+   "h": 1208,
+   "place": "free"
+  },
+  {
+   "id": "ornaments_couple_red_ivory",
+   "cat": "ornaments",
+   "name": "Couple red ivory",
+   "tags": "couple red ivory",
+   "file": "decor/couple_red_ivory.webp",
+   "w": 703,
+   "h": 1256,
+   "place": "free"
+  },
+  {
+   "id": "ornaments_couple_walking",
+   "cat": "ornaments",
+   "name": "Couple walking",
+   "tags": "couple walking",
+   "file": "decor/couple_walking.webp",
+   "w": 704,
+   "h": 1213,
+   "place": "free"
+  },
+  {
+   "id": "ornaments_golden_doors",
+   "cat": "ornaments",
+   "name": "Golden doors",
+   "tags": "golden doors",
+   "file": "decor/golden_doors.webp",
+   "w": 694,
+   "h": 1234,
+   "place": "free"
+  },
+  {
+   "id": "ornaments_lantern",
+   "cat": "ornaments",
+   "name": "Lantern",
+   "tags": "lantern",
+   "file": "decor/lantern.webp",
+   "w": 399,
+   "h": 1241,
+   "place": "free"
+  },
+  {
+   "id": "ornaments_marble_arch",
+   "cat": "ornaments",
+   "name": "Marble arch",
+   "tags": "marble arch",
+   "file": "decor/marble_arch.webp",
+   "w": 699,
+   "h": 1249,
+   "place": "free"
+  },
+  {
+   "id": "ornaments_mehndi_hand",
+   "cat": "ornaments",
+   "name": "Mehndi hand",
+   "tags": "mehndi hand",
+   "file": "decor/mehndi_hand.webp",
+   "w": 662,
+   "h": 1257,
+   "place": "free"
+  },
+  {
+   "id": "ornaments_rose_corner",
+   "cat": "ornaments",
+   "name": "Rose corner",
+   "tags": "rose corner",
+   "file": "decor/rose_corner.webp",
+   "w": 699,
+   "h": 1192,
+   "place": "free"
+  }
+ ]
+}

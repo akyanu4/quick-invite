@@ -317,10 +317,11 @@ function tabText(body) {
     $$('button', fl).forEach((b) => { b.classList.toggle('on', (b.dataset.f === '1') === !!el.inFlow); b.onclick = () => { el.inFlow = b.dataset.f === '1'; el.auto = el.inFlow; commit(); renderTab(); }; });
     body.appendChild(fl);
   } else if (el.type === 'photo') { photoControls(body, el); }
+  else if (el.type === 'media' && (el.tint || el.wash || S.scene.media[el.media]?.src?.startsWith('lib:artlib/'))) artControls(body, el, commit);
   const row = h(`<div class="two" style="margin-top:6px"><button class="btn ghost">${icon('copy', 18)}Duplicate</button><button class="btn ghost">${icon('trash', 18)}Delete</button></div>`);
   const [dup, del] = $$('button', row);
   dup.onclick = () => { const c = clone(el); c.id = uid(el.type[0]); if (!c.auto) { c.x += 30; c.y += 30; } s.elements.splice(s.elements.indexOf(el) + 1, 0, c); S.sel = c.id; commit(); renderTab(); };
-  del.onclick = () => { s.elements = s.elements.filter((x) => x !== el); S.sel = null; commit(); renderTab(); toast('Deleted. Undo brings it back.'); };
+  del.onclick = () => { s.elements = s.elements.filter((x) => x !== el); if (el.replaced) { const t = s.elements.find((x) => x.id === el.replaced); if (t) t.hidden = false; } S.sel = null; commit(); renderTab(); toast('Deleted. Undo brings it back.'); };
   body.appendChild(row);
 }
 
@@ -530,8 +531,11 @@ function tabPhoto(body) {
 
 function tabDecor(body) {
   const s = S.scene;
+  const art = h(`<button class="btn primary block" style="margin-top:0">${icon('wand', 18)}Art library: calligraphy, washes, illustrations</button>`);
+  art.onclick = () => openArtLibrary();
+  body.appendChild(art);
   body.appendChild(h(`<h3>Images and animations</h3>`));
-  const addMedia = h(`<button class="btn primary block" style="margin-top:0">${icon('video', 18)}Add a PNG or animation</button>`);
+  const addMedia = h(`<button class="btn block" style="margin-top:0">${icon('video', 18)}Add a PNG or animation</button>`);
   addMedia.onclick = () => pickMedia('decor', (id) => {
     const { W } = FORMATS[s.format], safe = safeRect(s.format);
     const el = newMediaEl(s, id, W); placeClear(s, el); s.elements.push(el); S.sel = el.id; refresh(); setTab('text');

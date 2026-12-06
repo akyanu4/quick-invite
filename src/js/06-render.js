@@ -563,7 +563,7 @@ function drawNonText(c, scene, el, b) {
     else if (el.kind === 'divider' && t.divider) t.divider(c, b.x + b.w / 2, b.y + b.h / 2, b.w, decorColor(scene, el), paletteOf(t, scene.variant));
     else { const d = DECOR[el.kind]; if (d) d.draw(c, b, decorColor(scene, el)); }
   }
-  else if (el.type === 'media') { const src = mediaSource(scene, el.media); if (src) drawFit(c, src, b, false); }
+  else if (el.type === 'media') { const src = mediaSource(scene, el.media); if (src) { if (el.tint && src.naturalWidth) drawTintedMedia(c, scene, el, src, b); else drawFit(c, src, b, !!el.wash); } }
 }
 
 /**
