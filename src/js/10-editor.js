@@ -104,6 +104,7 @@ function drawOverlay() {
 function onPointerDown(ev) {
   const d = ev.currentTarget, id = d.dataset.id, el = S.scene.elements.find((e) => e.id === id);
   if (!el) return;
+  if (el.locked) { S.sel = id; drawOverlay(); toast('This layer is locked in the timeline.'); return; }
   ev.preventDefault();
   const wasSel = S.sel === id;
   S.sel = id;
@@ -745,6 +746,7 @@ function editorAction(act) {
   if (act === 'preview') openPreview();
   if (act === 'export') { closeModal('m-preview'); openExport(); }
   if (act === 'video') openVideo();
+  if (act === 'timeline') openTimeline();
   if (act === 'quick') quickCheck();
   if (act === 'leave') { saveNow(true); go(S.gal.event || S.event ? 'templates' : 'home'); }
 }

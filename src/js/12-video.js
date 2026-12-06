@@ -32,9 +32,9 @@ function buildPlan(scene, mode = 'story', pace = 1) {
     const delay = Math.max(0, +scene.textDelay || 0) + objectsHold(scene);
     const t0 = new Map();
     free.forEach((e) => t0.set(e.id, 0.2));
-    order.forEach((e, i) => t0.set(e.id, 0.45 + delay + i * step));
-    const longest = Math.max(FADE_IN, ...order.filter((e) => e.type === 'text').map((e) => fxDur(fxOf(scene, e), e)));
-    const lastIn = 0.45 + delay + Math.max(0, order.length - 1) * step + longest;
+    order.forEach((e, i) => { const o = optOf(e); t0.set(e.id, o.start != null ? Math.max(0, +o.start) : 0.45 + delay + i * step + Math.max(0, +o.delay || 0)); });
+    // the last entrance to finish (each at its own start, length and speed)
+    const lastIn = Math.max(0.45 + delay + FADE_IN, ...order.map((e) => t0.get(e.id) + (e.type === 'text' ? fxDur(fxOf(scene, e), e) : FADE_IN) / Math.max(0.2, optOf(e).speed)));
     // reading time ~3 words/s; the full card repeats what earlier scenes showed, so it holds for a fixed time
     const read = (final && mode === 'story' ? 4.5 : clamp(sub.elements.filter((e) => !e.hidden).reduce((s, e) => s + words(e), 0) / 3, 2, 7)) * pace;
     const dur = Math.max(3.4, lastIn + read + (final ? 1.2 : 0) + FADE_OUT);
@@ -111,16 +111,24 @@ function checkPlan(plan) {
 
 function animFor(sc, u) {
   return (el) => {
+    const an = animForEl(sc, u, el);
+    return an ? applyKeys(an, el, u) : an;
+  };
+}
+/** One layer's animation from its effects, with its effect controls (speed, intensity, direction). */
+function animForEl(sc, u, el) {
+  {
     const s = sc.t0.get(el.id);
-    if (s == null) return { a: 1, dy: 0 };
-    const outStart = sc.dur - FADE_OUT, t = u - s;
+    if (s == null) return el.keys ? { a: 1 } : { a: 1, dy: 0 };
+    const o = optOf(el), sp = Math.max(0.2, +o.speed || 1), K = clamp(+o.intensity ?? 1, 0, 3), D = o.dir < 0 ? -1 : 1;
+    const outStart = sc.dur - FADE_OUT, t = (u - s) * sp;
     // the exit from the motion library (the whole page leaves together; the last page stays)
     const ex = !sc.isLast && u > outStart ? EXIT_FX[exitFx(sc.sub)].anim(easeInOut(clamp((u - outStart) / FADE_OUT, 0, 1))) : null;
     if (el.type === 'text') { // entrance from the library, then a quiet emphasis while it is read
       const id = fxOf(sc.sub, el), d = fxDur(id, el);
       let an = TEXT_FX[id].anim(clamp(t / d, 0, 1), Math.max(0, t), el);
       if (t >= d) an = mergeAnim(an, HOLD_FX[holdFx(sc.sub, el)].anim(t - d));
-      an = mergeAnim(an, ex);
+      an = scaleAnim(mergeAnim(an, ex), K, D);
       an.a = (an.a ?? 1) * (t < 0 ? 0 : 1);
       return an;
     }
@@ -128,10 +136,10 @@ function animFor(sc, u) {
     const pf = PIC_FX[picFx(sc.sub, el)];
     let an = pf.anim(clamp(t / pf.dur, 0, 1), Math.max(0, t));
     if (t >= pf.dur && el.type === 'media') an = mergeAnim(an, PIC_LOOP[picLoop(sc.sub, el)].anim(t - pf.dur));
-    an = mergeAnim(an, ex);
+    an = scaleAnim(mergeAnim(an, ex), K, D);
     an.a = (an.a ?? 1) * (t < 0 ? 0 : 1);
     return an;
-  };
+  }
 }
 
 function particles(c, plan, T, color, W, H) {
@@ -155,8 +163,9 @@ function drawFrame(c, plan, T, scale) {
   const { W, H } = FORMATS[plan.format];
   const p = scenePalette(sc.sub);
   const still = sc.sub.motion === 'video'; // story pages (videos and films): the background is the motion
-  const zoom = still ? 1 : 1 + 0.035 * clamp(T / plan.total, 0, 1);
-  renderScene(c, sc.sub, { scale, zoom, time: u, dur: sc.dur, only: plan._only, anim: animFor(sc, u), under: still || (sc.sub.objects || []).length ? null : (cx) => particles(cx, plan, T, p.line || p.accent || '#C9A45C', W, H) });
+  const cam = cameraAt(sc.sub, u);
+  const zoom = (still ? 1 : 1 + 0.035 * clamp(T / plan.total, 0, 1)) * (cam?.z ?? 1);
+  renderScene(c, sc.sub, { scale, zoom, pan: cam ? [cam.x || 0, cam.y || 0] : null, time: u, dur: sc.dur, only: plan._only, anim: animFor(sc, u), under: still || (sc.sub.objects || []).length ? null : (cx) => particles(cx, plan, T, p.line || p.accent || '#C9A45C', W, H) });
   // pages with a different background cross-fade into the next one while the words fade out
   const nx = scs[i + 1], XF = FADE_OUT;
   const mediaOf = (s) => { const m = s.sub.media?.[s.sub.bg.media]; return m ? videoKey(m) : ''; };

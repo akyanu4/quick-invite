@@ -156,6 +156,24 @@ try {
     errs.forEach((e) => fail('page error: ' + e));
     await pg.close();
   }
+  // 6 ─ Effects Factory: keyframes, easing, effect controls
+  console.log('6. Keyframes and effect controls');
+  {
+    const pg = await browser.newPage();
+    await pg.goto(`${base}/index.html?render=1`); await pg.waitForFunction(() => window.QI_RENDER_READY);
+    const r = await pg.evaluate(() => {
+      const o = {}; QI.setKey(o, 'x', 1, -100, 'linear'); QI.setKey(o, 'x', 3, 100, 'linear'); QI.setKey(o, 'x', 2, 0, 'linear');
+      const p = QI.makeScene('wedding', 'royal_nizami', 'story');
+      const n = p.elements.find((e) => e.role === 'names'); n.keys = { x: [{ t: 0, v: -200 }, { t: 1, v: 0, e: 'linear' }] }; n.fxOpt = { start: 0.5, speed: 2 };
+      p.camera = { keys: { z: [{ t: 0, v: 1 }, { t: 4, v: 1.2, e: 'linear' }] } };
+      const plan = QI.buildProjectPlan([p], 'reveal', 1), sc = plan.scenes[0];
+      const c = document.createElement('canvas'); c.width = 216; c.height = 384; QI.drawFrame(c.getContext('2d'), plan, 0.5, 0.2); QI.drawFrame(c.getContext('2d'), plan, 3, 0.2);
+      return { keys: o.keys.x.map((k) => k.t), mid: QI.keyAt(o.keys.x, 1.5, 0), before: QI.keyAt(o.keys.x, 0, 0), after: QI.keyAt(o.keys.x, 9, 0), ease: +QI.EASES.easeInOut(0.5).toFixed(3), start: sc.t0.get(n.id) };
+    });
+    const want = [[JSON.stringify(r.keys) === '[1,2,3]', 'keys kept in time order'], [Math.abs(r.mid + 50) < 0.01, `value between keys (${r.mid})`], [r.before === -100 && r.after === 100, 'holds the first/last value outside the keys'], [r.ease === 0.5, 'easing curve'], [r.start === 0.5, 'a layer starts at its own start time']];
+    want.forEach(([good, msg]) => (good ? ok(msg) : fail(msg)));
+    await pg.close();
+  }
 } finally {
   await browser.close(); server.kill();
 }
