@@ -239,6 +239,33 @@ try {
     if (r.n[3] < 30 || r.n[4] < 50) fail('fewer than 30 transitions or 50 presets');
     await pg.close();
   }
+  // 8 ─ card photos: smart crop finds the person, every shape and frame draws, a pair stays clear of the words
+  console.log('8. Card photos');
+  {
+    const pg = await browser.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(`${base}/index.html?render=1`); await pg.waitForFunction(() => window.QI_RENDER_READY);
+    const r = await pg.evaluate(async () => {
+      const bad = [];
+      // a landscape picture with a face in its upper right
+      const c = document.createElement('canvas'); c.width = 800; c.height = 500; const x = c.getContext('2d');
+      x.fillStyle = '#2E3A55'; x.fillRect(0, 0, 800, 500); x.fillStyle = '#C68C69'; x.beginPath(); x.ellipse(600, 170, 60, 75, 0, 0, 7); x.fill();
+      x.fillStyle = '#EEE'; x.beginPath(); x.ellipse(600, 400, 140, 130, 0, 0, 7); x.fill();
+      const src = c.toDataURL('image/png'); const im = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
+      const f = QI.photoFocus(im); if (!(f.x > 0.65 && f.y < 0.5)) bad.push(`smart crop missed the face: ${JSON.stringify(f)}`);
+      for (const shape of Object.keys(QI.PHOTO_SHAPES)) for (const pair of [0, 1]) {
+        const s = QI.makeScene('wedding', 'royal_nizami', 'story'); s.assets.a = src;
+        const el = { id: 'p1', type: 'photo', asset: 'a', shape, frame: 'ornate', size: 380, auto: true, x: 0, y: 0, color: 'auto' }; if (pair) el.asset2 = 'a';
+        s.elements.splice(s.elements.findIndex((e) => e.role === 'names'), 0, el);
+        const v = QI.validateScene(s).issues.filter((i) => i.sev === 'critical' && !/font/i.test(i.msg));
+        if (v.length) bad.push(`${shape}${pair ? ' pair' : ''}: ${v[0].msg}`);
+        const cv = document.createElement('canvas'); cv.width = 108; cv.height = 192; const plan = QI.buildProjectPlan([s], 'reveal', 1); QI.drawFrame(cv.getContext('2d'), plan, plan.scenes[0].lastIn + 0.5, 0.1);
+      }
+      return { bad, n: Object.keys(QI.PHOTO_SHAPES).length };
+    });
+    r.bad.forEach((b) => fail(b)); errs.forEach((e) => fail('page error: ' + e));
+    if (!r.bad.length) ok(`smart crop finds the person; ${r.n} shapes, single and couple pair, draw clear of the words`);
+    await pg.close();
+  }
 } finally {
   await browser.close(); server.kill();
 }

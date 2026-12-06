@@ -136,7 +136,7 @@ function elHeight(scene, el, L) {
   if (el.type === 'photo') return photoSize(el).h;
   return 0;
 }
-function photoSize(el) { const s = el.size || 320; return el.shape === 'arch' ? { w: s, h: s * 1.25 } : el.shape === 'rect' ? { w: s * 1.3, h: s } : { w: s, h: s }; }
+function photoSize(el) { const b = photoBox(el); return { w: b.w, h: b.h }; } // shapes and couple pairs: 10c-photo
 
 const measureCanvas = document.createElement('canvas').getContext('2d');
 
@@ -356,25 +356,7 @@ function decorColor(scene, el) {
   return p.line || p.accent;
 }
 
-function drawPhoto(c, scene, el, b) {
-  const im = getImage(scene.assets[el.asset]);
-  const p = scenePalette(scene);
-  c.save();
-  const path = () => {
-    c.beginPath();
-    if (el.shape === 'arch') { O.roundArchPath(c, b.x, b.y, b.w, b.h); c.closePath(); }
-    else if (el.shape === 'rect') { const r = 18; c.roundRect ? c.roundRect(b.x, b.y, b.w, b.h, r) : c.rect(b.x, b.y, b.w, b.h); }
-    else c.ellipse(b.x + b.w / 2, b.y + b.h / 2, b.w / 2, b.h / 2, 0, 0, Math.PI * 2);
-  };
-  path(); c.save(); c.clip();
-  if (im) {
-    const k = Math.max(b.w / im.naturalWidth, b.h / im.naturalHeight);
-    c.drawImage(im, b.x + (b.w - im.naturalWidth * k) / 2, b.y + (b.h - im.naturalHeight * k) / 2, im.naturalWidth * k, im.naturalHeight * k);
-  } else { c.fillStyle = rgba(p.ink || '#888', 0.15); c.fillRect(b.x, b.y, b.w, b.h); }
-  c.restore();
-  if (el.frame !== false) { path(); c.strokeStyle = decorColor(scene, el); c.lineWidth = 5; c.stroke(); }
-  c.restore();
-}
+function drawPhoto(c, scene, el, b) { drawPhotoCard(c, scene, el, b); }
 
 function drawText(c, scene, el) {
   const L = el._L, b = el._box;

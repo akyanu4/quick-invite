@@ -502,31 +502,15 @@ function pickBgImage() {
   });
 }
 
-function photoControls(body, el) {
-  const s = S.scene;
-  const sh = h(`<div class="field"><span>Shape</span><div class="seg"><button data-s="circle">Circle</button><button data-s="arch">Arch</button><button data-s="rect">Rounded</button></div></div>`);
-  $$('button', sh).forEach((b) => { b.classList.toggle('on', (el.shape || 'circle') === b.dataset.s); b.onclick = () => { el.shape = b.dataset.s; refresh(); renderTab(); }; });
-  body.appendChild(sh);
-  const sz = h(`<label class="field"><span>Size</span><input type="range" min="140" max="760" step="2"></label>`);
-  $('input', sz).value = el.size || 320; $('input', sz).oninput = (e) => { el.size = +e.target.value; refresh(); };
-  body.appendChild(sz);
-  const fr = h(`<div class="field"><span>Gold frame</span><div class="seg"><button data-v="1">On</button><button data-v="0">Off</button></div></div>`);
-  $$('button', fr).forEach((b) => { b.classList.toggle('on', (b.dataset.v === '1') === (el.frame !== false)); b.onclick = () => { el.frame = b.dataset.v === '1'; refresh(); renderTab(); }; });
-  body.appendChild(fr);
-  const pl = h(`<div class="field"><span>Placement</span><div class="seg"><button data-v="1">With the text</button><button data-v="0">Free</button></div><small>“With the text” keeps the photo in the layout so nothing overlaps it.</small></div>`);
-  $$('button', pl).forEach((b) => { b.classList.toggle('on', (b.dataset.v === '1') === !!el.auto); b.onclick = () => { el.auto = b.dataset.v === '1'; refresh(); renderTab(); }; });
-  body.appendChild(pl);
-}
-
 function tabPhoto(body) {
   const s = S.scene;
   body.appendChild(h(`<h3>Photos</h3>`));
-  const drop = h(`<button class="drop" style="width:100%">${icon('photo', 28)}<b>Add a photo</b><span>JPG or PNG. It is placed above the names and kept clear of the text.</span></button>`);
+  const drop = h(`<button class="drop" style="width:100%">${icon('photo', 28)}<b>Add a photo</b><span>JPG or PNG. It is framed around the people in it and kept clear of the words.</span></button>`);
   drop.onclick = () => pickFile('image/*', async (f) => {
     try {
       const url = await fileToDataURL(f, 1200), id = uid('a');
       s.assets[id] = url; await loadSceneImages(s);
-      const el = { id: uid('p'), type: 'photo', asset: id, shape: 'circle', size: 300, frame: true, auto: true, x: 0, y: 0, color: 'auto' };
+      const el = { id: uid('p'), type: 'photo', asset: id, shape: 'circle', size: 300, frame: 'gold', auto: true, x: 0, y: 0, color: 'auto' };
       const ni = s.elements.findIndex((e) => e.role === 'names');
       s.elements.splice(Math.max(0, ni), 0, el); S.sel = el.id;
       refresh(); renderTab();
@@ -538,7 +522,7 @@ function tabPhoto(body) {
     body.appendChild(h(`<h3>Photo ${photos.indexOf(el) + 1}</h3>`));
     photoControls(body, el);
     const del = h(`<button class="btn ghost block">${icon('trash', 18)}Remove photo</button>`);
-    del.onclick = () => { s.elements = s.elements.filter((x) => x !== el); delete s.assets[el.asset]; refresh(); renderTab(); };
+    del.onclick = () => { s.elements = s.elements.filter((x) => x !== el); delete s.assets[el.asset]; if (el.asset2) delete s.assets[el.asset2]; refresh(); renderTab(); };
     body.appendChild(del);
   }
   body.appendChild(h(`<p class="note">Photos stay on your device. To use a photo as the whole background, choose Design → Background → Your photo.</p>`));

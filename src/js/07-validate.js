@@ -40,6 +40,7 @@ function validateScene(scene, opts = {}) {
     if (ov > Math.min(a._ink.w * a._ink.h, b._ink.w * b._ink.h) * 0.01 + 40)
       add(0, 'positioning', 'critical', `${roleName(a)} and ${roleName(b)} overlap.`, [a, b], toFlow([a, b].filter((e) => !e.auto).length ? [a, b].filter((e) => !e.auto) : [a, b]), 'Re-arrange');
   }
+  photoIssues(scene, add);
   // 2 outside the invitation
   for (const e of texts) {
     const i = e._ink;
