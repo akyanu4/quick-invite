@@ -277,7 +277,7 @@ function openVideo() {
   };
   $('#v-play').onclick = () => (V.playing ? pauseVideo() : playVideo());
   const ec = $('#v-end'); ec.checked = V.endCard !== false; ec.onchange = () => { V.endCard = ec.checked; rebuildVideo(); };
-  imageReady(SHOP.logo);
+  imageReady(shopCard().logo); shopCardUI();
   $('#v-record').onclick = recordVideo;
   hdInit();
   $('#m-video').addEventListener('closed', () => pauseVideo(), { once: true });

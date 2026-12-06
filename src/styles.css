@@ -471,3 +471,9 @@ input[type=range] { width: 100%; accent-color: var(--emerald); height: 30px }
 .fx-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px }
 .fx-grid button { min-height: 40px; padding: 6px 8px; border: 1px solid var(--line); background: var(--paper); border-radius: 10px; cursor: pointer; font: 600 12.5px Lato, sans-serif; color: var(--ink); text-align: center }
 .fx-grid button.on { background: var(--gold-soft); border-color: var(--gold, #B08D4C) }
+.shop-card-set { margin: -4px 0 10px }
+.shop-row { display: flex; gap: 10px; align-items: center }
+.shop-logo { width: 96px; height: 64px; border: 1px solid var(--line); border-radius: 8px; background: #FBF7EF; display: grid; place-items: center; font-size: 11px; color: var(--muted, #777); flex: none }
+.shop-logo img { max-width: 88px; max-height: 56px }
+.shop-btns { display: flex; flex-wrap: wrap; gap: 6px }
+.shop-fields { display: grid; gap: 4px; margin-top: 8px }

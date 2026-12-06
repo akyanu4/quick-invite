@@ -129,8 +129,18 @@ export function checkManifest(m) {
     mode: m.mode === 'reveal' ? 'reveal' : 'story',
     pace: Math.min(1.6, Math.max(0.6, +m.pace || 1)),
     music: m.music === 'none' ? 'none' : 'pad',
-    endCard: m.endCard !== false, // the shop card at the end (on unless turned off)
+    endCard: shopCardOf(m.endCard), // the shop card at the end (on unless turned off)
   };
+}
+
+/** The shop card of an order: false (off), true (ours) or the user's own (a PNG logo and a few short lines). */
+function shopCardOf(v) {
+  if (v === false) return false;
+  if (!v || typeof v !== 'object') return true;
+  const txt = (x, n) => String(x || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+  const logo = typeof v.logo === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(v.logo) && v.logo.length < 1_500_000 ? v.logo : v.logo === 'lib:brand/ms_video_world.png' ? v.logo : '';
+  if (!logo && !txt(v.name, 60)) return true;
+  return { logo, w: Math.max(1, Math.min(4000, +v.w || 887)), h: Math.max(1, Math.min(4000, +v.h || 632)), name: txt(v.name, 60), phone: txt(v.phone, 40), lead: txt(v.lead, 60) };
 }
 
 export function normPhone(v) {

@@ -48,8 +48,10 @@ async function renderLoad(manifest) {
   for (const v of MEDIA.videos.values()) { v.loop = false; v.autoplay = false; v.pause(); }
   bgCache.clear();
 
-  if (manifest.endCard !== false) await imageReady(SHOP.logo);
-  const plan = withEndCard(buildProjectPlan(pages, manifest.mode === 'reveal' ? 'reveal' : 'story', clamp(+manifest.pace || 1, 0.6, 1.6)), manifest.endCard !== false);
+  // the order's own shop card (logo, name, phone), or ours for older orders
+  const card = manifest.endCard && typeof manifest.endCard === 'object' ? { ...manifest.endCard, lead: manifest.endCard.lead || SHOP.lead } : { logo: SHOP.logo, w: 887, h: 632, lead: SHOP.lead };
+  if (manifest.endCard !== false && card.logo) await imageReady(card.logo);
+  const plan = withEndCard(buildProjectPlan(pages, manifest.mode === 'reveal' ? 'reveal' : 'story', clamp(+manifest.pace || 1, 0.6, 1.6)), manifest.endCard !== false, card);
   await syncVideos(videoTargets(plan, 0), true);
   const check = checkPlan(plan);
   const { W, H } = FORMATS[plan.format];

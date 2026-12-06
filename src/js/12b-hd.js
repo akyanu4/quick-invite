@@ -9,7 +9,7 @@ function hdOrders() { try { return JSON.parse(localStorage.getItem(HD.key) || '[
 function hdSave(list) { try { localStorage.setItem(HD.key, JSON.stringify(list.slice(0, 12))); } catch {} }
 
 function hdManifest() {
-  return { pages: S.pages.map(clean), mode: S.pages.length > 1 ? 'story' : V.mode, pace: V.pace, music: V.music === 'none' ? 'none' : 'pad', endCard: V.endCard !== false };
+  return { pages: S.pages.map(clean), mode: S.pages.length > 1 ? 'story' : V.mode, pace: V.pace, music: V.music === 'none' ? 'none' : 'pad', endCard: V.endCard !== false ? shopCard() : false };
 }
 
 /** Wires the HD part of the Video window. Called each time the window opens. */
