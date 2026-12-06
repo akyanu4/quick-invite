@@ -27,11 +27,13 @@ export async function POST(request) {
         [worker, x.info ? JSON.stringify(x.info) : null]);
       // abandoned jobs (PC switched off or crashed mid-render)
       await q(
-        `UPDATE hd_jobs SET status = 'FAILED', error = 'The video could not be finished after several tries.', finished_at = now()
+        `UPDATE hd_jobs SET status = 'FAILED', error = 'The video could not be finished after several tries.', finished_at = now(),
+           fail_log = fail_log || jsonb_build_object('at', now(), 'attempt', attempts, 'worker', worker_id, 'error', 'The PC stopped reporting (switched off or crashed).')
          WHERE status = 'PROCESSING' AND heartbeat_at < now() - make_interval(secs => $1) AND attempts >= $2`,
         [LIMITS.leaseSeconds, LIMITS.maxAttempts]);
       await q(
-        `UPDATE hd_jobs SET status = 'PENDING', worker_id = NULL, progress = 0
+        `UPDATE hd_jobs SET status = 'PENDING', progress = 0,
+           fail_log = fail_log || jsonb_build_object('at', now(), 'attempt', attempts, 'worker', worker_id, 'error', 'The PC stopped reporting; back in the queue.'), worker_id = NULL
          WHERE status = 'PROCESSING' AND heartbeat_at < now() - make_interval(secs => $1)`,
         [LIMITS.leaseSeconds]);
       const job = await one(
@@ -72,6 +74,7 @@ export async function POST(request) {
            status = CASE WHEN $4 AND attempts < $5 THEN 'PENDING' ELSE 'FAILED' END,
            worker_id = CASE WHEN $4 AND attempts < $5 THEN NULL ELSE worker_id END,
            progress = 0, error = $3, finished_at = CASE WHEN $4 AND attempts < $5 THEN NULL ELSE now() END,
+           fail_log = fail_log || jsonb_build_object('at', now(), 'attempt', attempts, 'worker', $2::text, 'error', $3::text, 'released', $6::boolean),
            attempts = CASE WHEN $6 THEN greatest(0, attempts - 1) ELSE attempts END
          WHERE id = $1 AND worker_id = $2 AND status = 'PROCESSING' RETURNING status`,
         [id, worker, msg, x.retry === true, LIMITS.maxAttempts, x.released === true]);

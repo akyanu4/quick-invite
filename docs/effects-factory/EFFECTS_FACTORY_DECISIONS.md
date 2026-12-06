@@ -11,3 +11,6 @@
 | D7 | 2026-12-06 | Playground renders go through the normal HD queue as paid jobs with price 0 and `source = 'playground'` | One queue, one worker, the same MP4 check; the admin page shows them with other orders. |
 | D8 | 2026-12-06 | Compositions are saved with a version number; a save with an old version is refused | Two admin tabs can't silently overwrite each other. |
 | D9 | 2026-12 | Fonts are Google Fonts (SIL Open Font License) bundled for rendering; art is the owner's Quick Invitations art | Licensing: OFL allows bundling and use in videos. |
+| D10 | 2026-12-06 | Compositions play "as designed" by default (each line at its own time, keyframes as set); "story" (one group at a time) is a choice per composition | Authoring needs to see exactly the timing it set. |
+| D11 | 2026-12-06 | "Published" marks a composition as finished inside the studio only; showing it to customers is M7 | Nothing unfinished reaches customers. |
+| D12 | 2026-12-06 | A render keeps its own copy of the composition; one active render per composition version | Editing never changes a job already queued; pressing Render twice doesn't queue it twice. |

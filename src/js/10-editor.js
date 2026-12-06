@@ -49,6 +49,7 @@ const pushHist = debounce(() => { S.hist.push(projectState()); updateUndo(); ren
 const autosave = debounce(() => saveNow(true), 2500);
 function saveNow(quiet) {
   if (!S.scene) return;
+  if (S.comp) return saveComposition(quiet); // a Playground composition saves to the server, never to My invitations
   const r = saveProject(S.pages);
   S.dirty = false;
   if (!quiet) toast(r === 'partial' ? 'Saved, but photos were too large to keep in this browser.' : r ? 'Saved to My invitations.' : 'Could not save: this browser\'s storage is full.', r === true ? '' : 'bad');
@@ -740,7 +741,7 @@ function editorAction(act) {
   if (act === 'video') openVideo();
   if (act === 'timeline') openTimeline();
   if (act === 'quick') quickCheck();
-  if (act === 'leave') { saveNow(true); go(S.gal.event || S.event ? 'templates' : 'home'); }
+  if (act === 'leave') { if (S.comp) { $('[data-pg=back]')?.click(); return; } saveNow(true); go(S.gal.event || S.event ? 'templates' : 'home'); }
 }
 document.addEventListener('keydown', (e) => {
   if (S.view !== 'editor' || $('.modal:not([hidden])')) return;

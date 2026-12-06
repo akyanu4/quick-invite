@@ -3,7 +3,7 @@
 | Milestone | Status | Evidence |
 |---|---|---|
 | Phases 1–8 (engine, effects, UI, checks) | Done (Dec 2026) | `npm test` sections 1–10; rendered MP4s (presets, composed look, photo pair, art) |
-| M1 Effects Playground | In progress | |
+| M1 Effects Playground | Built and tested locally; **waiting for the production run on the desktop worker** (acceptance 12–13) | see M1 below |
 | M2 Feature flag | Not started | |
 | M3 Composition tools | Not started | |
 | M4 Layer panel and multi-select timing | Not started | |
@@ -13,3 +13,55 @@
 
 ## Log
 - 2026-12-06: audit against the master plan (see ARCHITECTURE §1); roadmap M1–M7; docs moved to `docs/effects-factory/`.
+
+## M1 — Effects Playground (2026-12-06)
+
+### What was built
+- `#playground` (admin only; linked from #admin): new composition (name, description, background design, occasion,
+  size), list by state (Drafts / Published / Archived / All), Open in editor, Quick preview, Render MP4, Duplicate,
+  Publish / Back to draft / Archive / Restore, Delete (archived only), earlier versions with Restore, renders with
+  status, attempts, failure log, Play, Compare with preview, Download.
+- Composition mode in the editor: a bar with name, description, how it plays (as designed / story), Save draft
+  (to the server, never to My invitations), Quick preview, Render MP4, Back to Playground. Ctrl+S and the save icon
+  save the composition.
+- Quick preview and Compare use `buildProjectPlan` + `drawFrame`, the same plan and drawing as the HD render; Compare
+  plays the live preview and the MP4 side by side with one play button and one time slider.
+
+### Database migrations (automatic, `CREATE … IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`, additive only)
+- `fx_compositions` (id, name, description, status draft|published|archived, doc JSONB, thumb, version, created_at, updated_at)
+- `fx_composition_versions` (comp_id, version, name, description, doc, saved_at) — every replaced version is kept
+- `hd_jobs`: `source` ('customer' default | 'playground'), `comp_id`, `comp_version`, `fail_log` JSONB (every failed
+  attempt: time, attempt, worker, error), index on (comp_id, created_at)
+
+### API changes (`api/admin.js`, admin token required)
+GET `comp-list`, `comp-get`, `comp-versions`, `comp-renders`; POST `comp-save` (optimistic version check, 409 on a stale
+save, keeps the replaced version), `comp-duplicate`, `comp-status`, `comp-restore`, `comp-delete` (archived only),
+`comp-render` (one active render per composition version). `api/hd-worker.js`: failures appended to `fail_log`,
+including PCs that stop reporting. Customer endpoints unchanged.
+
+### Reliability (existing queue, reused)
+Retries: 3 attempts; no double processing: `FOR UPDATE SKIP LOCKED`; interrupted jobs: back in the queue after 3
+minutes without a heartbeat; worker offline: jobs and compositions wait in the database; failures: every attempt in
+`fail_log`; a render keeps its own copy of the composition, so later edits never change a job in the queue.
+
+### Files
+New: `src/js/12t-playground.js`, `tests/playground.mjs`. Changed: `api/_lib/hd.js`, `api/admin.js`, `api/hd-worker.js`,
+`src/js/09-pages.js`, `src/js/10-editor.js`, `src/js/12r-accounts.js`, `src/js/14-main.js`, `src/index.html`,
+`src/styles.css`, `tests/run.mjs`.
+
+### Test results (actual)
+- `npm test`: all sections pass, including section 11 (22 Playground API checks: admin only, exact round trip,
+  versions kept, stale save refused, duplicate, states, queue, no double claim, retry, failure log, admin orders list).
+- UI walkthrough in the real editor (local server): 1 sign in · 2 create · 3 background colour · 4 extra text lines
+  · 5 gold-foil material + Tracking In, Typewriter entrances · 6 art ornament + golden dust · 7 start at 2.5 s in the
+  Timeline + scale keyframes · 8 save (v1) · 9 browser reload + reopen: settings identical · 10 quick preview plays
+  (16.1 s) · 11 render queued and shown under Renders.
+- Real worker program (`worker/worker.mjs`, local storage) took both Playground jobs from the queue: 16.2 s and 16.1 s
+  MP4s, H.264 1080×1920 30 fps + AAC, "checked" (black/frozen check passed), made in 187–188 s here; frames show
+  the background, ornament, particles, the 2.5 s start and the gold-foil line. Compare view: preview and MP4 in
+  step at 7.1 s.
+- Found and fixed during the walkthrough: the Playground bar broke the editor grid (canvas covered the toolbar).
+
+### Remaining for acceptance
+Production run: ADMIN_PASSWORD and SESSION_SECRET set in Vercel; the desktop worker running the latest version; a
+composition rendered by the desktop worker and checked visually (acceptance 12–13).

@@ -6,17 +6,60 @@
 // POST ?op=shop    { id, approve }
 // POST ?op=promo   { code, discount_pct, max_uses?, expires_at?, note? } (create or update)
 // POST ?op=promo-active { code, active }
+// Effects Playground (compositions):
+// Compositions are kept apart from the customer designs: they never appear in the gallery or the customer editor.
+// GET  ?op=comp-list                              → { comps: [{ id, name, description, status, version, pages, format, thumb, updated_at, renders }] }
+// GET  ?op=comp-get&id=                           → { comp: { id, name, description, status, version, doc, updated_at } }
+// GET  ?op=comp-versions&id=                      → { versions: [{ version, name, saved_at, pages }] }   (earlier saves)
+// GET  ?op=comp-renders&id=                       → { renders: [...] }   this composition's HD renders, newest first
+// POST ?op=comp-save { id?, name, description?, doc, version?, thumb? } → { id, version }  (409 when saved elsewhere since)
+//      the version being replaced is kept in fx_composition_versions
+// POST ?op=comp-duplicate { id }                  → { id }   a new draft copy
+// POST ?op=comp-status { id, status }             draft | published | archived
+// POST ?op=comp-restore { id, version }           the earlier version becomes a new save (nothing is lost)
+// POST ?op=comp-delete { id }                     only archived compositions can be deleted
+// POST ?op=comp-render { id, mode?, music? }      → { id, token }  an HD job (paid, price 0, source 'playground')
 
-import { HttpError, clientIp, fail, json, loginGuard, loginResult, one, q, readJson, requireAdmin, safeEqual, signToken, str } from './_lib/hd.js';
+import { HttpError, LIMITS, checkManifest, clientIp, fail, json, loginGuard, loginResult, one, q, randomId, readJson, requireAdmin, safeEqual, sha256, signToken, str } from './_lib/hd.js';
+import { randomBytes } from 'node:crypto';
 
-const orderView = (o) => ({ id: o.id, name: o.name, phone: o.phone, status: o.status, progress: o.progress, price: o.price, pay_status: o.pay_status, utr: o.utr, promo_code: o.promo_code, pay_note: o.pay_note,
+/** A composition document: { pages: [...] } within the HD limits (pages, size). Rendering checks it in full. */
+function checkDoc(doc) {
+  if (!doc || typeof doc !== 'object' || !Array.isArray(doc.pages) || !doc.pages.length) throw new HttpError(400, 'The composition has no pages.');
+  if (doc.pages.length > LIMITS.pages) throw new HttpError(400, `A composition can have 1 to ${LIMITS.pages} pages.`);
+  if (doc.pages.some((p) => !p || typeof p !== 'object' || !Array.isArray(p.elements))) throw new HttpError(400, 'A page of the composition is broken.');
+  return { pages: doc.pages, mode: doc.mode === 'story' ? 'story' : 'reveal', pace: Math.min(1.6, Math.max(0.6, +doc.pace || 1)), music: typeof doc.music === 'string' ? doc.music.slice(0, 20) : 'pad' };
+}
+
+const orderView = (o) => ({ id: o.id, source: o.source, name: o.name, phone: o.phone, status: o.status, progress: o.progress, price: o.price, pay_status: o.pay_status, utr: o.utr, promo_code: o.promo_code, pay_note: o.pay_note,
   video_url: o.video_url, seconds: o.seconds, error: o.error, shop_id: o.shop_id, pages: o.pages, created_at: o.created_at, finished_at: o.finished_at });
-const COLS = `id, name, phone, status, progress, price, pay_status, utr, promo_code, pay_note, video_url, seconds, error, shop_id, jsonb_array_length(manifest->'pages') AS pages, created_at, finished_at`;
+const COLS = `id, source, name, phone, status, progress, price, pay_status, utr, promo_code, pay_note, video_url, seconds, error, shop_id, jsonb_array_length(manifest->'pages') AS pages, created_at, finished_at`;
 
 export async function GET(request) {
   try {
     requireAdmin(request);
-    const op = new URL(request.url).searchParams.get('op');
+    const u = new URL(request.url), op = u.searchParams.get('op');
+    const cid = str(u.searchParams.get('id'), 40);
+    if (op === 'comp-list') {
+      const rows = await q(`SELECT c.id, c.name, c.description, c.status, c.version, c.thumb, c.updated_at, jsonb_array_length(c.doc->'pages') AS pages, c.doc->'pages'->0->>'format' AS format,
+          (SELECT count(*)::int FROM hd_jobs j WHERE j.comp_id = c.id) AS renders,
+          (SELECT j.status FROM hd_jobs j WHERE j.comp_id = c.id ORDER BY j.created_at DESC LIMIT 1) AS last_render
+        FROM fx_compositions c ORDER BY c.updated_at DESC LIMIT 300`);
+      return json({ comps: rows });
+    }
+    if (op === 'comp-get') {
+      const c = await one('SELECT id, name, description, status, version, doc, updated_at FROM fx_compositions WHERE id = $1', [cid]);
+      if (!c) throw new HttpError(404, 'Composition not found.');
+      return json({ comp: c });
+    }
+    if (op === 'comp-versions') {
+      return json({ versions: await q(`SELECT version, name, saved_at, jsonb_array_length(doc->'pages') AS pages FROM fx_composition_versions WHERE comp_id = $1 ORDER BY version DESC LIMIT 50`, [cid]) });
+    }
+    if (op === 'comp-renders') {
+      return json({ renders: await q(`SELECT id, status, progress, attempts, error, fail_log, video_url, seconds, comp_version, created_at, started_at, finished_at,
+          (SELECT count(*)::int FROM hd_jobs p WHERE p.status = 'PENDING' AND p.pay_status = 'paid' AND p.created_at < hd_jobs.created_at) AS ahead
+        FROM hd_jobs WHERE comp_id = $1 ORDER BY created_at DESC LIMIT 20`, [cid]) });
+    }
     if (op !== 'summary') throw new HttpError(400, 'Unknown request.');
     const [payments, orders, shops, promos, worker, money] = await Promise.all([
       q(`SELECT ${COLS} FROM hd_jobs WHERE pay_status = 'submitted' ORDER BY created_at`),
@@ -34,7 +77,7 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     const op = new URL(request.url).searchParams.get('op');
-    const x = await readJson(request, 10_000);
+    const x = await readJson(request, op === 'comp-save' ? LIMITS.bodyBytes : 10_000);
     if (op === 'login') {
       const pw = process.env.ADMIN_PASSWORD || '';
       if (pw.length < 12) throw new HttpError(503, 'The admin screen is not switched on yet (ADMIN_PASSWORD is not set).');
@@ -66,6 +109,69 @@ export async function POST(request) {
       await q(`INSERT INTO studio_promos (code, discount_pct, max_uses, expires_at, note) VALUES ($1,$2,$3,$4,$5)
         ON CONFLICT (code) DO UPDATE SET discount_pct = $2, max_uses = $3, expires_at = $4, note = $5, active = true`, [code, pct, maxUses, expires, str(x.note, 120)]);
       return json({ ok: true });
+    }
+    const xid = str(x.id, 40);
+    if (op === 'comp-save') {
+      const doc = checkDoc(x.doc), name = str(x.name, 120) || 'Untitled composition', desc = str(x.description, 600);
+      const thumb = typeof x.thumb === 'string' && x.thumb.startsWith('data:image/') && x.thumb.length < 120_000 ? x.thumb : null;
+      if (!xid) {
+        const id = randomId('fx');
+        await q('INSERT INTO fx_compositions (id, name, description, doc, thumb) VALUES ($1, $2, $3, $4, $5)', [id, name, desc, JSON.stringify(doc), thumb]);
+        return json({ id, version: 1 }, 201);
+      }
+      // keep the version being replaced, then replace it (only if nobody saved in between)
+      const kept = await one(`INSERT INTO fx_composition_versions (comp_id, version, name, description, doc, saved_at)
+          SELECT id, version, name, description, doc, updated_at FROM fx_compositions WHERE id = $1 AND version = $2
+        ON CONFLICT (comp_id, version) DO NOTHING RETURNING version`, [xid, +x.version || 0]);
+      const r = await one(`UPDATE fx_compositions SET name = $2, description = $3, doc = $4, thumb = coalesce($5, thumb), version = version + 1, updated_at = now()
+        WHERE id = $1 AND version = $6 RETURNING version`, [xid, name, desc, JSON.stringify(doc), thumb, +x.version || 0]);
+      if (!r) {
+        if (kept) await q('DELETE FROM fx_composition_versions WHERE comp_id = $1 AND version = $2', [xid, kept.version]);
+        const cur = await one('SELECT version FROM fx_compositions WHERE id = $1', [xid]);
+        throw new HttpError(cur ? 409 : 404, cur ? 'This composition was saved somewhere else since you opened it. Open it again to get the latest version.' : 'Composition not found.');
+      }
+      return json({ id: xid, version: r.version });
+    }
+    if (op === 'comp-duplicate') {
+      const id = randomId('fx');
+      const r = await one(`INSERT INTO fx_compositions (id, name, description, doc, thumb, status)
+          SELECT $2, left(name || ' (copy)', 120), description, doc, thumb, 'draft' FROM fx_compositions WHERE id = $1 RETURNING id`, [xid, id]);
+      if (!r) throw new HttpError(404, 'Composition not found.');
+      return json({ id }, 201);
+    }
+    if (op === 'comp-status') {
+      if (!['draft', 'published', 'archived'].includes(x.status)) throw new HttpError(400, 'Unknown state.');
+      const r = await one('UPDATE fx_compositions SET status = $2 WHERE id = $1 RETURNING id', [xid, x.status]);
+      if (!r) throw new HttpError(404, 'Composition not found.');
+      return json({ ok: true });
+    }
+    if (op === 'comp-restore') {
+      const v = await one('SELECT name, description, doc FROM fx_composition_versions WHERE comp_id = $1 AND version = $2', [xid, +x.version || 0]);
+      if (!v) throw new HttpError(404, 'That version is not kept.');
+      await q(`INSERT INTO fx_composition_versions (comp_id, version, name, description, doc, saved_at)
+        SELECT id, version, name, description, doc, updated_at FROM fx_compositions WHERE id = $1 ON CONFLICT (comp_id, version) DO NOTHING`, [xid]);
+      const r = await one(`UPDATE fx_compositions SET name = $2, description = $3, doc = $4, version = version + 1, updated_at = now() WHERE id = $1 RETURNING version`, [xid, v.name, v.description, JSON.stringify(v.doc)]);
+      return json({ id: xid, version: r.version });
+    }
+    if (op === 'comp-delete') {
+      const c = await one('SELECT status FROM fx_compositions WHERE id = $1', [xid]);
+      if (!c) throw new HttpError(404, 'Composition not found.');
+      if (c.status !== 'archived') throw new HttpError(400, 'Archive a composition before deleting it.');
+      await q('DELETE FROM fx_composition_versions WHERE comp_id = $1', [xid]); await q('DELETE FROM fx_compositions WHERE id = $1', [xid]);
+      return json({ ok: true });
+    }
+    if (op === 'comp-render') {
+      const c = await one('SELECT id, name, doc, version FROM fx_compositions WHERE id = $1', [xid]);
+      if (!c) throw new HttpError(404, 'Composition not found.');
+      const manifest = checkManifest({ ...c.doc, mode: ['story', 'reveal'].includes(x.mode) ? x.mode : c.doc.mode, music: x.music || c.doc.music, endCard: false });
+      const id = randomId('hd'), token = randomBytes(18).toString('base64url');
+      // the same composition version already waiting or being made: don't queue it twice
+      const busy = await one(`SELECT id FROM hd_jobs WHERE comp_id = $1 AND comp_version = $2 AND status IN ('PENDING','PROCESSING')`, [c.id, c.version]);
+      if (busy) throw new HttpError(409, 'This version is already being rendered. Its progress is in the list below.');
+      await q(`INSERT INTO hd_jobs (id, token_hash, name, phone, manifest, manifest_hash, ip, price, pay_status, paid_at, source, comp_id, comp_version)
+        VALUES ($1, $2, $3, '0000000000', $4, $5, $6, 0, 'paid', now(), 'playground', $7, $8)`,
+        [id, sha256(token), ('Playground: ' + c.name).slice(0, 80), JSON.stringify(manifest), sha256(JSON.stringify(manifest)), clientIp(request), c.id, c.version]);
+      return json({ id, token }, 201);
     }
     if (op === 'promo-active') { await q('UPDATE studio_promos SET active = $2 WHERE code = $1', [str(x.code, 40), !!x.active]); return json({ ok: true }); }
     throw new HttpError(400, 'Unknown request.');

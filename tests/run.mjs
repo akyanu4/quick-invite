@@ -309,6 +309,13 @@ try {
       const bad = rows.filter((r) => r.startsWith('FAIL'));
       bad.forEach((r) => fail(r.slice(5)));
       if (!bad.length) ok(`${rows.length} payment checks: pay first, promo codes, UTR, admin approval, shop price, password lock`);
+      // 11 ─ Effects Playground (same server: admin sign-in on)
+      console.log('11. Effects Playground');
+      const { playgroundFlow } = await import(join(root, 'tests/playground.mjs'));
+      const pr = await playgroundFlow(`http://127.0.0.1:${port2}`, manifest.pages[0]);
+      const pbad = pr.filter((r) => r.startsWith('FAIL'));
+      pbad.forEach((r) => fail(r.slice(5)));
+      if (!pbad.length) ok(`${pr.length} Playground checks: admin only, exact round trip, versions kept, conflicts refused, duplicate, states, queue, retry, failure log`);
     } finally { srv2.kill(); }
   }
 } finally {

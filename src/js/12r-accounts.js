@@ -91,7 +91,7 @@ async function renderAdmin() {
   const tabs = [['payments', `Payments to check (${d.payments.length})`], ['orders', 'HD orders'], ['shops', `Shops${pend ? ` (${pend} new)` : ''}`], ['promos', 'Promo codes']];
   box.innerHTML = `<div class="adm-head"><div class="adm-stat"><b>₹${d.money.month}</b><span>paid in the last 30 days (${d.money.month_n} video${d.money.month_n === 1 ? '' : 's'})</span></div>
     <div class="adm-stat"><b class="${seen < 20 ? 'ok' : 'bad'}">${seen < 20 ? 'On' : 'Off'}</b><span>rendering PC${d.worker_seen ? ', last seen ' + when(d.worker_seen) : ''}</span></div>
-    <button class="btn ghost sm" id="adm-out">Sign out</button></div>
+    <a class="btn primary sm" href="#playground">Effects Playground</a><button class="btn ghost sm" id="adm-out">Sign out</button></div>
     <div class="fx-tags adm-tabs">${tabs.map(([k, n]) => `<button data-t="${k}" class="${ADM.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div><div id="adm-body"></div>`;
   $$('[data-t]', box).forEach((b) => (b.onclick = () => { ADM.tab = b.dataset.t; renderAdmin(); }));
   $('#adm-out').onclick = () => { sessionStorage.removeItem(ACC.adminKey); renderAdmin(); };
@@ -106,7 +106,7 @@ async function renderAdmin() {
     $$('[data-no]', body).forEach((b) => (b.onclick = () => { const note = prompt('Message for the customer:', 'Payment not found. Check the transaction ID and send it again.'); if (note !== null) act('payment', { id: b.dataset.no, approve: false, note }, 'The customer will see your message.'); }));
   } else if (ADM.tab === 'orders') {
     body.innerHTML = `<div class="acct-table"><table><thead><tr><th>Date</th><th>Customer</th><th>Price</th><th>Payment</th><th>Video</th><th></th></tr></thead><tbody>${d.orders.map((o) => `<tr>
-      <td>${when(o.created_at)}</td><td>${esc(o.name)}<br><small class="muted">${esc(o.phone)}${o.shop_id ? ' · shop' : ''}</small></td><td>₹${o.price}</td><td>${payTxt(o)}${o.utr ? `<br><small class="mono">${esc(o.utr)}</small>` : ''}</td>
+      <td>${when(o.created_at)}</td><td>${esc(o.name)}<br><small class="muted">${o.source === 'playground' ? 'Effects Playground' : esc(o.phone) + (o.shop_id ? ' · shop' : '')}</small></td><td>₹${o.price}</td><td>${payTxt(o)}${o.utr ? `<br><small class="mono">${esc(o.utr)}</small>` : ''}</td>
       <td>${stTxt(o)}${o.error ? `<br><small class="muted">${esc(o.error)}</small>` : ''}</td>
       <td>${o.video_url ? `<a href="${esc(o.video_url)}" target="_blank" rel="noopener">Open</a> ` : ''}${['COMPLETED', 'FAILED'].includes(o.status) ? `<button class="btn ghost sm" data-remake="${esc(o.id)}">Make again</button>` : ''}${o.status === 'PENDING' ? `<button class="btn ghost sm" data-cancel="${esc(o.id)}">Cancel</button>` : ''}${o.pay_status === 'unpaid' && o.status === 'PENDING' ? `<button class="btn ghost sm" data-free="${esc(o.id)}">Mark paid</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
     $$('[data-remake]', body).forEach((b) => (b.onclick = () => act('order', { id: b.dataset.remake, action: 'remake' }, 'Back in the queue.')));

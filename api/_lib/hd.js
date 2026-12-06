@@ -104,6 +104,33 @@ const SCHEMA = [
      note TEXT NOT NULL DEFAULT '',
      created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS studio_logins (key TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, until TIMESTAMPTZ)`,
+  // Effects Playground (admin): saved compositions; a composition is a project ({ pages }), rendered like an order
+  `CREATE TABLE IF NOT EXISTS fx_compositions (
+     id TEXT PRIMARY KEY,
+     name TEXT NOT NULL,
+     doc JSONB NOT NULL,
+     thumb TEXT,
+     version INTEGER NOT NULL DEFAULT 1,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'customer'`, // customer | playground
+  `ALTER TABLE fx_compositions ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE fx_compositions ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'draft'`, // draft | published | archived
+  // every earlier save of a composition is kept (restore from the Playground)
+  `CREATE TABLE IF NOT EXISTS fx_composition_versions (
+     comp_id TEXT NOT NULL,
+     version INTEGER NOT NULL,
+     name TEXT NOT NULL,
+     description TEXT NOT NULL DEFAULT '',
+     doc JSONB NOT NULL,
+     saved_at TIMESTAMPTZ NOT NULL,
+     PRIMARY KEY (comp_id, version))`,
+  // a Playground render remembers which composition and version it was made from
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS comp_id TEXT`,
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS comp_version INTEGER`,
+  `CREATE INDEX IF NOT EXISTS hd_jobs_comp_idx ON hd_jobs (comp_id, created_at)`,
+  // every failed attempt, not only the last one: [{ at, attempt, worker, error }]
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS fail_log JSONB NOT NULL DEFAULT '[]'::jsonb`,
 ];
 
 export async function q(text, params = []) {

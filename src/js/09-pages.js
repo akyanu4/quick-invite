@@ -4,7 +4,7 @@ const S = {
   gal: { event: '', style: '', price: '', q: '', col: '', colour: '', look: '' }, dirty: false,
 };
 
-const VIEWS = ['home', 'events', 'templates', 'videos', 'projects', 'editor', 'review', 'motion', 'shop', 'admin'];
+const VIEWS = ['home', 'events', 'templates', 'videos', 'projects', 'editor', 'review', 'motion', 'shop', 'admin', 'playground'];
 function go(name) {
   if (typeof galleryStop === 'function') galleryStop(); if (location.hash !== '#' + name) location.hash = name; else route(); }
 function route() {
@@ -25,6 +25,8 @@ function route() {
   if (v === 'motion') renderMotionLib();
   if (v === 'shop') renderShop();
   if (v === 'admin') renderAdmin();
+  if (v === 'playground') renderPlayground();
+  pgBar();
   if (v === 'videos') showVideoApp();
   if (v === 'editor') enterEditor();
   if (v !== 'editor') window.scrollTo(0, 0);
@@ -202,6 +204,7 @@ function startProject(ev, tid, variant) {
   const story = isStory(tid) ? storyPages(tid) : null;
   const s = story ? story[0] : makeScene(ev || tplById(tid).events[0], tid, 'card');
   s.variant = variant || 0;
+  S.comp = null;
   S.pages = (story || [s]).map(autoMotion); S.page = 0; S.scene = s; S.sel = null; S.tab = 'details'; S.dirty = true;
   if (story) S.pages.forEach((p) => prepareMedia(p).then(() => { if (S.view === 'editor' && typeof window.studioRefresh === 'function') window.studioRefresh(); }));
   S.hist.reset(projectState());
@@ -210,6 +213,7 @@ function startProject(ev, tid, variant) {
 function openProject(id) {
   const pages = loadProject(id);
   if (!pages) return toast('That invitation could not be opened.', 'bad');
+  S.comp = null;
   // projects saved before motion styles never had one chosen: give them their design's style and page animations
   // (pages with their own page animations or effects keep them; autoMotion leaves those alone)
   pages.forEach((p) => { p.media = p.media || {}; if (p.motionStyle == null && p.motionAuto == null) autoMotion(p); });
