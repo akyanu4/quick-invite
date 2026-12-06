@@ -514,3 +514,10 @@ input[type=range] { width: 100%; accent-color: var(--emerald); height: 30px }
 .df-ghost { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; padding: 8px 12px; border-radius: 999px; background: var(--emerald, #134E3A); color: #fff; font: 600 13px Lato, sans-serif; box-shadow: 0 6px 18px rgba(0,0,0,.25) }
 #overlay .df-over { outline: 3px dashed #C9A45C !important; outline-offset: 4px; background: rgba(201,164,92,.12) }
 #overlay.df-over { outline: 3px dashed #C9A45C; outline-offset: -3px }
+
+.pic.can-play { position: relative; cursor: pointer }
+.play-badge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; backdrop-filter: blur(4px); transition: opacity .2s; pointer-events: none }
+.pic.playing .play-badge { opacity: 0 }
+.play-wait { position: absolute; inset: 0; display: none; place-items: center; background: rgba(0,0,0,.25); pointer-events: none }
+.pic.loading .play-wait { display: grid }
+.play-wait .spinner { border-color: rgba(255,255,255,.35); border-top-color: #fff }

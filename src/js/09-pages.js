@@ -5,7 +5,8 @@ const S = {
 };
 
 const VIEWS = ['home', 'events', 'templates', 'videos', 'projects', 'editor', 'review', 'motion'];
-function go(name) { if (location.hash !== '#' + name) location.hash = name; else route(); }
+function go(name) {
+  if (typeof galleryStop === 'function') galleryStop(); if (location.hash !== '#' + name) location.hash = name; else route(); }
 function route() {
   let v = (location.hash || '#home').slice(1);
   if (!VIEWS.includes(v)) v = 'home';
@@ -75,7 +76,8 @@ function tplCard(t, event) {
     <div class="meta"><b>${esc(t.name)}</b><span>${esc(t.collection || t.style)} · ${t.variants.length} colours</span></div>
     <div class="acts">${isStory(t.id) ? `<button class="btn ghost" data-a="custom">Customise</button><button class="btn primary" data-a="quick">${icon('video', 16)}Quick video</button>` : `<button class="btn ghost" data-a="preview">${icon('eye', 16)}Preview</button><button class="btn primary" data-a="custom">Customise</button>`}</div>`;
   lazyThumb($('canvas', el), t.id, ev, 0, 260);
-  const open = () => openTemplate(t.id, ev);
+  // animated designs play right in the card; other designs open their preview
+  const open = isStory(t.id) ? galleryPlayable(el, t.id) : () => openTemplate(t.id, ev);
   $('.pic', el).addEventListener('click', open);
   $('.pic', el).addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
   $('[data-a=preview]', el)?.addEventListener('click', open);
