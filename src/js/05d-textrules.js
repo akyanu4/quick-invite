@@ -138,3 +138,30 @@ function storyFlowRules(flow) {
   }
   return out;
 }
+
+// ── 3. a finished story page (also older projects and HD orders made before these rules) ──
+const HONOR_PAIR = /^\s*[.,·\-–]*\s*(mr|mrs|ms|dr|janab|alhaj|haji|begum)\.?\s*(&|and)\s*(mr|mrs|ms|dr|begum)\.?(\s|$)/i;
+/** Fixes what reads wrong on a page whatever the design: "MRS & MR." above a name that already starts "Mrs. & Mr."
+ *  (shown once, with the name), stray dots at the start of a line, and "INVITED BY" set under the hosts' names. */
+function tidyStoryPage(p) {
+  if (!p || !p.story || TEXT_RULES.legacy) return p;
+  const texts = () => p.elements.filter((e) => e.type === 'text');
+  for (const e of texts()) e.text = e.text.replace(/^[\s.,·\-–]+(?=\S)/, '');
+  // the honorific line said twice
+  for (const e of texts()) {
+    const name = texts().find((x) => x !== e && HONOR_PAIR.test(x.text) && p.elements.indexOf(x) > p.elements.indexOf(e));
+    if (!name) continue;
+    if (HONOR_PAIR.test(e.text) && e.text.replace(HONOR_PAIR, '').trim() === '') { p.elements.splice(p.elements.indexOf(e), 1); continue; }
+    // "S/O MRS & MR." (our merged line): keep the relation only
+    const m = e.text.match(/^\s*([SDW]\/O)\s+(mr|mrs|ms|dr)\.?\s*(&|and)\s*(mr|mrs|ms|dr)\.?\s*$/i);
+    if (m) e.text = m[1];
+  }
+  // a label that introduces names comes before them
+  const lab = texts().find((e) => /^invited by$/i.test(e.text.trim()));
+  if (lab) {
+    const i = p.elements.indexOf(lab), host = p.elements.slice(0, i).reverse().find((e) => e.type === 'text');
+    if (host && (host.role === 'heading' || host.role === 'names')) { p.elements.splice(i, 1); p.elements.splice(p.elements.indexOf(host), 0, lab); }
+  }
+  return p;
+}
+const tidyStoryPages = (pages) => { pages.forEach(tidyStoryPage); return pages; };

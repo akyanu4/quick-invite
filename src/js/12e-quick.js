@@ -20,7 +20,7 @@ async function quickCheck() {
   openModal('m-quick');
   try {
     say('Placing your text on every page…');
-    for (const p of S.pages) { try { autoFix(p, 3); } catch {} layoutScene(p); resolveColors(p); }
+    for (const p of S.pages) { tidyStoryPage(p); try { autoFix(p, 3); } catch {} layoutScene(p); resolveColors(p); }
     say('Loading the backgrounds…');
     await Promise.all(S.pages.map((p) => loadSceneImages(p)));
     for (const p of S.pages) await prepareMedia(p);

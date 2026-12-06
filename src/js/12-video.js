@@ -263,6 +263,7 @@ function startMusic(actx, dest, kind, buffer, dur) {
 const V = { endCard: true, plan: null, mode: 'story', pace: 1, music: 'pad', buffer: null, playing: false, t: 0, raf: 0, actx: null, stopMusic: null, blobUrl: null };
 
 function openVideo() {
+  tidyStoryPages(S.pages);
   if (!S.scene) return;
   openModal('m-video');
   $('#v-result').innerHTML = '';

@@ -204,7 +204,7 @@ function openProject(id) {
   const pages = loadProject(id);
   if (!pages) return toast('That invitation could not be opened.', 'bad');
   pages.forEach((p) => { p.media = p.media || {}; });
-  S.pages = pages; S.page = 0; S.scene = pages[0]; S.sel = null; S.tab = 'details'; S.dirty = false;
+  S.pages = tidyStoryPages(pages); S.page = 0; S.scene = pages[0]; S.sel = null; S.tab = 'details'; S.dirty = false;
   S.hist.reset(projectState());
   Promise.all(pages.flatMap((p) => [loadSceneImages(p), prepareMedia(p)])).then(() => { bgCache.clear(); go('editor'); });
 }

@@ -137,7 +137,7 @@ function storyPage(t, sd, fields, ev) {
   }
   els.unshift(...under); // drawn first, under the words
   p.elements = els;
-  return p;
+  return tidyStoryPage(p);
 }
 
 function storyEventDef(t, title) {

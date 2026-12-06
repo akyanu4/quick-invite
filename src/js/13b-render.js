@@ -37,7 +37,7 @@ async function renderLoad(manifest) {
 
   const fontFailures = await loadLocalFonts();
   await loadFonts();
-  S.pages = pages; S.page = 0; S.scene = pages[0];
+  S.pages = tidyStoryPages(pages); S.page = 0; S.scene = pages[0];
 
   // everything a frame can draw must be loaded before frame 0
   const arts = [...new Set(pages.map((p) => tplById(p.template).art).filter(Boolean))];
