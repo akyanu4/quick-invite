@@ -146,6 +146,22 @@ const measureCanvas = document.createElement('canvas').getContext('2d');
  */
 /** How much a picture in the text block shrinks when the words must: calligraphy gives way before the words do. */
 const picK = (el, f) => (el.type === 'media' ? Math.max(0.45, Math.pow(Math.min(f, 1), 1.8)) : Math.min(f, 1));
+/** A soft rounded panel behind the page's words: dark under light text, light under dark text, edges blurred. */
+function drawTextPanel(c, scene) {
+  const ts = scene.elements.filter((e) => e.type === 'text' && !e.hidden && e._ink && e.text.trim());
+  if (!ts.length) return;
+  const x0 = Math.min(...ts.map((e) => e._ink.x)), y0 = Math.min(...ts.map((e) => e._ink.y));
+  const x1 = Math.max(...ts.map((e) => e._ink.x + e._ink.w)), y1 = Math.max(...ts.map((e) => e._ink.y + e._ink.h));
+  const { W } = FORMATS[scene.format], pad = W * 0.045;
+  const light = ts.filter((e) => e._color && relLum(hexToRgb(e._color)) > 0.45).length > ts.length / 2;
+  c.save();
+  c.filter = `blur(${Math.round(W * 0.02)}px)`;
+  const strong = scene.panel >= 2; // a second, firmer step when the first one wasn't enough
+  c.fillStyle = light ? `rgba(12,10,20,${strong ? 0.66 : 0.46})` : `rgba(255,251,242,${strong ? 0.86 : 0.7})`;
+  const x = Math.max(0, x0 - pad), y = y0 - pad, w = Math.min(W, x1 + pad) - x, h = y1 - y0 + pad * 2, r = pad;
+  c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); c.fill();
+  c.restore();
+}
 function layoutScene(scene) {
   layoutIn(scene, null);
   // the calm part of the picture is tried first; if the wording doesn't fit there, the design's whole box
@@ -502,6 +518,8 @@ function renderScene(c, scene, opts = {}) {
   if (opts.zoom && opts.zoom !== 1) { c.save(); c.translate(W / 2, H / 2); c.scale(opts.zoom, opts.zoom); c.translate(-W / 2, -H / 2); drawBackground(c, scene, scale); c.restore(); }
   else drawBackground(c, scene, scale);
   if (opts.under) opts.under(c);
+  // a soft panel behind the words where the picture is too busy to read on (set by the frame inspection)
+  if (scene.panel && !opts.noPanel) drawTextPanel(c, scene);
   // object animations (petals, lanterns, light rays…) sit on the background, under the words
   if (!opts.noObjects) drawObjects(c, scene, opts.time ?? 2.5, 'under');
   for (const el of scene.elements) {

@@ -51,20 +51,95 @@ async function renderLoad(manifest) {
   // the order's own shop card (logo, name, phone), or ours for older orders
   const card = manifest.endCard && typeof manifest.endCard === 'object' ? { ...manifest.endCard, lead: manifest.endCard.lead || SHOP.lead } : { logo: SHOP.logo, w: 887, h: 632, lead: SHOP.lead };
   if (manifest.endCard !== false && card.logo) await imageReady(card.logo);
-  const plan = withEndCard(buildProjectPlan(pages, manifest.mode === 'reveal' ? 'reveal' : 'story', clamp(+manifest.pace || 1, 0.6, 1.6)), manifest.endCard !== false, card);
+  let plan = withEndCard(buildProjectPlan(pages, manifest.mode === 'reveal' ? 'reveal' : 'story', clamp(+manifest.pace || 1, 0.6, 1.6)), manifest.endCard !== false, card);
   await syncVideos(videoTargets(plan, 0), true);
   const check = checkPlan(plan);
   const { W, H } = FORMATS[plan.format];
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.id = 'render-canvas';
   document.body.replaceChildren(cv);
   Object.assign(RENDER, { plan, cv, ctx: cv.getContext('2d'), total: plan.total });
+  let seen = [], fixedPages = [];
+  if (manifest.inspect !== false) { // the rendered frames themselves; fixable pages are fixed here too
+    const build = () => withEndCard(buildProjectPlan(pages, manifest.mode === 'reveal' ? 'reveal' : 'story', clamp(+manifest.pace || 1, 0.6, 1.6)), manifest.endCard !== false, card);
+    const r = await inspectAndFix(build);
+    if (r.fixed.length) { plan = r.plan; Object.assign(RENDER, { plan, total: plan.total }); await syncVideos(videoTargets(plan, 0), true); }
+    seen = r.seen; fixedPages = r.fixed.map((p) => pages.indexOf(p) + 1);
+  }
+  const critical = [...check.scenes.flatMap((s) => s.critical.map((m) => `${s.name}: ${m}`)), ...seen.filter((r) => r.level === 'critical').map((r) => r.msg)];
   return {
     width: W, height: H, fps: RENDER.fps, seconds: plan.total, frames: Math.ceil(plan.total * RENDER.fps),
-    ok: check.ok, critical: check.scenes.flatMap((s) => s.critical.map((m) => `${s.name}: ${m}`)),
-    warnings: check.scenes.flatMap((s) => s.warn.map((m) => `${s.name}: ${m}`)),
+    ok: !critical.length, critical, inspection: seen, panelAdded: fixedPages,
+    warnings: [...check.scenes.flatMap((s) => s.warn.map((m) => `${s.name}: ${m}`)), ...seen.filter((r) => r.level === 'warn').map((r) => r.msg)],
     scenes: check.scenes.map((s) => ({ name: s.name, seconds: +s.dur.toFixed(2), score: s.score })),
     fontFailures, fontsMissing: [...fontState.failed],
   };
+}
+
+/**
+ * Inspects the rendered frames and fixes what it can: a page with words that can't be read on its picture gets a
+ * soft panel behind them (the same page is used by the preview, so what the customer sees is what is delivered),
+ * then the frames are looked at again. Returns the final plan, the findings, and the pages it changed.
+ */
+async function inspectAndFix(build) {
+  let plan = build(), seen = await inspectPlan(plan);
+  const fixed = [];
+  for (let round = 0; round < 2; round++) { // a soft panel, then a firmer one
+    const now = [];
+    for (const r of seen) if (r.level === 'critical' && r.pageRef && (r.pageRef.panel || 0) < 2 && !now.includes(r.pageRef)) { r.pageRef.panel = (r.pageRef.panel || 0) + 1; now.push(r.pageRef); if (!fixed.includes(r.pageRef)) fixed.push(r.pageRef); }
+    if (!now.length) break;
+    plan = build(); seen = await inspectPlan(plan);
+  }
+  return { plan, seen, fixed };
+}
+
+// ── looking at the rendered video before it is delivered ──
+// For every page, at the moment all its words are showing, the frame is drawn twice: complete, and without the words.
+// Per line of text: how much the words change the picture (low = hard to read) and how busy the picture is right
+// under them (high = words on faces, flowers or patterns). Thresholds were set on the approved designs.
+const INSPECT = { minVis: 6, warnVis: 9, maxBusy: 20, warnBusy: 12 };
+function regionStats(full, bare, W, box) {
+  const x0 = Math.max(0, Math.floor(box.x)), y0 = Math.max(0, Math.floor(box.y)), x1 = Math.min(W - 1, Math.ceil(box.x + box.w)), y1 = Math.min(full.height - 1, Math.ceil(box.y + box.h));
+  if (x1 - x0 < 4 || y1 - y0 < 4) return null;
+  const a = full.data, b = bare.data; let vis = 0, n = 0;
+  const L = (d, i) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) { const i = (y * W + x) * 4; vis += Math.abs(L(a, i) - L(b, i)); n++; }
+  // busyness: how much the bare picture varies in 12 px cells (faces, flowers, patterns), not pixel noise
+  const g = 12, cells = [];
+  for (let y = y0; y + g <= y1; y += g) for (let x = x0; x + g <= x1; x += g) {
+    let s = 0, s2 = 0, m = 0;
+    for (let yy = y; yy < y + g; yy += 3) for (let xx = x; xx < x + g; xx += 3) { const v = L(b, (yy * W + xx) * 4); s += v; s2 += v * v; m++; }
+    cells.push(Math.sqrt(Math.max(0, s2 / m - (s / m) ** 2)));
+  }
+  cells.sort((p, q) => p - q);
+  const busy = cells.length ? cells[Math.floor(cells.length * 0.75)] : 0; // the busier quarter of the line's area
+  return { vis: vis / n, busy };
+}
+async function inspectPlan(plan) {
+  const { W, H } = FORMATS[plan.format];
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d', { willReadFrequently: true });
+  const out = [];
+  for (const sc of plan.scenes) {
+    if (sc.endCard) continue;
+    const T = sc.start + Math.min(sc.dur - FADE_OUT - 0.05, sc.lastIn + 0.35);
+    await syncVideos(videoTargets(plan, T), true);
+    drawFrame(c, plan, T, 1); const full = c.getImageData(0, 0, W, H);
+    plan._only = new Set(); drawFrame(c, plan, T, 1); plan._only = null; const bare = c.getImageData(0, 0, W, H);
+    for (const el of sc.sub.elements) {
+      if (el.type !== 'text' || el.hidden || !el._ink || !el.text.trim()) continue;
+      const st = regionStats(full, bare, W, el._ink); if (!st) continue;
+      const what = `${sc.name}: “${el.text.split('\n')[0].slice(0, 28)}”`;
+      const r = { page: sc.name, text: el.text.split('\n')[0].slice(0, 40), vis: +st.vis.toFixed(1), busy: +st.busy.toFixed(1), level: 'ok' };
+      Object.defineProperty(r, 'pageRef', { value: sc.page, enumerable: false }); // not sent back, used to fix the page
+      if (st.vis < INSPECT.minVis) { r.level = 'critical'; r.msg = `${what} can hardly be seen against the picture.`; }
+      else if (st.busy > INSPECT.maxBusy) { r.level = 'critical'; r.msg = `${what} sits on a very busy part of the picture.`; }
+      else if (st.vis < INSPECT.warnVis) { r.level = 'warn'; r.msg = `${what} is faint against the picture.`; }
+      else if (st.busy > INSPECT.warnBusy) { r.level = 'warn'; r.msg = `${what} sits on a busy part of the picture.`; }
+      out.push(r);
+    }
+  }
+  await syncVideos(videoTargets(plan, 0), true);
+  return out;
 }
 
 /** Draws frame i and returns it as JPEG (base64, no prefix). Quality 0.95 is visually lossless before H.264. */
@@ -108,5 +183,6 @@ function startRenderMode() {
   document.querySelectorAll('link[href*="fonts.googleapis"], link[href*="fonts.gstatic"]').forEach((l) => l.remove());
   document.body.classList.add('render-mode');
   window.QI_RENDER = { load: renderLoad, frame: renderFrame, audio: renderAudio, version: 1 };
+  window.QI_RENDER_PLAN = () => RENDER.plan;
   window.QI_RENDER_READY = true;
 }

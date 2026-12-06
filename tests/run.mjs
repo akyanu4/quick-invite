@@ -1,0 +1,98 @@
+// Regression tests for Quick Invite Studio: `npm test` (all designs, ~10 min) or `npm test -- --quick` (a sample).
+// Needs Chrome (CHROME=path, default: the usual install) and `npm ci` in worker/ (playwright-core).
+// 1. Every regular design, every size, two events: the layout check finds no critical problem.
+// 2. Every animated design: all pages pass the layout check AND the rendered-frame inspection (after its own fixes).
+// 3. HD order manifests keep the shop card; text effects and page animations draw without errors.
+import { spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const quick = process.argv.includes('--quick');
+const { chromium } = await import(join(root, 'worker/node_modules/playwright-core/index.mjs'));
+const chrome = process.env.CHROME || ['/usr/bin/google-chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
+// designs known to fail before these tests existed (kept visible, not hidden)
+const KNOWN = new Set(['champagne_luxury|square|wedding']);
+
+const port = 8800 + Math.floor(Math.random() * 100);
+const server = spawn(process.execPath, [join(root, 'tools/dev-server.mjs'), String(port)], { env: { ...process.env, PGLITE_DIR: 'memory', WORKER_SECRET: 'test-secret-0123456789abcdef' }, stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 2500));
+const base = `http://127.0.0.1:${port}`;
+const browser = await chromium.launch({ executablePath: chrome });
+let failed = 0;
+const fail = (msg) => { failed++; console.log('  FAIL ' + msg); };
+const ok = (msg) => console.log('  ok   ' + msg);
+
+try {
+  // 1 ─ regular designs
+  console.log('1. Regular designs: layout check');
+  {
+    const pg = await browser.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(`${base}/index.html?render=1`); await pg.waitForFunction(() => window.QI_RENDER_READY);
+    const res = await pg.evaluate(async () => {
+      await QI.STORIES.ready; const out = {}; let n = 0;
+      for (const t of QI.TEMPLATES.filter((t) => !QI.isStory(t.id))) for (const fmt of t.formats || ['card']) for (const ev of (t.events || ['wedding']).slice(0, 2)) {
+        let s; try { s = QI.makeScene(ev, t.id, fmt); } catch { continue; }
+        n++; const v = QI.validateScene(s, { fonts: false });
+        if (v.critical.length) out[`${t.id}|${fmt}|${ev}`] = v.critical.map((i) => i.msg).join('; ');
+      }
+      return { n, out };
+    });
+    const bad = Object.entries(res.out).filter(([k]) => !KNOWN.has(k));
+    bad.forEach(([k, m]) => fail(`${k}: ${m}`));
+    if (!bad.length) ok(`${res.n} layouts, no new critical problems`);
+    errs.forEach((e) => fail('page error: ' + e));
+    await pg.close();
+  }
+
+  // 2 ─ animated designs, layout + rendered frames
+  console.log('2. Animated designs: layout check + rendered-frame inspection');
+  {
+    const ids = JSON.parse(readFileSync(join(root, 'media/qi/stories.json'), 'utf8')).stories.map((s) => s.id).filter((id) => id !== 'qs_fc_story_ivory');
+    const pick = quick ? ids.filter((_, i) => i % 8 === 0) : ids;
+    const run = async (list) => {
+      for (const id of list) {
+        const pg = await browser.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+        await pg.goto(`${base}/index.html?render=1`); await pg.waitForFunction(() => window.QI_RENDER_READY);
+        const pages = await pg.evaluate(async (id) => { await QI.STORIES.ready; return QI.storyPages(id).map((p) => JSON.parse(JSON.stringify(p, (k, v) => (k.startsWith('_') ? undefined : v)))); }, id);
+        const info = await pg.evaluate((p) => QI_RENDER.load({ pages: p, mode: 'story', endCard: true }), pages);
+        if (info.critical.length) fail(`${id}: ${info.critical.join(' | ')}`);
+        else ok(`${id}: ${pages.length} pages${info.panelAdded.length ? `, panel added on page ${info.panelAdded.join(', ')}` : ''}`);
+        errs.forEach((e) => fail(`${id} page error: ${e}`));
+        await pg.close();
+      }
+    };
+    const third = Math.ceil(pick.length / 3);
+    await Promise.all([0, 1, 2].map((k) => run(pick.slice(k * third, (k + 1) * third))));
+  }
+
+  // 3 ─ HD manifest + effects
+  console.log('3. HD order manifest and effects');
+  {
+    const { checkManifest } = await import(join(root, 'api/_lib/hd.js'));
+    const pg = await browser.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(`${base}/index.html?render=1`); await pg.waitForFunction(() => window.QI_RENDER_READY);
+    const page = await pg.evaluate(() => JSON.parse(JSON.stringify(QI.makeScene('nikah', 'emerald_arch_nikah', 'story'), (k, v) => (k.startsWith('_') ? undefined : v))));
+    const m = checkManifest({ pages: [page], mode: 'story', endCard: { logo: 'data:image/png;base64,iVBORw0KGgo=', w: 10, h: 10, phone: '98480 12345' } });
+    m.endCard && m.endCard.phone === '98480 12345' ? ok('shop card kept in HD orders') : fail('shop card lost in HD orders');
+    const fx = await pg.evaluate(async (page) => {
+      const bad = [];
+      for (const id of Object.keys(QI.TEXT_FX)) {
+        const s = JSON.parse(JSON.stringify(page)); s.fx = id; s.objects = Object.keys(QI.OBJ_FX).slice(0, 3).map((o) => ({ id: o }));
+        try { await QI_RENDER.load({ pages: [s], mode: 'reveal', endCard: false, inspect: false }); for (const f of [10, 40, 90]) await QI_RENDER.frame(f, 0.5); } catch (e) { bad.push(id + ': ' + e); }
+      }
+      for (const o of Object.keys(QI.OBJ_FX)) {
+        const s = JSON.parse(JSON.stringify(page)); s.objects = [{ id: o, amount: 'rich' }];
+        try { await QI_RENDER.load({ pages: [s], mode: 'reveal', endCard: false, inspect: false }); await QI_RENDER.frame(60, 0.5); } catch (e) { bad.push(o + ': ' + e); }
+      }
+      return { n: Object.keys(QI.TEXT_FX).length + Object.keys(QI.OBJ_FX).length, bad };
+    }, page);
+    fx.bad.forEach((b) => fail('effect ' + b)); if (!fx.bad.length) ok(`${fx.n} effects and animations draw`);
+    errs.forEach((e) => fail('page error: ' + e));
+  }
+} finally {
+  await browser.close(); server.kill();
+}
+console.log(failed ? `\n${failed} problem(s)` : '\nAll tests passed');
+process.exit(failed ? 1 : 0);

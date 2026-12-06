@@ -6,7 +6,8 @@
   "description": "Design wedding, Nikah, Walima and event invitations in the browser: live editor, layout checks, AI assistant, PNG/JPG/PDF and video export.",
   "scripts": {
     "build": "node build.mjs",
-    "dev": "node build.mjs && npx --yes serve dist -l 3000"
+    "dev": "node build.mjs && npx --yes serve dist -l 3000",
+    "test": "node tests/run.mjs"
   },
   "engines": {
     "node": ">=18"

@@ -64,12 +64,12 @@ function buildPlan(scene, mode = 'story', pace = 1) {
  * background or animation and its own length; backgrounds cross-fade between pages.
  */
 function buildProjectPlan(pages, mode, pace) {
-  if (pages.length < 2) return buildPlan(pages[0], mode, pace);
+  if (pages.length < 2) { const one = buildPlan(pages[0], mode, pace); one.scenes.forEach((s) => (s.page = pages[0])); return one; }
   const scenes = [];
   pages.forEach((pg, i) => {
     const sc = buildPlan(pg, 'reveal', pace).scenes[0];
     if (!sc) return;
-    sc.name = `Page ${i + 1}`;
+    sc.name = `Page ${i + 1}`; sc.page = pg;
     sc.final = i === pages.length - 1;
     // a set length is kept, but a page never ends before its words were on screen long enough to read
     if (pg.dur) sc.dur = Math.max(pg.dur, sc.lastIn + sc.read + FADE_OUT);
@@ -151,7 +151,7 @@ function drawFrame(c, plan, T, scale) {
   const p = scenePalette(sc.sub);
   const still = sc.sub.motion === 'video'; // story pages: the background is the motion
   const zoom = still ? 1 : 1 + 0.035 * clamp(T / plan.total, 0, 1);
-  renderScene(c, sc.sub, { scale, zoom, time: u, anim: animFor(sc, u), under: still || (sc.sub.objects || []).length ? null : (cx) => particles(cx, plan, T, p.line || p.accent || '#C9A45C', W, H) });
+  renderScene(c, sc.sub, { scale, zoom, time: u, only: plan._only, anim: animFor(sc, u), under: still || (sc.sub.objects || []).length ? null : (cx) => particles(cx, plan, T, p.line || p.accent || '#C9A45C', W, H) });
   // pages with a different background cross-fade into the next one while the words fade out
   const nx = scs[i + 1], XF = FADE_OUT;
   const mediaOf = (s) => { const m = s.sub.media?.[s.sub.bg.media]; return m ? videoKey(m) : ''; };
