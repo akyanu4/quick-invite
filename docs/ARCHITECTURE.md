@@ -126,3 +126,16 @@ Pilot (2 days): render mode + local renderer (Day 1); "Get HD video" order table
 - Picture entrance `ink`: revealed through spreading ink blots (`inkBlots` clip). Text option `depth`: a stacked
   shadow under the letters (Text tab → Options → Depth shadow).
 - Motion style `floral_blur` ("Scattered Blur") puts these together.
+
+## 12. Card photos, art library, payments (Dec 2026)
+- **Card photos** (`10c-photo.js`): smart crop on the people (skin tones, weighted to faces), drag/zoom framing,
+  couple pairs (`asset2`), shapes circle/oval/arch/Mughal arch/scalloped/rounded, frames gold/double/ornate/white/none,
+  position above/top/below the names or free; size check for soft photos.
+- **Art library** (`10d-artlib.js`, `media/artlib/` from `tools/import_art.py`, read-only copy of Quick Invitations art):
+  calligraphy recoloured to the design (`el.tint`) and placed above the words (replaces a typed Bismillah), washes behind
+  the page (`el.wash`), illustrations/sketches/ornaments in the clear part of the card.
+- **Payments, shops, admin** (`api/hd-pay.js`, `api/shop.js`, `api/admin.js`, `12r-accounts.js`): pay first, then
+  made (the worker claims only `pay_status = 'paid'`); UPI link + QR, UTR, promo codes (`studio_promos`); shops
+  (`studio_shops`, approval, shop price, end card saved to the account); `#admin` for payments, orders, shops, codes.
+  Settings (Vercel): `UPI_VPA` (turns payments on), `UPI_NAME`, `PRICE_CUSTOMER` (200), `PRICE_SHOP` (50),
+  `SESSION_SECRET` (≥24 characters, sign-in), `ADMIN_PASSWORD` (≥12 characters). Separate from Quick Invitations.
