@@ -79,10 +79,10 @@ export async function POST(request) {
     const op = new URL(request.url).searchParams.get('op');
     const x = await readJson(request, op === 'comp-save' ? LIMITS.bodyBytes : 10_000);
     if (op === 'login') {
-      const pw = process.env.ADMIN_PASSWORD || '';
+      const pw = (process.env.ADMIN_PASSWORD || '').trim(); // a value pasted with a space or line break still works
       if (pw.length < 12) throw new HttpError(503, 'The admin screen is not switched on yet (ADMIN_PASSWORD is not set).');
       const key = 'admin:' + clientIp(request); await loginGuard(key);
-      const ok = safeEqual(str(x.password, 200), pw); await loginResult(key, ok);
+      const ok = safeEqual(String(x.password || '').trim().slice(0, 200), pw); await loginResult(key, ok);
       if (!ok) throw new HttpError(401, 'Wrong admin password.');
       return json({ token: signToken({ sub: 'admin', role: 'admin' }, 14) });
     }
