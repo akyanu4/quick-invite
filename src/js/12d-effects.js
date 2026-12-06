@@ -375,7 +375,7 @@ Object.assign(OBJ_FX, {
 
 function drawObjects(c, scene, u, layer) {
   const list = (scene.objects || []).filter((o) => OBJ_FX[o.id] && !!OBJ_FX[o.id].over === (layer === 'over'));
-  const parts = (scene.particles || []).filter((s) => PARTICLE_KINDS[s.kind] && (s.layer === 'over') === (layer === 'over'));
+  const parts = (Array.isArray(scene.particles) ? scene.particles.slice(0, 4) : []).filter((s) => PARTICLE_KINDS[s.kind] && (s.layer === 'over') === (layer === 'over'));
   if ((scene.atmos || []).length) drawAtmos(c, scene, Math.max(0, u), layer);
   if (!list.length && !parts.length) return;
   const { W, H } = FORMATS[scene.format];

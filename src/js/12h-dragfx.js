@@ -63,7 +63,9 @@ function dragTiles(body) {
   body.appendChild(h(`<p class="note">Point at an effect (or tap it) to see it play on this page below. Drag it onto a line, a picture or the background; or tap it, then tap where it should go.</p>`));
   const pv = h(`<div class="df-preview"><canvas id="df-prev"></canvas><div><b id="df-prev-name">Point at an effect</b><p id="df-prev-desc" class="note">It plays here on your own page.</p></div></div>`);
   const { W, H } = FORMATS[S.scene.format]; const pc = $('canvas', pv); pc.width = 150; pc.height = Math.round((150 * H) / W);
-  body.appendChild(pv);
+  // the sticky preview stays inside the tiles' own block, so it scrolls away with them
+  const box = h(`<div class="df-box"></div>`); body.appendChild(box); box.appendChild(pv);
+  requestAnimationFrame(() => { try { renderScene(pc.getContext('2d'), S.scene, { scale: 150 / W }); } catch {} }); // until an effect is pointed at
   const groups = [['preset', 'Presets (complete looks)'], ['transition', 'Transitions to the next page'], ['particle', 'Particles'], ['atmos', 'Atmosphere'], ['camera', 'Camera moves'], ['treatment', 'Typography sets'], ['material', 'Letter materials'], ['text', 'Text: Adobe-style', (x) => TEXT_FX[x.id]?.adobe], ['text', 'Text: elegant', (x) => !TEXT_FX[x.id]?.adobe], ['hold', 'While it is read'], ['pic', 'Pictures'], ['loop', 'Picture loops'], ['object', 'Page animations'], ['exit', 'Words leave'], ['style', 'Whole styles']];
   const cat = motionCatalog();
   for (const [kind, title, keep] of groups) {
@@ -78,7 +80,7 @@ function dragTiles(body) {
       tile.addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse') dfPreview(item); });
       wrap.appendChild(tile);
     }
-    body.appendChild(det);
+    box.appendChild(det);
   }
 }
 

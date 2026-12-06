@@ -110,6 +110,9 @@ export function checkManifest(m) {
     if (typeof p.template !== 'string' || !/^[a-z0-9_]{1,60}$/.test(p.template)) throw new HttpError(400, `Page ${i + 1} has an unknown design.`);
     if (p.format !== 'story') throw new HttpError(400, 'HD videos are made in phone size. Switch the design to Story 9:16 first.');
     if (!Array.isArray(p.elements) || p.elements.length > LIMITS.elementsPerPage) throw new HttpError(400, `Page ${i + 1} has too many items.`);
+    // effects: a few systems per page, counts the renderer can draw in time (the renderer clamps again)
+    if (p.particles != null && (!Array.isArray(p.particles) || p.particles.length > 4 || p.particles.some((s) => !s || typeof s !== 'object' || +s.count > 400))) throw new HttpError(400, `Page ${i + 1} has too many particle effects.`);
+    if (p.atmos != null && (!Array.isArray(p.atmos) || p.atmos.length > 6)) throw new HttpError(400, `Page ${i + 1} has too many light effects.`);
     for (const e of p.elements) {
       if (!e || typeof e !== 'object') throw new HttpError(400, `Page ${i + 1} has a broken item.`);
       if (e.text != null && (typeof e.text !== 'string' || e.text.length > LIMITS.textChars)) throw new HttpError(400, `A line on page ${i + 1} is too long.`);

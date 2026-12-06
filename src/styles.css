@@ -562,3 +562,17 @@ body.tl-open .editor { height: calc(100dvh - 320px) }
 .tl-clear { border: 0; background: none; cursor: pointer; color: var(--muted, #8a7f72) }
 
 .df-tile[data-k=material], .df-tile[data-k=treatment] { border-color: #D9B25E; background: linear-gradient(180deg, rgba(217,178,94,.18), rgba(217,178,94,.04)) }
+
+/* effects panel (Effects Factory) */
+.fx-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px }
+.fx-tags button { padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font: 600 12px Lato, sans-serif; cursor: pointer }
+.fx-tags button.on { background: var(--gold-soft); border-color: var(--gold, #B08D4C) }
+.fx-presets { max-height: 340px; overflow: auto; padding-right: 2px }
+.ms-grid button.on { background: var(--gold-soft); border-color: var(--gold, #B08D4C) }
+.fx-h { margin: 16px 0 6px; font: 700 13px Lato, sans-serif; color: var(--ink) }
+.fx-h small { font-weight: 400; color: var(--muted) }
+.fx-card { border: 1px solid var(--line); border-radius: 12px; background: var(--paper); margin-bottom: 8px }
+.fx-card summary { display: flex; align-items: center; justify-content: space-between; padding: 9px 10px; cursor: pointer; font-size: 13px; color: var(--ink) }
+.fx-card .x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 2px 6px }
+.fx-body { padding: 0 10px 8px }
+.fx-r span small { color: var(--muted); font-weight: 400 }

@@ -46,7 +46,8 @@ const pHash = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5
 /** Draws one particle system at page time u. Deterministic: position from age only. */
 function drawParticles(c, sys, u, W, H) {
   const d = PARTICLE_KINDS[sys.kind]; if (!d) return;
-  const o = { ...d, ...sys }, n = Math.round((o.count ?? d.count) * (PARTICLE_QUALITY.k[PARTICLE_QUALITY.level] || 1));
+  const o = { ...d, ...sys }, n = Math.min(400, Math.max(0, Math.round((+o.count || d.count) * (PARTICLE_QUALITY.k[PARTICLE_QUALITY.level] || 1))));
+  if (!Array.isArray(o.size) || o.size.length < 2) o.size = d.size; o.size = [clamp(+o.size[0] || 1, 0.5, 300), clamp(+o.size[1] || 1, 0.5, 300)];
   const [ax0, ay0, ax1, ay1] = o.area || [0, 0, 1, 1], AX = ax0 * W, AY = ay0 * H, AW = (ax1 - ax0) * W, AH = (ay1 - ay0) * H;
   const t = u - (o.start || 0); if (t < 0 || (o.end != null && u > o.end)) return;
   const fadeIn = Math.min(1, t / 0.8), fadeOut = o.end != null ? Math.min(1, (o.end - u) / 0.8) : 1;
@@ -114,7 +115,7 @@ const ATMOS = {
 };
 function drawAtmos(c, scene, u, layer) {
   const { W, H } = FORMATS[scene.format];
-  for (const a of scene.atmos || []) { const d = ATMOS[a.kind]; if (d && !!d.over === (layer === 'over')) { c.save(); d.draw(c, u, W, H, a.intensity ?? 1); c.restore(); } }
+  for (const a of (Array.isArray(scene.atmos) ? scene.atmos : []).slice(0, 6)) { const d = ATMOS[a.kind]; if (d && !!d.over === (layer === 'over')) { c.save(); d.draw(c, u, W, H, a.intensity ?? 1); c.restore(); } }
 }
 
 // ── camera presets (zoom/pan/blur over the page's real length) ──

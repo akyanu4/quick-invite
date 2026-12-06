@@ -605,6 +605,7 @@ function tabMotion(body) {
   setTimeout(play, 60);
 
   dragTiles(body);
+  if (!line) effectsPanel(body, s, refresh, renderTab);
 
   // motion style: a designer's set of entrances, emphasis, exits, picture and page animations
   if (!line) {
