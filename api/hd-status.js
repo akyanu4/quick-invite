@@ -30,7 +30,8 @@ export async function GET(request) {
       worker_online: Date.now() - seen < 20 * 60_000,
       // payment: unpaid → (UTR sent) submitted → paid (made) | rejected (with a note)
       price: j.price, pay_status: j.pay_status, pay_note: j.pay_status === 'rejected' ? j.pay_note : null, promo_code: j.promo_code,
-      upi: j.pay_status !== 'paid' && payConfig().on ? { vpa: payConfig().vpa, payee: payConfig().payee, link: upiLink(j) } : null,
+      upi: j.pay_status !== 'paid' && payConfig().vpa ? { vpa: payConfig().vpa, payee: payConfig().payee, link: upiLink(j) } : null,
+      rzp: j.pay_status !== 'paid' && payConfig().rzp ? true : null, // pay online (Razorpay)
     });
   } catch (e) {
     return fail(e);

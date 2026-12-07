@@ -2,11 +2,16 @@
 // GET  ?op=config                                   → { on, prices, payee }
 // POST ?op=promo  { id, t, code }                   → { price, pay_status }   (100% codes make it free at once)
 // POST ?op=utr    { id, t, utr }                    → { pay_status: 'submitted' }  (the admin checks it, then it is made)
+// Razorpay (when its keys are set): the payment confirms itself
+// POST ?op=rzp-order  { id, t }            → { key, order_id, amount, currency, name, description }  opens Checkout
+// POST ?op=rzp-verify { id, t, razorpay_order_id, razorpay_payment_id, razorpay_signature } → { pay_status: 'paid' }
+// POST ?op=rzp-hook   (Razorpay's webhook, signed with RAZORPAY_WEBHOOK_SECRET) → marks paid if the page was closed
 // The customer's own song (orders with music 'file'): the order waits for it (30 minutes at most, then built-in music)
 // POST ?op=song-sign  { id, t }        → { url, api_key, timestamp, public_id, signature }  a one-time upload to Cloudinary
 // POST ?op=song-done  { id, t, url }   → { ok }   the uploaded song's link; the order can now be made
 // POST ?op=song-skip  { id, t }        → { ok }   use the built-in music instead (upload failed or given up)
 
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { HttpError, fail, json, one, payConfig, q, readJson, sha256, str, upiLink } from './_lib/hd.js';
 import { publicId, signUpload, songId } from './_lib/cloud.js';
 
@@ -21,20 +26,23 @@ export async function GET(request) {
     const u = new URL(request.url);
     if (u.searchParams.get('op') === 'qr') { // the UPI QR code of one order, to scan with a phone
       const o = await order(u.searchParams.get('id'), u.searchParams.get('t'));
-      if (!payConfig().on || o.pay_status === 'paid') throw new HttpError(404, 'Nothing to pay.');
+      if (!payConfig().vpa || o.pay_status === 'paid') throw new HttpError(404, 'Nothing to pay.');
       const full = await one('SELECT id, price FROM hd_jobs WHERE id = $1', [o.id]);
       const QR = (await import('qrcode')).default;
       const png = await QR.toBuffer(upiLink(full), { width: 480, margin: 1, color: { dark: '#1F2A24', light: '#FFFFFF' } });
       return new Response(new Uint8Array(png), { headers: { 'content-type': 'image/png', 'cache-control': 'no-store' } });
     }
     const c = payConfig();
-    return json({ on: c.on, prices: c.prices, payee: c.payee });
+    // the studio's public details for the policy and contact pages (set in Vercel: STUDIO_EMAIL, STUDIO_PHONE, STUDIO_ADDRESS)
+    const env = (k) => (process.env[k] || '').trim();
+    return json({ on: c.on, online: !!c.rzp, prices: c.prices, payee: c.payee, contact: { email: env('STUDIO_EMAIL'), phone: env('STUDIO_PHONE'), address: env('STUDIO_ADDRESS') } });
   } catch (e) { return fail(e); }
 }
 
 export async function POST(request) {
   try {
     const op = new URL(request.url).searchParams.get('op');
+    if (op === 'rzp-hook') return rzpHook(request);
     const x = await readJson(request, 10_000);
     const o = await order(x.id, x.t);
     if (op === 'song-sign' || op === 'song-done' || op === 'song-skip') { // paid or not: the song comes with the order
@@ -55,6 +63,25 @@ export async function POST(request) {
       return json({ ok: true });
     }
     if (o.pay_status === 'paid') return json({ price: o.price, pay_status: 'paid' });
+    if (op === 'rzp-order') {
+      const c = payConfig(); if (!c.rzp) throw new HttpError(404, 'Online payment is not switched on.');
+      if (!(o.price > 0)) throw new HttpError(400, 'Nothing to pay.');
+      const r = await fetch(`${c.rzp.api}/v1/orders`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Basic ' + Buffer.from(`${c.rzp.keyId}:${c.rzp.secret}`).toString('base64') },
+        body: JSON.stringify({ amount: o.price * 100, currency: 'INR', receipt: o.id, notes: { order: o.id } }), signal: AbortSignal.timeout(15000) });
+      const ro = await r.json().catch(() => ({}));
+      if (!r.ok || !ro.id) throw new HttpError(502, 'The payment could not be started. Please try again, or pay by UPI below.');
+      await q('UPDATE hd_jobs SET rzp_order_id = $2 WHERE id = $1', [o.id, ro.id]);
+      return json({ key: c.rzp.keyId, order_id: ro.id, amount: ro.amount, currency: 'INR', name: c.payee, description: 'HD video invitation' });
+    }
+    if (op === 'rzp-verify') {
+      const c = payConfig(); if (!c.rzp) throw new HttpError(404, 'Online payment is not switched on.');
+      const j = await one('SELECT rzp_order_id FROM hd_jobs WHERE id = $1', [o.id]);
+      const oid = str(x.razorpay_order_id, 60), pid = str(x.razorpay_payment_id, 60), sig = str(x.razorpay_signature, 128);
+      if (!j.rzp_order_id || oid !== j.rzp_order_id) throw new HttpError(400, 'This payment is not for this order.');
+      if (!sameHex(createHmac('sha256', c.rzp.secret).update(`${oid}|${pid}`).digest('hex'), sig)) throw new HttpError(400, 'The payment could not be confirmed. If money was taken, it is confirmed automatically within a few minutes.');
+      await markPaid(o.id, pid);
+      return json({ price: o.price, pay_status: 'paid' });
+    }
     if (op === 'promo') {
       const code = str(x.code, 40).toUpperCase();
       const p = await one('SELECT * FROM studio_promos WHERE code = $1', [code]);
@@ -76,5 +103,26 @@ export async function POST(request) {
       return json({ price: o.price, pay_status: 'submitted' });
     }
     throw new HttpError(400, 'Unknown request.');
+  } catch (e) { return fail(e); }
+}
+
+const sameHex = (a, b) => { try { const x = Buffer.from(a, 'hex'), y = Buffer.from(String(b), 'hex'); return x.length === y.length && x.length > 0 && timingSafeEqual(x, y); } catch { return false; } };
+async function markPaid(id, paymentId) {
+  await q(`UPDATE hd_jobs SET pay_status = 'paid', paid_at = coalesce(paid_at, now()), utr = $2, pay_note = NULL WHERE id = $1 AND pay_status <> 'paid'`, [id, 'rzp:' + paymentId]);
+}
+/** Razorpay's webhook (payment.captured / order.paid): the backstop when the customer closed the page before it confirmed. */
+async function rzpHook(request) {
+  try {
+    const c = payConfig(); if (!c.rzp?.webhookSecret) throw new HttpError(404, 'Not switched on.');
+    const raw = await request.text();
+    if (raw.length > 100_000 || !sameHex(createHmac('sha256', c.rzp.webhookSecret).update(raw).digest('hex'), request.headers.get('x-razorpay-signature'))) throw new HttpError(400, 'Bad signature.');
+    const ev = JSON.parse(raw), pay = ev?.payload?.payment?.entity, ord = ev?.payload?.order?.entity;
+    const oid = pay?.order_id || ord?.id;
+    if (!['payment.captured', 'order.paid'].includes(ev.event) || !oid) return json({ ok: true, ignored: true });
+    const j = await one('SELECT id, price FROM hd_jobs WHERE rzp_order_id = $1', [oid]);
+    if (!j) return json({ ok: true, ignored: true });
+    if (pay && pay.amount !== j.price * 100) throw new HttpError(400, 'Amount does not match.');
+    await markPaid(j.id, pay?.id || 'order-' + oid);
+    return json({ ok: true });
   } catch (e) { return fail(e); }
 }

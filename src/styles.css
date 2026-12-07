@@ -716,3 +716,10 @@ body.pg-mode .stepper { display: none }
 .fxd-tracks input, .fxd-tracks select { width: 100%; min-width: 0; padding: 5px 6px; font-size: 13px }
 .fxd-msg { margin: 8px 0; font-size: 13.5px } .fxd-list .pg-row { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line) }
 @media (max-width: 760px) { .fxd-grid { grid-template-columns: 1fr } .fxd-row3 { grid-template-columns: 1fr 1fr } }
+.site-foot { text-align: center; font-size: 13px; color: var(--muted); padding: 22px 12px 30px } .site-foot a { color: inherit }
+body.editing .site-foot { display: none }
+.legal { max-width: 760px } .legal h3 { margin: 18px 0 4px } .legal p { line-height: 1.6 } .legal-tabs { margin: 0 0 14px } .legal-tabs a { text-decoration: none }
+.legal-tabs a.on { background: var(--emerald); color: #fff }
+.hd-online { display: grid; gap: 6px; margin: 10px 0 } .hd-manual { margin: 8px 0 } .hd-manual > summary { cursor: pointer; font-size: 13.5px }
+.hd-linkbtn { display: inline-flex; gap: 4px; align-items: center; background: none; border: 0; padding: 4px 0; margin-top: 6px; font: inherit; font-size: 12.5px; color: var(--emerald); cursor: pointer; text-decoration: underline }
+.legal-tabs { display: flex; gap: 6px; flex-wrap: wrap } .legal-tabs a { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13.5px; color: inherit }

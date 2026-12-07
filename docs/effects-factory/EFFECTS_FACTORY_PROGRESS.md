@@ -224,3 +224,18 @@ composition rendered by the desktop worker and checked visually (acceptance 12�
 - Tests: section 11 +8 (refusals with reasons, draft not public, Playground render carries the draft, published loads
   everywhere, customer order carries the published recipe and never the browser's). Preview vs MP4: the same moment
   mid-animation shows the same letters arrived in both.
+
+## M7 — Commercial launch: online payment, order links, policy pages (2026-12-07)
+- Razorpay (on when `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set; manual UPI stays as a fallback when
+  `UPI_VPA` is set): `rzp-order` makes a Razorpay order for the order's price (receipt = our order id), the page opens
+  Razorpay Checkout (loaded only when paying), `rzp-verify` checks the HMAC signature (order_id|payment_id) and marks it
+  paid; `rzp-hook` (signed with `RAZORPAY_WEBHOOK_SECRET`) marks it paid on `payment.captured`/`order.paid` if the
+  page was closed, refusing wrong signatures and amounts. The payment id shows in the admin as `rzp:pay_…`.
+- Order links: every order has "Order link" (`#order/<id>/<key>`): opens it on any phone in the new "My HD videos"
+  page (`#orders`), to pay, follow and download it; that page polls like the Video window.
+- Policy pages (`#legal/terms|privacy|refunds|contact`) with the studio's name and contact from settings
+  (`UPI_NAME`, `STUDIO_EMAIL`, `STUDIO_PHONE`, `STUDIO_ADDRESS`); footer links on every page. Wording is a starting
+  point for the owner to review, not legal advice.
+- Tests: section 13 (17 checks) with a stand-in Razorpay.
+- Owner to do: Razorpay account and KYC, keys and webhook secret in Vercel, webhook URL
+  `https://quick-invite.vercel.app/api/hd-pay?op=rzp-hook` (events payment.captured, order.paid), contact details.

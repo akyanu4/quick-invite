@@ -82,6 +82,7 @@ const SCHEMA = [
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS music_url TEXT`, // the MP4 was removed from Cloudinary (storage rules)
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS video_deleted_why TEXT`,
   `CREATE TABLE IF NOT EXISTS studio_settings (key TEXT PRIMARY KEY, value TEXT)`,
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS rzp_order_id TEXT`, // the Razorpay order this HD order is paid through
   // text entrance effects defined as data (M4): draft → published (offered everywhere) → archived
   `CREATE TABLE IF NOT EXISTS fx_effects (id TEXT PRIMARY KEY, name TEXT NOT NULL, recipe JSONB NOT NULL, status TEXT NOT NULL DEFAULT 'draft',
      created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`, // unpaid | submitted | paid | rejected
@@ -237,7 +238,10 @@ const envv = (k, d = '') => (process.env[k] || '').trim() || d;
 /** Payments are on once a UPI ID is set (UPI_VPA). Until then HD videos stay free, as before. */
 export function payConfig() {
   const vpa = envv('UPI_VPA');
-  return { on: !!vpa, vpa, payee: envv('UPI_NAME', 'Quick Invite Studio'), prices: { customer: Math.max(0, +envv('PRICE_CUSTOMER', '200') || 0), shop: Math.max(0, +envv('PRICE_SHOP', '50') || 0) } };
+  // Razorpay (automatic: UPI, cards, net banking): on when both keys are set in Vercel; manual UPI stays as a fallback
+  const rzpId = envv('RAZORPAY_KEY_ID'), rzpSecret = envv('RAZORPAY_KEY_SECRET');
+  const rzp = rzpId && rzpSecret ? { keyId: rzpId, secret: rzpSecret, webhookSecret: envv('RAZORPAY_WEBHOOK_SECRET'), api: envv('RAZORPAY_API_BASE', 'https://api.razorpay.com') } : null;
+  return { on: !!vpa || !!rzp, vpa, rzp, payee: envv('UPI_NAME', 'Quick Invite Studio'), prices: { customer: Math.max(0, +envv('PRICE_CUSTOMER', '200') || 0), shop: Math.max(0, +envv('PRICE_SHOP', '50') || 0) } };
 }
 export function upiLink(order) {
   const c = payConfig();

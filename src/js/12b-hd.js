@@ -81,12 +81,14 @@ async function hdSend(box) {
 function hdPayBox(o) {
   const qr = `/api/hd-pay?op=qr&id=${encodeURIComponent(o.id)}&t=${encodeURIComponent(o.token)}`;
   const rejected = o.pay_status === 'rejected' ? `<p class="gate bad" style="margin:8px 0">${esc(o.pay_note || 'The payment could not be found.')} Check the transaction ID and send it again.</p>` : '';
-  return `<div class="hd-pay" data-pay="${esc(o.id)}">${rejected}
-    <div class="hd-pay-grid"><img alt="UPI QR code to pay ₹${o.price}" src="${qr}" loading="lazy">
+  // online payment (Razorpay) first when it is switched on; the manual UPI way stays below it
+  const online = o.rzp ? `<div class="hd-online"><button class="btn primary" data-rzp>${icon('crown', 16)}Pay ₹${o.price} online</button><small class="muted">UPI apps, cards or net banking. Your video starts as soon as it's paid.</small></div>` : '';
+  const manual = o.upi ? `<div class="hd-pay-grid"><img alt="UPI QR code to pay ₹${o.price}" src="${qr}" loading="lazy">
     <div><p style="margin:0 0 6px"><b style="font-size:18px">Pay ₹${o.price}</b>${o.promo_code ? ` <small class="muted">(code ${esc(o.promo_code)})</small>` : ''}<br><small class="muted">to ${esc(o.upi?.payee || 'the studio')} · ${esc(o.upi?.vpa || '')}</small></p>
     ${o.upi?.link ? `<a class="btn primary sm" href="${esc(o.upi.link)}">Pay with a UPI app</a>` : ''}
     <p class="muted" style="font-size:12.5px;margin:6px 0 0">On a computer, scan the code with any UPI app (GPay, PhonePe, Paytm).</p></div></div>
-    <label class="field" style="margin-top:10px"><span>After paying, enter the UPI transaction ID (UTR)</span><div class="hd-inrow"><input type="text" inputmode="numeric" maxlength="22" placeholder="12-digit UTR" data-utr><button class="btn primary sm" data-utr-send>Send</button></div></label>
+    <label class="field" style="margin-top:10px"><span>After paying, enter the UPI transaction ID (UTR)</span><div class="hd-inrow"><input type="text" inputmode="numeric" maxlength="22" placeholder="12-digit UTR" data-utr><button class="btn primary sm" data-utr-send>Send</button></div></label>` : '';
+  return `<div class="hd-pay" data-pay="${esc(o.id)}">${rejected}${online}${online && manual ? `<details class="hd-manual"><summary>Or pay by UPI and send the transaction ID</summary>${manual}</details>` : manual}
     <details class="hd-promo"><summary>Have a promo code?</summary><div class="hd-inrow"><input type="text" maxlength="40" placeholder="CODE" data-code style="text-transform:uppercase"><button class="btn sm" data-code-send>Apply</button></div></details>
   </div>`;
 }
@@ -104,6 +106,11 @@ async function hdPayCall(id, op, val, btn) {
 }
 
 function hdRow(o) {
+  // every order carries a small "order link" button: the way to open it on another phone
+  const link = `<button class="hd-linkbtn" data-hd-link="${esc(o.id)}" title="Open this order on any phone">${icon('share', 13)} Order link</button>`;
+  return hdRowBody(o).replace(/<\/span><\/div>$/, ` ${link}</span></div>`);
+}
+function hdRowBody(o) {
   const t = `<b>${esc(o.title || 'Invitation')}</b>`;
   if (o.status === 'PENDING' && (o.pay_status === 'unpaid' || o.pay_status === 'rejected')) return `<div class="issue info hd-row" style="grid-template-columns:auto 1fr">${icon('crown', 16)}<span>${t} · waiting for payment${hdPayBox(o)}</span></div>`;
   if (o.status === 'PENDING' && o.pay_status === 'submitted') return `<div class="issue info hd-row" style="grid-template-columns:auto 1fr">${icon('check', 16)}<span>${t} · payment sent, being checked. Your video starts as soon as it is confirmed (usually within an hour, 9 am to 10 pm).</span></div>`;
@@ -126,20 +133,69 @@ function hdRow(o) {
 }
 
 function hdRenderList() {
-  const el = $('#v-hd-list'); if (!el) return;
-  // never redraw under someone typing a transaction ID or a code; keep what they typed across redraws
-  if (el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
-  const typed = {}; $$('[data-pay]', el).forEach((b) => (typed[b.dataset.pay] = { utr: $('[data-utr]', b).value, code: $('[data-code]', b).value }));
-  const list = hdOrders();
-  el.innerHTML = list.length ? `<p class="muted" style="font-size:13px;margin:14px 0 6px"><b>Your HD videos</b></p>` + list.map(hdRow).join('') : '';
-  $$('[data-hd-dl]', el).forEach((b) => (b.onclick = () => hdDownload(b.dataset.hdDl, b)));
-  $$('[data-hd-wa]', el).forEach((b) => (b.onclick = () => hdShare(b.dataset.hdWa, b)));
-  $$('[data-pay]', el).forEach((box) => {
-    const id = box.dataset.pay;
-    if (typed[id]) { $('[data-utr]', box).value = typed[id].utr; $('[data-code]', box).value = typed[id].code; }
-    $('[data-utr-send]', box).onclick = (e) => { const v = $('[data-utr]', box).value.replace(/\s/g, ''); if (v.length < 8) return toast('Enter the transaction ID from your payment app (usually 12 digits).', 'bad'); hdPayCall(id, 'utr', v, e.currentTarget); };
-    $('[data-code-send]', box).onclick = (e) => { const v = $('[data-code]', box).value.trim(); if (v) hdPayCall(id, 'promo', v, e.currentTarget); };
-  });
+  // the Video window's list and the "My HD videos" page show the same orders
+  for (const el of [$('#v-hd-list'), $('#orders-list')]) {
+    if (!el) continue;
+    // never redraw under someone typing a transaction ID or a code; keep what they typed across redraws
+    if (el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') continue;
+    const typed = {}; $$('[data-pay]', el).forEach((b) => (typed[b.dataset.pay] = { utr: $('[data-utr]', b)?.value || '', code: $('[data-code]', b)?.value || '' }));
+    const list = hdOrders(), page = el.id === 'orders-list';
+    el.innerHTML = list.length ? `${page ? '' : `<p class="muted" style="font-size:13px;margin:14px 0 6px"><b>Your HD videos</b> · <a href="#orders">all of them</a></p>`}` + list.map(hdRow).join('')
+      : page ? '<p class="muted">No HD videos on this phone yet. Open a video invitation, press <b>Video</b>, then <b>HD video</b>. If you ordered on another phone, open its order link here.</p>' : '';
+    $$('[data-hd-dl]', el).forEach((b) => (b.onclick = () => hdDownload(b.dataset.hdDl, b)));
+    $$('[data-hd-wa]', el).forEach((b) => (b.onclick = () => hdShare(b.dataset.hdWa, b)));
+    $$('[data-hd-link]', el).forEach((b) => (b.onclick = () => hdCopyLink(b.dataset.hdLink)));
+    $$('[data-pay]', el).forEach((box) => {
+      const id = box.dataset.pay;
+      if (typed[id]) { const u = $('[data-utr]', box), c = $('[data-code]', box); if (u) u.value = typed[id].utr; if (c) c.value = typed[id].code; }
+      $('[data-utr-send]', box)?.addEventListener('click', (e) => { const v = $('[data-utr]', box).value.replace(/\s/g, ''); if (v.length < 8) return toast('Enter the transaction ID from your payment app (usually 12 digits).', 'bad'); hdPayCall(id, 'utr', v, e.currentTarget); });
+      $('[data-code-send]', box)?.addEventListener('click', (e) => { const v = $('[data-code]', box).value.trim(); if (v) hdPayCall(id, 'promo', v, e.currentTarget); });
+      $('[data-rzp]', box)?.addEventListener('click', (e) => hdPayOnline(id, e.currentTarget));
+    });
+  }
+}
+
+/** Online payment through Razorpay's own checkout window (loaded only when someone pays). */
+function loadRzp() {
+  if (window.Razorpay) return Promise.resolve();
+  return (HD.rzpLoad ||= new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://checkout.razorpay.com/v1/checkout.js'; sc.onload = ok; sc.onerror = () => { HD.rzpLoad = null; no(new Error('The payment window could not load. Check your connection, or pay by UPI below.')); }; document.head.appendChild(sc); }));
+}
+async function hdPayOnline(id, btn) {
+  const o = hdOrders().find((x) => x.id === id); if (!o) return;
+  const call = async (op, body) => { const r = await fetch('/api/hd-pay?op=' + op, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, t: o.token, ...body }) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Please try again.'); return j; };
+  btn.disabled = true;
+  try {
+    const [ord] = await Promise.all([call('rzp-order'), loadRzp()]);
+    let me = {}; try { me = JSON.parse(localStorage.getItem('quickinvite.hd.me') || '{}'); } catch {}
+    await new Promise((done) => {
+      const rz = new window.Razorpay({ key: ord.key, order_id: ord.order_id, amount: ord.amount, currency: ord.currency, name: ord.name, description: ord.description,
+        prefill: { name: me.name || '', contact: me.phone || '' }, theme: { color: '#1F5F4A' },
+        handler: async (resp) => {
+          try { await call('rzp-verify', resp); const list = hdOrders(), x = list.find((y) => y.id === id); Object.assign(x, { pay_status: 'paid', pay_note: null }); hdSave(list); toast('Paid. Your video is in the queue.'); }
+          catch (e) { toast(e.message, 'bad'); }
+          hdRenderList(); hdPoll(true); done();
+        },
+        modal: { ondismiss: done } });
+      rz.on('payment.failed', (r) => toast(r?.error?.description || 'The payment did not go through. Please try again.', 'bad'));
+      rz.open();
+    });
+  } catch (e) { toast(e.message, 'bad'); } finally { btn.disabled = false; }
+}
+
+/** The order's own link: opens it on any phone ("My HD videos"), to pay, follow and download it there. */
+const hdLinkOf = (o) => `${location.origin}${location.pathname}#order/${encodeURIComponent(o.id)}/${encodeURIComponent(o.token)}`;
+async function hdCopyLink(id) {
+  const o = hdOrders().find((x) => x.id === id); if (!o) return;
+  const url = hdLinkOf(o);
+  try { if (navigator.share) await navigator.share({ title: o.title || 'My HD video', url }); else { await navigator.clipboard.writeText(url); toast('Link copied. Keep it to open this video on any phone.'); } }
+  catch { try { await navigator.clipboard.writeText(url); toast('Link copied.'); } catch { prompt('Your order link:', url); } }
+}
+/** #order/<id>/<key>: adds that order to this phone's list and shows "My HD videos". */
+function hdOpenLink(hash) {
+  const m = /^#order\/([^/]+)\/([^/]+)$/.exec(hash || ''); if (!m) return false;
+  const id = decodeURIComponent(m[1]), token = decodeURIComponent(m[2]), list = hdOrders();
+  if (!list.some((o) => o.id === id)) { list.unshift({ id, token, title: 'HD video', at: Date.now(), status: 'PENDING', pay_status: 'paid' }); hdSave(list); }
+  history.replaceState(null, '', '#orders'); return true;
 }
 
 async function hdFetchBlob(o, btn) {
@@ -167,7 +223,7 @@ async function hdShare(id, btn) {
 async function hdPoll(now = false) {
   clearTimeout(HD.timer);
   const open = hdOrders().filter((o) => !['COMPLETED', 'FAILED'].includes(o.status));
-  if (!open.length || $('#m-video').hidden) return;
+  if (!open.length || ($('#m-video').hidden && S.view !== 'orders')) return; // the Video window or the My HD videos page
   if (!now) {
     const list = hdOrders();
     await Promise.all(open.map(async (o) => {
@@ -177,7 +233,7 @@ async function hdPoll(now = false) {
         const x = list.find((y) => y.id === o.id);
         if (r.status === 404) { x.status = 'FAILED'; x.error = 'This order was not found.'; return; }
         if (r.ok) Object.assign(x, { status: j.status, progress: j.progress, ahead: j.ahead, video_url: j.video_url, keep_until: j.keep_until, removed: j.removed, seconds: j.seconds, error: j.error, worker_online: j.worker_online,
-          price: j.price ?? x.price, pay_status: j.pay_status || 'paid', pay_note: j.pay_note, promo_code: j.promo_code, upi: j.upi });
+          price: j.price ?? x.price, pay_status: j.pay_status || 'paid', pay_note: j.pay_note, promo_code: j.promo_code, upi: j.upi, rzp: j.rzp });
       } catch {}
     }));
     hdSave(list);

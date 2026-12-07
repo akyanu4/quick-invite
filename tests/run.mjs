@@ -400,6 +400,13 @@ try {
     const sbad = sr2.filter((r) => r.startsWith('FAIL'));
     sbad.forEach((r) => fail(r.slice(5)));
     if (!sbad.length) ok(`${sr2.length} storage checks: usage, list by kind, newest Playground render kept, re-make deletes, 30-day and leftover clean-up, other files never touched, customer songs`);
+    // 13 ─ Razorpay (a stand-in Razorpay)
+    console.log('13. Online payment (Razorpay)');
+    const { razorpayFlow } = await import(join(root, 'tests/razorpay.mjs'));
+    const rr = await razorpayFlow(root, port + 15, manifest);
+    const rbad = rr.filter((r) => r.startsWith('FAIL'));
+    rbad.forEach((r) => fail(r.slice(5)));
+    if (!rbad.length) ok(`${rr.length} online payment checks: Razorpay order, signed return, webhook backstop, wrong signatures and amounts refused`);
   }
 } finally {
   await browser.close(); server.kill();

@@ -4,11 +4,13 @@ const S = {
   gal: { event: '', style: '', price: '', q: '', col: '', colour: '', look: '' }, dirty: false,
 };
 
-const VIEWS = ['home', 'events', 'templates', 'videos', 'projects', 'editor', 'review', 'motion', 'shop', 'admin', 'playground'];
+const VIEWS = ['home', 'events', 'templates', 'videos', 'projects', 'editor', 'review', 'motion', 'shop', 'admin', 'playground', 'orders', 'legal'];
 function go(name) {
   if (typeof galleryStop === 'function') galleryStop(); if (location.hash !== '#' + name) location.hash = name; else route(); }
 function route() {
+  hdOpenLink(location.hash); // #order/<id>/<key>: someone opening an order link
   let v = (location.hash || '#home').slice(1);
+  const legal = /^legal\/(terms|privacy|refunds|contact)$/.exec(v); if (legal) v = 'legal';
   if (!VIEWS.includes(v)) v = 'home';
   if (v === 'editor' && !S.scene) v = 'home';
   if (S.view === 'editor' && v !== 'editor' && S.dirty) saveNow(true);
@@ -26,6 +28,8 @@ function route() {
   if (v === 'shop') renderShop();
   if (v === 'admin') renderAdmin();
   if (v === 'playground') renderPlayground();
+  if (v === 'orders') { hdRenderList(); hdPoll(true); }
+  if (v === 'legal') renderLegal(legal ? legal[1] : 'terms');
   pgBar();
   if (v === 'videos') showVideoApp();
   if (v === 'editor') enterEditor();
