@@ -723,3 +723,4 @@ body.editing .site-foot { display: none }
 .hd-online { display: grid; gap: 6px; margin: 10px 0 } .hd-manual { margin: 8px 0 } .hd-manual > summary { cursor: pointer; font-size: 13.5px }
 .hd-linkbtn { display: inline-flex; gap: 4px; align-items: center; background: none; border: 0; padding: 4px 0; margin-top: 6px; font: inherit; font-size: 12.5px; color: var(--emerald); cursor: pointer; text-decoration: underline }
 .legal-tabs { display: flex; gap: 6px; flex-wrap: wrap } .legal-tabs a { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13.5px; color: inherit }
+.tl-snap { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed #E0A93B; pointer-events: none; z-index: 5 }

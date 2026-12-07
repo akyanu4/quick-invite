@@ -71,14 +71,16 @@ function renderTimeline() {
   // the camera
   const camRow = track('camera', 'Camera', null);
   for (const [prop, list] of Object.entries(S.scene.camera?.keys || {})) for (const k of list || []) camRow.appendChild(h(`<i class="tl-key" style="left:${k.t * TL_PX}px" title="${CAM_PROPS[prop]?.label} ${k.v} at ${k.t}s"></i>`));
-  // the layers
+  // the layers (their entrance starts and ends are snap points for dragging)
+  const edges = [];
   for (const el of tlLayers()) {
     const label = el.type === 'text' ? (el.text.split('\n')[0] || '(empty line)').slice(0, 22) : el.type === 'media' ? 'Picture' : el.type === 'photo' ? 'Photo' : el.kind || el.type;
     const row = track(el.id, label, el);
     const s = sc.t0.get(el.id);
     if (s != null && !el.hidden) {
       const o = optOf(el), d = (el.type === 'text' ? fxDur(fxOf(S.scene, el), el) : FADE_IN) / Math.max(0.2, o.speed);
-      const ent = h(`<div class="tl-ent" style="left:${s * TL_PX}px;width:${Math.max(8, d * TL_PX)}px" title="Entrance: drag to move"></div>`);
+      edges.push({ id: el.id, s, e: s + d });
+      const ent = h(`<div class="tl-ent" style="left:${s * TL_PX}px;width:${Math.max(8, d * TL_PX)}px" title="Entrance: drag to move (snaps to other layers; hold Alt to move freely)"></div>`);
       row.appendChild(h(`<div class="tl-on" style="left:${(s + d) * TL_PX}px;width:${Math.max(0, (sc.dur - FADE_OUT - s - d) * TL_PX)}px"></div>`));
       row.appendChild(h(`<div class="tl-out" style="left:${(sc.dur - FADE_OUT) * TL_PX}px;width:${FADE_OUT * TL_PX}px" title="Exit"></div>`));
       row.appendChild(ent);
@@ -88,12 +90,23 @@ function renderTimeline() {
         // the chosen layers move together, each keeping its own offset
         const group = LY.multi.has(el.id) ? S.scene.elements.filter((x) => LY.multi.has(x.id) && x !== el) : [];
         const g0 = new Map(group.map((x) => [x, sc.t0.get(x.id) ?? layerStart(x)]));
+        // snap points: other layers' entrance starts and ends, the start, and the playhead (within 8 px; Alt: none)
+        const own = new Set([el.id, ...group.map((x) => x.id)]), dEl = (edges.find((x) => x.id === el.id)?.e ?? s0) - s0;
+        const pts = [0, TL.T, ...edges.filter((x) => !own.has(x.id)).flatMap((x) => [x.s, x.e])];
+        let guide = $('.tl-snap', lanes); if (!guide) { guide = h('<div class="tl-snap" hidden></div>'); lanes.appendChild(guide); }
         const mv = (e) => {
-          const d = Math.max(-Math.min(s0, ...g0.values()), (e.clientX - x0) / TL_PX), ns = s0 + d;
+          let d = Math.max(-Math.min(s0, ...g0.values()), (e.clientX - x0) / TL_PX);
+          guide.hidden = true;
+          if (!e.altKey) {
+            let best = null;
+            for (const p of pts) for (const off of [0, dEl]) { const nd = p - off - s0, gap = Math.abs(nd - d) * TL_PX; if (gap <= 8 && (!best || gap < best.gap)) best = { nd, gap, at: p }; }
+            if (best && s0 + best.nd >= 0) { d = best.nd; guide.hidden = false; guide.style.left = `${best.at * TL_PX}px`; }
+          }
+          const ns = s0 + d;
           ent.style.left = `${ns * TL_PX}px`; el.fxOpt = { ...(el.fxOpt || {}), start: Math.round(ns * 20) / 20 };
           for (const [x, t] of g0) setLayerStart(x, t + d);
         };
-        const up = () => { window.removeEventListener('pointermove', mv); S.dirty = true; renderTimeline(); tlFrame(); };
+        const up = () => { window.removeEventListener('pointermove', mv); guide.hidden = true; S.dirty = true; renderTimeline(); tlFrame(); };
         window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up, { once: true });
       });
     }
