@@ -467,6 +467,8 @@ FILM_STORIES.unshift({
   id: 'film_mughal_royal', film: 'mughal_live', name: 'Royal Mughal Palace (cinematic film)',
   description: 'A short film on painted palace scenes: darkness giving way to golden light, the royal doors opening, the chandelier hall, the lantern courtyard, and the palace at night.',
   posterArea: [0.2407, 0.2891, 0.7593, 0.5268],
+  // the painted scenes are ivory marble, not night: deep maroon and antique bronze read on them (pale gold did not)
+  palette: { accent: '#7A1F2B', ink: '#3A2414', muted: '#5C3F28', line: '#9A7436' },
   scenes: JSON.parse(JSON.stringify(FILM_STORIES[0].scenes)).map((sd) => ({ ...sd, film: 'mughal_live' })),
   events: { base: { ...JSON.parse(JSON.stringify(FILM_STORIES[0].events.base)), film: 'mughal_live' }, variants: [] },
 });
@@ -476,4 +478,18 @@ FILM_STORIES.unshift({
   s.scenes.filter((sd) => sd.scene).forEach(fill); fill(s.events.base);
   // the moment each painted scene is ready for words (doors open at about 4.6 s)
   s.scenes.find((sd) => sd.id === 'invite').delay = 4.9;
+}
+// the short cut (about 40–55 s, for a WhatsApp status or a quick share): the same painted film, the two family
+// pages left out, each shot a little tighter. The doors still open fully before the words; every page keeps at
+// least 4 s of reading time after its last line arrives.
+{
+  const full = FILM_STORIES[0];
+  const TIGHT = { bismillah: [5.5, 2.2], invite: [10, 4.9], couple: [7, 1], closing: [7.5, 1.4] }; // [length, words at]
+  const short = JSON.parse(JSON.stringify(full));
+  Object.assign(short, { id: 'film_mughal_royal_short', name: 'Royal Mughal Palace (short film)',
+    description: 'The Royal Mughal film in under a minute: golden light, the royal doors, the couple in the chandelier hall, one courtyard shot per function and the palace at night.' });
+  short.scenes = short.scenes.filter((sd) => sd.id === 'events' || TIGHT[sd.id]);
+  for (const sd of short.scenes) if (TIGHT[sd.id]) Object.assign(sd, { dur: TIGHT[sd.id][0], delay: TIGHT[sd.id][1], speed: 1.6 });
+  Object.assign(short.events.base, { dur: 8, delay: 0.8, speed: 1.6 });
+  FILM_STORIES.splice(1, 0, short);
 }

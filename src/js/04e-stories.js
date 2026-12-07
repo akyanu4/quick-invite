@@ -164,6 +164,7 @@ function storyPage(t, sd, fields, ev) {
   }
   els.unshift(...under); // drawn first, under the words
   p.elements = els;
+  if (sd.speed > 1) for (const e of els) if (e.type === 'text') e.fxOpt = { ...(e.fxOpt || {}), speed: sd.speed }; // a short cut: lines arrive faster, reading time unchanged
   return autoMotion(tidyStoryPage(p));
 }
 
