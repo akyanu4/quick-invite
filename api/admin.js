@@ -22,7 +22,7 @@
 
 import { HttpError, LIMITS, attachEffects, checkManifest, clientIp, fail, json, loginGuard, loginResult, one, q, randomId, readJson, requireAdmin, safeEqual, sha256, signToken, str } from './_lib/hd.js';
 import { checkFxRecipe } from './_lib/fxrecipe.js';
-import { KEEP_DAYS, accountOverview, purge, cleanup, cloudReady, deleteVideoOf, deleteVideos, listVideos, ours, publicId, usage } from './_lib/cloud.js';
+import { KEEP_DAYS, accountOverview, purge, videoInfo, cleanup, cloudReady, deleteVideoOf, deleteVideos, listVideos, ours, publicId, usage } from './_lib/cloud.js';
 import { randomBytes } from 'node:crypto';
 
 /** A composition document: { pages: [...] } within the HD limits (pages, size). Rendering checks it in full. */
@@ -66,6 +66,7 @@ export async function GET(request) {
         FROM hd_jobs WHERE comp_id = $1 ORDER BY created_at DESC LIMIT 20`, [cid]) });
     }
     if (op === 'fx-list') return json({ effects: await q(`SELECT id, name, recipe, status, updated_at FROM fx_effects ORDER BY CASE status WHEN 'archived' THEN 1 ELSE 0 END, updated_at DESC LIMIT 300`) });
+    if (op === 'storage-info') { const ids = String(new URL(request.url).searchParams.get('ids') || '').split(',').filter(Boolean); return json({ videos: await videoInfo(ids) }); } // read-only
     if (op === 'storage-account') { if (!cloudReady()) throw new HttpError(503, 'CLOUDINARY_URL is not set.'); return json(await accountOverview()); } // read-only
     if (op === 'storage') {
       // the HD videos stored in Cloudinary, each with what it belongs to, and the account's usage

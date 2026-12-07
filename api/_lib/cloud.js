@@ -170,3 +170,13 @@ export async function purge(group, { olderThanDays = 0, dryRun = true } = {}) {
   }
   return { group, files: chosen.length, bytes, deleted: !dryRun, sample: chosen.slice(0, 8).map((r) => r.id) };
 }
+
+/** Read-only: length, size, resolution and bitrate of a few videos (to judge how much re-encoding would save). */
+export async function videoInfo(ids) {
+  const out = [];
+  for (const id of ids.slice(0, 12)) {
+    try { const r = await api(`/resources/video/upload/${id.split('/').map(encodeURIComponent).join('/')}`); out.push({ id, bytes: r.bytes, seconds: r.duration, w: r.width, h: r.height, kbps: r.bit_rate ? Math.round(r.bit_rate / 1000) : null, fps: r.frame_rate, codec: r.video?.codec, audio: r.audio?.codec || null }); }
+    catch (e) { out.push({ id, error: e.message }); }
+  }
+  return out;
+}
