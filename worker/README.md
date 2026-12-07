@@ -48,6 +48,23 @@ changed. If the new version does not build, it goes back to the one that worked 
 the folder were edited by hand, it does not update and says so in the log. Without `AUTO_UPDATE=1`, update by hand:
 `git pull`, `npm.cmd run build`, restart the worker.
 
+## Start it with Windows and keep it running (recommended)
+1. Close any HD worker window that is open now (only one worker may run on a PC).
+2. Double-click `worker\windows\Install autostart.cmd` once. It puts a shortcut in your Windows Startup folder (no
+   admin rights needed), offers to stop the PC from sleeping while plugged in, and offers to start the worker now.
+3. From then on the worker starts, minimised, whenever you sign in to Windows. `Start HD worker.cmd` updates the
+   code, builds the studio and runs the worker; if the worker ends it starts it again after a minute.
+4. Inside, the worker restarts itself after updates and after crashes (10 s, then longer after repeated crashes, up
+   to 5 minutes); an order it was making goes back to the queue. A lock file (`logs\worker.lock`) stops a second copy.
+5. To stop it starting with Windows: `worker\windows\Remove autostart.cmd`.
+
+The admin page (#admin) shows the PC: on or off, last seen, code version, free disk, and warns when paid videos are
+waiting and the PC has not checked in. A second PC can run a worker too (its own WORKER_ID, same WORKER_SECRET); two
+workers never take the same order.
+
+Note: the Startup folder starts programs when someone signs in. If the PC restarts and nobody signs in, set Windows to
+sign in automatically, or sign in once after a restart.
+
 ## Try it
 
 ```

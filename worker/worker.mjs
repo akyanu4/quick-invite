@@ -9,8 +9,12 @@
 //
 // Safety: only outbound HTTPS, no open ports; the API decides which PC owns a job; a job this PC stops working on
 // (crash, power cut) goes back to the queue after 3 minutes without heartbeats.
+//
+// Staying up: the first process supervises the worker and starts it again after an update AND after any crash
+// (waiting 10 s, then longer after repeated crashes, up to 5 minutes). Only one worker runs per folder (a lock file).
+// worker/windows/ has the scripts that start it with Windows (see worker/README.md).
 
-import { existsSync, mkdirSync, readFileSync, appendFileSync, statSync, copyFileSync, statfsSync, unlinkSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, appendFileSync, statSync, copyFileSync, statfsSync, unlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
@@ -159,6 +163,11 @@ async function doJob(job) {
 
 // ── self-update (opt-in) ──
 const RESTART = 75; // exit code that asks the supervisor to start the new version
+const STARTED = new Date().toISOString();
+let VERSION = '';
+function codeVersion() { // the code's commit, shown on the admin page
+  return new Promise((ok) => { const p = spawn('git', ['rev-parse', '--short', 'HEAD'], { cwd: join(here, '..'), shell: process.platform === 'win32', windowsHide: true }); let o = ''; p.stdout.on('data', (d) => (o += d)); p.on('error', () => ok('')); p.on('close', () => ok(o.trim())); });
+}
 let nextUpdateCheck = 0;
 function run(cmd, args, cwd) {
   return new Promise((res, rej) => {
@@ -210,13 +219,14 @@ async function main() {
   mkdirSync(C.out, { recursive: true });
   // lower priority than everything else on the PC, including the Quick Invitations worker; Chrome and FFmpeg inherit it
   try { os.setPriority(process.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch {}
-  log(`HD worker "${C.id}" taking orders from ${C.api} (storage: ${C.storage})${C.autoUpdate ? ', auto-update on' : ''}`);
+  VERSION = await codeVersion();
+  log(`HD worker "${C.id}" taking orders from ${C.api} (storage: ${C.storage})${C.autoUpdate ? ', auto-update on' : ''}${VERSION ? ', version ' + VERSION : ''}`);
   let busyUntil = 0;
   while (!stopping) {
     if (freeGB(C.out) < C.minFreeGB) { log(`less than ${C.minFreeGB} GB free on disk; waiting`); await sleep(C.idlePoll); continue; }
     let job = null;
     try {
-      job = (await api('claim', { info: { node: process.version, platform: process.platform, cpus: os.cpus().length, freeGB: +freeGB(C.out).toFixed(1) } })).job;
+      job = (await api('claim', { info: { node: process.version, platform: process.platform, cpus: os.cpus().length, freeGB: +freeGB(C.out).toFixed(1), version: VERSION, started: STARTED, idleMinutes: Math.round(C.idlePoll / 60000) } })).job;
     } catch (e) {
       log('server not reachable:', e.message);
       if (once) throw e;
@@ -245,12 +255,36 @@ process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGBREAK', () => shutdown('SIGBREAK'));
 
-// The first process only supervises: it runs the worker as a child and starts it again after a self-update.
+// A crash in the worker: log it, hand its order back to the queue, end with code 1 (the supervisor starts it again).
+async function crashed(what, e) {
+  log(`worker crashed (${what}):`, e?.stack || e?.message || String(e));
+  if (current) await api('fail', { id: current.id, error: 'The rendering PC had a problem; the video will be made again.', retry: true, released: true }, 1).catch(() => {});
+  process.exit(1);
+}
+
+// One worker per folder: a second copy (started twice, or by Windows and by hand) leaves at once.
+const LOCK = join(here, 'logs', 'worker.lock');
+function takeLock() {
+  mkdirSync(dirname(LOCK), { recursive: true });
+  // the running supervisor refreshes the lock every minute: an old lock (power cut, crash) is ignored, even if Windows
+  // has given its process number to another program since
+  try { const pid = +readFileSync(LOCK, 'utf8'), fresh = Date.now() - statSync(LOCK).mtimeMs < 3 * 60_000; if (fresh && pid && pid !== process.pid) { process.kill(pid, 0); return false; } } catch { /* no lock, an old one, or its process is gone */ }
+  writeFileSync(LOCK, String(process.pid));
+  setInterval(() => { try { writeFileSync(LOCK, String(process.pid)); } catch {} }, 60_000).unref();
+  return true;
+}
+
+// The first process only supervises: it runs the worker as a child and starts it again after a self-update or a crash.
 // Ctrl+C reaches both; the child returns its order to the queue, then the supervisor exits with it.
-if (process.env.QI_WORKER_CHILD === '1' || once || !C.autoUpdate) {
+if (process.env.QI_WORKER_CHILD === '1' || once) {
+  process.on('unhandledRejection', (e) => crashed('unhandled promise', e));
+  process.on('uncaughtException', (e) => crashed('exception', e));
   main().then((code) => process.exit(code || 0)).catch((e) => { log('worker stopped:', e.message); process.exit(1); });
+} else if (!takeLock()) {
+  log('another HD worker is already running from this folder; this one is not started');
+  process.exit(3); // the start script stops here instead of trying again
 } else {
-  let ch = null, quitting = false;
+  let ch = null, quitting = false, delay = 10_000, startedAt = 0;
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) {
     process.removeAllListeners(sig);
     process.on(sig, () => {
@@ -261,9 +295,20 @@ if (process.env.QI_WORKER_CHILD === '1' || once || !C.autoUpdate) {
       if (process.platform === 'win32') setTimeout(() => ch && ch.kill(), 5000); else ch.kill(sig);
     });
   }
+  const release = () => { try { if (+readFileSync(LOCK, 'utf8') === process.pid) unlinkSync(LOCK); } catch {} };
   const start = () => {
+    startedAt = Date.now();
     ch = spawn(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2)], { stdio: 'inherit', env: { ...process.env, QI_WORKER_CHILD: '1' } });
-    ch.on('exit', (code) => { ch = null; if (code === RESTART && !quitting) start(); else process.exit(code ?? 0); });
+    ch.on('exit', (code) => {
+      ch = null;
+      if (quitting) { release(); return process.exit(code ?? 0); }
+      if (code === RESTART) { delay = 10_000; return start(); }
+      // any other end is a crash or a stop the worker didn't choose: start again, waiting longer after repeated crashes
+      if (Date.now() - startedAt > 10 * 60_000) delay = 10_000; // it had been running fine: a fresh start
+      log(`worker ended (code ${code}); starting it again in ${Math.round(delay / 1000)} s`);
+      setTimeout(start, delay); delay = Math.min(delay * 2, 5 * 60_000);
+    });
   };
+  process.on('exit', release);
   start();
 }

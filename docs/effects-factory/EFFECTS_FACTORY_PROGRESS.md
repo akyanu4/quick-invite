@@ -8,7 +8,7 @@
 | M3 Composition tools | Not started | |
 | M4 Layer panel and multi-select timing | Not started | |
 | M5 Effect authoring | Not started | |
-| M6 Render farm readiness | Not started | |
+| M6 Worker as a reliable Windows service | Built and tested here; needs the one-time install on the PC | see M6 below |
 | M7 Premium tier | Not started | |
 
 ## Log
@@ -90,3 +90,19 @@ composition rendered by the desktop worker and checked visually (acceptance 12�
   1080×1920 H.264, 56.3 s, 5 scenes all scoring 100, video check passed, no warnings.
 - Found and fixed: scenes with a fixed footage length lost reading time to their transition (now the transition adds
   its time; stories without transitions unchanged); the generator read the reading-time warnings from the wrong field.
+
+## M6 — Windows worker as a reliable service (2026-12-06)
+- `worker/worker.mjs`: the supervisor now starts the worker again after any crash (10 s, doubling after repeated
+  crashes, up to 5 minutes; back to 10 s after 10 minutes of normal running), not only after updates; crashes are
+  logged and the order in hand goes back to the queue; one worker per folder (`logs/worker.lock`, refreshed every
+  minute, ignored when older than 3 minutes); the code version and start time are reported to the server.
+- `worker/windows/`: `Start HD worker.cmd` (update, build, run; starts again after a minute if it ends),
+  `Install autostart.cmd` (Startup-folder shortcut, no admin rights; optional: no sleep while plugged in; optional:
+  start now), `Remove autostart.cmd`.
+- Admin page: each PC with on/quiet, last seen, code version, running since, free disk, CPUs, the order it is making;
+  "made in" time and attempts per order; a warning when paid videos wait and the PC hasn't checked in for 20 minutes.
+- Tests: crash-restart back-off seen (10 s, 20 s, 40 s); a second copy refused (exit 3); admin panel with a working
+  PC and with a quiet PC; `npm test` all sections pass.
+- Remaining: run `Install autostart.cmd` once on the PC (after closing the current worker window).
+- Known trade-off: an idle PC checks in every 15 minutes (so the free database can sleep), so a new order can wait
+  up to 15 minutes before rendering starts.

@@ -677,3 +677,4 @@ body.pg-mode .stepper { display: none }
 
 .pg-gen { border-color: var(--gold, #B08D4C) }
 .pg-rej { margin: 6px 0; padding-left: 18px; font-size: 13px; color: var(--muted) }
+.adm-pcs { margin: 0 0 12px; font-size: 13.5px } .adm-pcs > summary { cursor: pointer; font-weight: 700 }

@@ -88,11 +88,16 @@ async function renderAdmin() {
   const act = async (op, body, msg) => { try { await api('/api/admin?op=' + op, body, A); if (msg) toast(msg); renderAdmin(); } catch (e) { toast(e.message, 'bad'); } };
   const when = (t) => (t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
   const seen = d.worker_seen ? (Date.now() - new Date(d.worker_seen)) / 60000 : Infinity;
+  const quietMin = Math.round(seen), waitMin = d.waiting?.oldest ? Math.round((Date.now() - new Date(d.waiting.oldest)) / 60000) : 0;
+  // the PC asks for work every few minutes while idle (every 15 by default): quiet for longer with videos waiting = a problem
+  const quiet = d.waiting?.n > 0 && seen > 20;
   const pend = d.shops.filter((s) => s.status === 'pending').length;
   const tabs = [['payments', `Payments to check (${d.payments.length})`], ['orders', 'HD orders'], ['shops', `Shops${pend ? ` (${pend} new)` : ''}`], ['promos', 'Promo codes']];
   box.innerHTML = `<div class="adm-head"><div class="adm-stat"><b>₹${d.money.month}</b><span>paid in the last 30 days (${d.money.month_n} video${d.money.month_n === 1 ? '' : 's'})</span></div>
     <div class="adm-stat"><b class="${seen < 20 ? 'ok' : 'bad'}">${seen < 20 ? 'On' : 'Off'}</b><span>rendering PC${d.worker_seen ? ', last seen ' + when(d.worker_seen) : ''}</span></div>
     <a class="btn primary sm" href="#playground">Effects Playground</a><button class="btn ghost sm" id="adm-out">Sign out</button></div>
+    ${quiet ? `<div class="gate bad" style="margin:0 0 12px">${icon('alert', 16)} <b>${d.waiting.n} paid video${d.waiting.n === 1 ? ' is' : 's are'} waiting</b> (the oldest for ${waitMin} min) and the rendering PC hasn't checked in for ${quietMin === Infinity ? 'a long time' : quietMin + ' min'}. Check that the PC is on, awake and online, and that the HD worker window is running.</div>` : ''}
+    <details class="adm-pcs"><summary>Rendering PC${(d.workers || []).length > 1 ? 's' : ''}: ${(d.workers || []).length ? (d.workers || []).map((w) => esc(w.id)).join(', ') : 'none yet'}</summary>${(d.workers || []).map((w) => { const m = (Date.now() - new Date(w.seen_at)) / 60000, i = w.info || {}; return `<div class="pg-row"><span><b>${esc(w.id)}</b> · ${m < 20 ? '<b style="color:var(--ok)">on</b>' : '<b style="color:var(--danger)">quiet</b>'} · last seen ${when(w.seen_at)}${i.version ? ` · code ${esc(i.version)}` : ''}${i.started ? ` · running since ${when(i.started)}` : ''}${i.freeGB != null ? ` · ${i.freeGB} GB free` : ''}${i.cpus ? ` · ${i.cpus} CPUs` : ''}${w.job ? `<br>Making “${esc(w.job.name)}” · ${w.job.progress}% · started ${when(w.job.started_at)}` : ''}</span></div>`; }).join('')}<p class="note">An idle PC checks in about every ${(d.workers?.[0]?.info?.idleMinutes) || 15} minutes; during and just after an order every few seconds.</p></details>
     <div class="fx-tags adm-tabs">${tabs.map(([k, n]) => `<button data-t="${k}" class="${ADM.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div><div id="adm-body"></div>`;
   $$('[data-t]', box).forEach((b) => (b.onclick = () => { ADM.tab = b.dataset.t; renderAdmin(); }));
   $('#adm-out').onclick = () => { sessionStorage.removeItem(ACC.adminKey); renderAdmin(); };
@@ -108,7 +113,7 @@ async function renderAdmin() {
   } else if (ADM.tab === 'orders') {
     body.innerHTML = `<div class="acct-table"><table><thead><tr><th>Date</th><th>Customer</th><th>Price</th><th>Payment</th><th>Video</th><th></th></tr></thead><tbody>${d.orders.map((o) => `<tr>
       <td>${when(o.created_at)}</td><td>${esc(o.name)}<br><small class="muted">${o.source === 'playground' ? 'Effects Playground' : esc(o.phone) + (o.shop_id ? ' · shop' : '')}</small></td><td>₹${o.price}</td><td>${payTxt(o)}${o.utr ? `<br><small class="mono">${esc(o.utr)}</small>` : ''}</td>
-      <td>${stTxt(o)}${o.error ? `<br><small class="muted">${esc(o.error)}</small>` : ''}</td>
+      <td>${stTxt(o)}${o.made_in ? `<br><small class="muted">made in ${o.made_in >= 60 ? Math.floor(o.made_in / 60) + ' min ' : ''}${o.made_in % 60} s${o.attempts > 1 ? ` · ${o.attempts} attempts` : ''}</small>` : ''}${o.error ? `<br><small class="muted">${esc(o.error)}</small>` : ''}</td>
       <td>${o.video_url ? `<a href="${esc(o.video_url)}" target="_blank" rel="noopener">Open</a> ` : ''}${['COMPLETED', 'FAILED'].includes(o.status) ? `<button class="btn ghost sm" data-remake="${esc(o.id)}">Make again</button>` : ''}${o.status === 'PENDING' ? `<button class="btn ghost sm" data-cancel="${esc(o.id)}">Cancel</button>` : ''}${o.pay_status === 'unpaid' && o.status === 'PENDING' ? `<button class="btn ghost sm" data-free="${esc(o.id)}">Mark paid</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
     $$('[data-remake]', body).forEach((b) => (b.onclick = () => act('order', { id: b.dataset.remake, action: 'remake' }, 'Back in the queue.')));
     $$('[data-cancel]', body).forEach((b) => (b.onclick = () => confirm('Cancel this order? It will not be made.') && act('order', { id: b.dataset.cancel, action: 'cancel' }, 'Cancelled.')));

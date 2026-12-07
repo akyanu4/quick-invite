@@ -31,9 +31,9 @@ function checkDoc(doc) {
   return { pages: doc.pages, mode: doc.mode === 'story' ? 'story' : 'reveal', pace: Math.min(1.6, Math.max(0.6, +doc.pace || 1)), music: typeof doc.music === 'string' ? doc.music.slice(0, 20) : 'pad' };
 }
 
-const orderView = (o) => ({ id: o.id, source: o.source, name: o.name, phone: o.phone, status: o.status, progress: o.progress, price: o.price, pay_status: o.pay_status, utr: o.utr, promo_code: o.promo_code, pay_note: o.pay_note,
+const orderView = (o) => ({ id: o.id, source: o.source, made_in: o.started_at && o.finished_at && o.status === 'COMPLETED' ? Math.round((new Date(o.finished_at) - new Date(o.started_at)) / 1000) : null, attempts: o.attempts, name: o.name, phone: o.phone, status: o.status, progress: o.progress, price: o.price, pay_status: o.pay_status, utr: o.utr, promo_code: o.promo_code, pay_note: o.pay_note,
   video_url: o.video_url, seconds: o.seconds, error: o.error, shop_id: o.shop_id, pages: o.pages, created_at: o.created_at, finished_at: o.finished_at });
-const COLS = `id, source, name, phone, status, progress, price, pay_status, utr, promo_code, pay_note, video_url, seconds, error, shop_id, jsonb_array_length(manifest->'pages') AS pages, created_at, finished_at`;
+const COLS = `id, source, started_at, attempts, name, phone, status, progress, price, pay_status, utr, promo_code, pay_note, video_url, seconds, error, shop_id, jsonb_array_length(manifest->'pages') AS pages, created_at, finished_at`;
 
 export async function GET(request) {
   try {
@@ -66,11 +66,15 @@ export async function GET(request) {
       q(`SELECT ${COLS} FROM hd_jobs ORDER BY created_at DESC LIMIT 60`),
       q(`SELECT id, phone, name, shop_name, city, status, created_at, (card IS NOT NULL) AS has_card FROM studio_shops ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 200`),
       q('SELECT * FROM studio_promos ORDER BY created_at DESC LIMIT 200'),
-      one('SELECT max(seen_at) AS seen FROM hd_workers'),
+      q('SELECT id, seen_at, info FROM hd_workers ORDER BY seen_at DESC LIMIT 10'),
       one(`SELECT coalesce(sum(price) FILTER (WHERE pay_status = 'paid' AND paid_at > now() - interval '30 days'), 0)::int AS month,
              count(*) FILTER (WHERE pay_status = 'paid' AND paid_at > now() - interval '30 days')::int AS month_n FROM hd_jobs`),
     ]);
-    return json({ payments: payments.map(orderView), orders: orders.map(orderView), shops, promos, worker_seen: worker?.seen || null, money });
+    // waiting paid orders, and what each PC is doing (for the "PC has gone quiet" warning)
+    const waiting = await one(`SELECT count(*)::int AS n, min(coalesce(paid_at, created_at)) AS oldest FROM hd_jobs WHERE status = 'PENDING' AND pay_status = 'paid'`);
+    const busy = await q(`SELECT worker_id, id, name, progress, started_at FROM hd_jobs WHERE status = 'PROCESSING'`);
+    const workers = worker.map((w) => ({ id: w.id, seen_at: w.seen_at, info: w.info || {}, job: busy.find((b) => b.worker_id === w.id) || null }));
+    return json({ payments: payments.map(orderView), orders: orders.map(orderView), shops, promos, worker_seen: workers[0]?.seen_at || null, workers, waiting, money });
   } catch (e) { return fail(e); }
 }
 
