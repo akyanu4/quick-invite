@@ -9,7 +9,7 @@ function hdOrders() { try { return JSON.parse(localStorage.getItem(HD.key) || '[
 function hdSave(list) { try { localStorage.setItem(HD.key, JSON.stringify(list.slice(0, 12))); } catch {} }
 
 function hdManifest() {
-  return { pages: S.pages.map(clean), mode: S.pages.length > 1 ? 'story' : V.mode, pace: V.pace, music: V.music === 'upload' && V.musicFile ? 'file' : V.music === 'upload' ? 'pad' : V.music, ...(V.music === 'upload' && V.musicFile ? { musicStart: V.musicStart, musicVol: V.musicVol } : {}), endCard: V.endCard !== false ? shopCard() : false, effects: fxRecipesOf(S.pages) };
+  return { pages: S.pages.map(clean), mode: S.pages.length > 1 ? 'story' : V.mode, pace: V.pace, music: V.music === 'upload' && V.musicFile ? 'file' : V.music === 'upload' ? 'pad' : V.music, ...(V.music === 'upload' && V.musicFile ? { musicStart: V.musicStart, musicVol: V.musicVol } : {}), endCard: V.endCard !== false ? shopCard() : false, effects: fxRecipesOf(S.pages), ...(S.pages[0]?.lookId ? { lookId: S.pages[0].lookId } : {}) };
 }
 
 /** Wires the HD part of the Video window. Called each time the window opens. */

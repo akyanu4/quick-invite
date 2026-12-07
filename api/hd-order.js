@@ -31,7 +31,9 @@ export async function POST(request) {
 
     // price: an approved shop pays the shop price; payments off (no UPI ID set) = free, as before
     const pay = payConfig(), shop = await currentShop(request).catch(() => null);
-    const price = !pay.on ? 0 : shop && shop.status === 'approved' ? pay.prices.shop : pay.prices.customer;
+    // a published look may have its own customer price (shops keep their flat price)
+    const look = manifest.lookId ? await one(`SELECT price FROM fx_compositions WHERE id = $1 AND status = 'published' AND doc ? 'recipe'`, [manifest.lookId]) : null;
+    const price = !pay.on ? 0 : shop && shop.status === 'approved' ? pay.prices.shop : look?.price != null ? look.price : pay.prices.customer;
     // an approved shop's own end card goes on its videos (unless the video turned the card off)
     if (shop && shop.status === 'approved' && shop.card && manifest.endCard !== false) manifest.endCard = shop.card;
     if (manifest.music === 'file' && !cloudReady()) { manifest.music = 'pad'; delete manifest.musicStart; delete manifest.musicVol; } // nowhere to keep the song
@@ -40,6 +42,7 @@ export async function POST(request) {
       `INSERT INTO hd_jobs (id, token_hash, name, phone, manifest, manifest_hash, ip, price, pay_status, shop_id, paid_at, waiting_audio)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CASE WHEN $9 = 'paid' THEN now() END, $11)`,
       [id, sha256(token), name, phone, JSON.stringify(manifest), mhash, ip, price, price > 0 ? 'unpaid' : 'paid', shop?.id || null, manifest.music === 'file']);
+    if (look) await q('UPDATE hd_jobs SET look_id = $2 WHERE id = $1', [id, manifest.lookId]);
     return json({ id, token, status: 'PENDING', price, pay_status: price > 0 ? 'unpaid' : 'paid', song: manifest.music === 'file' }, 201);
   } catch (e) {
     return fail(e);

@@ -82,7 +82,8 @@ const SCHEMA = [
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS music_url TEXT`, // the MP4 was removed from Cloudinary (storage rules)
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS video_deleted_why TEXT`,
   `CREATE TABLE IF NOT EXISTS studio_settings (key TEXT PRIMARY KEY, value TEXT)`,
-  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS rzp_order_id TEXT`, // the Razorpay order this HD order is paid through
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS rzp_order_id TEXT`,
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS look_id TEXT`, // the Razorpay order this HD order is paid through
   // text entrance effects defined as data (M4): draft → published (offered everywhere) → archived
   `CREATE TABLE IF NOT EXISTS fx_effects (id TEXT PRIMARY KEY, name TEXT NOT NULL, recipe JSONB NOT NULL, status TEXT NOT NULL DEFAULT 'draft',
      created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`, // unpaid | submitted | paid | rejected
@@ -126,6 +127,7 @@ const SCHEMA = [
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'customer'`, // customer | playground
   `ALTER TABLE fx_compositions ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE fx_compositions ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'draft'`, // draft | published | archived
+  `ALTER TABLE fx_compositions ADD COLUMN IF NOT EXISTS price INTEGER`, // a published look's own customer price (null: standard)
   // every earlier save of a composition is kept (restore from the Playground)
   `CREATE TABLE IF NOT EXISTS fx_composition_versions (
      comp_id TEXT NOT NULL,
@@ -202,6 +204,7 @@ export function checkManifest(m) {
     music: ['none', 'pad', 'piano', 'festive', 'ambient', 'file'].includes(m.music) ? m.music : 'pad',
     ...(m.music === 'file' ? { musicStart: Math.min(3600, Math.max(0, +m.musicStart || 0)), musicVol: Math.min(1, Math.max(0.1, +m.musicVol || 1)) } : {}),
     endCard: shopCardOf(m.endCard), // the shop card at the end (on unless turned off)
+    ...(typeof m.lookId === 'string' && /^fx_[A-Za-z0-9_-]{4,30}$/.test(m.lookId) ? { lookId: m.lookId } : {}), // made from a published look (its price)
   };
 }
 

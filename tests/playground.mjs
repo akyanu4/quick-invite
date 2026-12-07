@@ -87,5 +87,16 @@ export async function playgroundFlow(B, page) {
   let job3 = null; for (let i = 0; i < 6 && job3?.id !== j.id; i++) { job3 = await claim(); if (job3 && job3.id !== j.id) await done(job3); }
   ok(job3?.manifest?.effects?.[fxid]?.name === 'Rise by letter', 'a customer order carries the published recipe, never one sent by the browser');
   await done(job3);
+  // premium looks: their own customer price
+  [s, j] = await call('/api/admin?op=comp-save', { name: 'Premium look', doc: { pages: [page], mode: 'reveal', recipe: { kind: 'card', v: 1, event: 'wedding' } } }, A); const pl = j.id;
+  await call('/api/admin?op=comp-status', { id: pl, status: 'published' }, A);
+  [s, j] = await call('/api/admin?op=comp-price', { id: pl, price: 20000 }, A); ok(s === 400, 'a price above ₹10,000 is refused');
+  [s, j] = await call('/api/admin?op=comp-price', { id: pl, price: 349 }, A); ok(j.price === 349, 'the admin sets ₹349 for a look');
+  [s, j] = await call('/api/looks'); const pv = j.looks.find((l) => l.id === pl); ok(pv?.price === 349 && pv.premium === true && j.standard === 200, 'customers see ₹349 on that look (standard ₹200)');
+  [s, j] = await call(`/api/looks?id=${pl}`); ok(j.look.price === 349, '…and in its window');
+  [s, j] = await call('/api/hd-order', { name: 'Look', phone: '9876555555', manifest: { pages: [page], mode: 'reveal', lookId: pl } }); ok(j.price === 349, `an order made from the look costs ₹${j.price}`);
+  [s, j] = await call('/api/hd-order', { name: 'Plain', phone: '9876566666', manifest: { pages: [page], mode: 'reveal', pace: 1.2 } }); ok(j.price === 200, 'an order without a look costs the standard ₹200');
+  [s, j] = await call('/api/hd-order', { name: 'Fake', phone: '9876577777', manifest: { pages: [page], mode: 'reveal', pace: 1.3, lookId: 'fx_doesnotexist' } }); ok(j.price === 200, 'an unknown or unpublished look gives the standard price');
+  await call('/api/admin?op=comp-price', { id: pl, price: null }, A); [s, j] = await call('/api/looks'); ok(j.looks.find((l) => l.id === pl)?.price === 200, 'cleared: back to the standard price');
   return res;
 }

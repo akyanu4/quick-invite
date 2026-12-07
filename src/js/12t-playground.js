@@ -85,6 +85,7 @@ function pgCard(c) {
         ${c.status !== 'archived' ? '<button class="btn ghost sm" data-a="archive">Archive</button>' : '<button class="btn ghost sm" data-a="draft">Restore as draft</button><button class="btn ghost sm" data-a="delete">Delete</button>'}
       </div>
       ${c.has_recipe ? `<span class="pg-recipe">${c.status === 'published' ? `${icon('check', 14)} Customers can pick this look and add their own details.` : `Recipe saved: publish it to let customers use this look with their own details.`}</span>` : `<span class="pg-recipe muted">No recipe (made by hand or before recipes were saved): it can't be offered to customers.</span>`}
+      ${c.has_recipe ? `<div class="pg-price"><label>Customer price <span class="pg-rupee">₹</span><input type="number" min="0" max="10000" step="1" placeholder="standard" value="${c.price ?? ''}" data-price></label><button class="btn ghost sm" data-a="price">Save price</button><small class="muted">Empty = the standard price. Shops always pay their shop price.</small></div>` : ''}
       <div class="pg-try" hidden></div>
       <details class="pg-sub" data-sub="renders" ${PG.open[c.id + 'r'] ? 'open' : ''}><summary>Renders</summary><div class="pg-renders"><p class="muted">Loading…</p></div></details>
       <details class="pg-sub" data-sub="versions" ${PG.open[c.id + 'v'] ? 'open' : ''}><summary>Earlier versions</summary><div class="pg-versions"><p class="muted">Loading…</p></div></details>
@@ -97,6 +98,10 @@ function pgWire(card, c) {
   act('preview').onclick = async () => { const { comp } = await pgCall(`/api/admin?op=comp-get&id=${encodeURIComponent(id)}`); pgPreview(comp.doc, comp.name); };
   act('render').onclick = (e) => renderComposition(id, e.currentTarget);
   act('try')?.addEventListener('click', () => pgTry(card, c));
+  act('price')?.addEventListener('click', async () => {
+    const v = $('[data-price]', card).value.trim();
+    try { const j = await pgCall('/api/admin?op=comp-price', { id, price: v === '' ? null : +v }); c.price = j.price; toast(j.price == null ? 'Standard price.' : `Customers pay ₹${j.price} for this look.`); } catch (e) { toast(e.message, 'bad'); }
+  });
   act('dup').onclick = async () => { try { await pgCall('/api/admin?op=comp-duplicate', { id }); toast('Copied as a new draft.'); PG.filter = 'draft'; renderPlayground(); } catch (err) { toast(err.message, 'bad'); } };
   const setState = (status, msg) => async () => { try { await pgCall('/api/admin?op=comp-status', { id, status }); toast(msg); renderPlayground(); } catch (err) { toast(err.message, 'bad'); } };
   act('publish')?.addEventListener('click', setState('published', c.has_recipe ? 'Published: customers now see this look in the gallery under Cinematic looks.' : 'Published. (Without a recipe it is not offered to customers.)'));

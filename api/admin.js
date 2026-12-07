@@ -46,7 +46,7 @@ export async function GET(request) {
     const u = new URL(request.url), op = u.searchParams.get('op');
     const cid = str(u.searchParams.get('id'), 40);
     if (op === 'comp-list') {
-      const rows = await q(`SELECT c.id, c.name, c.description, c.status, c.version, c.thumb, c.updated_at, jsonb_array_length(c.doc->'pages') AS pages, c.doc->'pages'->0->>'format' AS format, (c.doc ? 'recipe') AS has_recipe, c.doc->'recipe'->>'kind' AS recipe_kind,
+      const rows = await q(`SELECT c.id, c.name, c.description, c.status, c.version, c.thumb, c.updated_at, jsonb_array_length(c.doc->'pages') AS pages, c.doc->'pages'->0->>'format' AS format, (c.doc ? 'recipe') AS has_recipe, c.price, c.doc->'recipe'->>'kind' AS recipe_kind,
           (SELECT count(*)::int FROM hd_jobs j WHERE j.comp_id = c.id) AS renders,
           (SELECT j.status FROM hd_jobs j WHERE j.comp_id = c.id ORDER BY j.created_at DESC LIMIT 1) AS last_render
         FROM fx_compositions c ORDER BY c.updated_at DESC LIMIT 300`);
@@ -174,6 +174,13 @@ export async function POST(request) {
           SELECT $2, left(name || ' (copy)', 120), description, doc, thumb, 'draft' FROM fx_compositions WHERE id = $1 RETURNING id`, [xid, id]);
       if (!r) throw new HttpError(404, 'Composition not found.');
       return json({ id }, 201);
+    }
+    if (op === 'comp-price') { // a look's own customer price in rupees; null = the standard price
+      const p = x.price === null || x.price === '' ? null : Math.round(+x.price);
+      if (p !== null && !(p >= 0 && p <= 10000)) throw new HttpError(400, 'Use a price from ₹0 to ₹10,000, or leave it empty for the standard price.');
+      const r = await one('UPDATE fx_compositions SET price = $2 WHERE id = $1 RETURNING id', [xid, p]);
+      if (!r) throw new HttpError(404, 'Composition not found.');
+      return json({ ok: true, price: p });
     }
     if (op === 'comp-status') {
       if (!['draft', 'published', 'archived'].includes(x.status)) throw new HttpError(400, 'Unknown state.');
