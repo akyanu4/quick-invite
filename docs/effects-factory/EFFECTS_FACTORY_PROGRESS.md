@@ -145,3 +145,12 @@ composition rendered by the desktop worker and checked visually (acceptance 12�
 - Owner's rule "text covers ~80% of the open space": words now grow whenever they fill less than 80% of the text
   area (was 74%) and up to 86% (was 82%). Measured on 48 generated scenes (stories and cards): median 93%, 47 of 48 at
   80% or more; the last (a closing scene, 73%) has every line at full width, where one more step wraps them all.
+
+## Smooth hand-over between scenes (2026-12-07)
+- Owner: "the effects while changing card have a little jerk". Cause: during a transition the next scene was drawn
+  without its camera move and without the overall slow zoom; both switched on in the frame the transition ended.
+- Fix (`drawTransition`, 12o): the next scene is drawn exactly as its own first frame (camera at its start, slow zoom,
+  particles). Same code in the preview and the HD render.
+- Measured on 16 scene changes (8 generated looks × 3-event cards): difference between the last transition frame and
+  the next scene's first frame, against ordinary consecutive frames. Before: 16 of 16 jumped (≈3.4 vs 0.5). After: 0
+  (≈0.0–0.2).

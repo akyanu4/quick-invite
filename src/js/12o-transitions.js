@@ -73,7 +73,14 @@ function drawTransition(c, plan, sc, nx, u, scale) {
   const moving = nx.sub.bg?.kind === 'video' || nx.sub.bg?.kind === 'film' || hasVideo(nx.sub);
   if (moving || TCV.nxtFor !== nx || TCV.nxtW !== W) {
     const nxc = nxt.getContext('2d'); nxc.setTransform(1, 0, 0, 1, 0, 0); nxc.clearRect(0, 0, W, H);
-    renderScene(nxc, nx.sub, { scale, time: 0, dur: nx.dur, anim: () => ({ a: 0 }), noObjects: false });
+    // framed exactly as its own first frame will be (camera move, overall slow zoom, particles), so nothing jumps
+    // when the transition hands over: before, the camera and the slow zoom switched on in one frame
+    const still = nx.sub.motion === 'video', ck = cameraAt(nx.sub, 0), cp = cameraPresetAt(nx.sub, 0, nx.dur);
+    const cam = ck || cp ? { z: (ck?.z ?? 1) * (cp?.z ?? 1), x: (ck?.x || 0) + (cp?.x || 0), y: (ck?.y || 0) + (cp?.y || 0), blur: cp?.blur || 0 } : null;
+    const zoom = (still ? 1 : 1 + 0.035 * clamp(nx.start / plan.total, 0, 1)) * (cam?.z ?? 1);
+    const { W: FW, H: FH } = FORMATS[plan.format], pal = scenePalette(nx.sub);
+    renderScene(nxc, nx.sub, { scale, zoom, pan: cam ? [cam.x || 0, cam.y || 0] : null, camBlur: cam?.blur || 0, time: 0, dur: nx.dur, only: plan._only, anim: () => ({ a: 0 }), noObjects: false,
+      under: still || (nx.sub.objects || []).length ? null : (cx) => particles(cx, plan, nx.start, pal.line || pal.accent || '#C9A45C', FW, FH) });
     TCV.nxtFor = nx; TCV.nxtW = W;
   }
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
