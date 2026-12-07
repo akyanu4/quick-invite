@@ -689,3 +689,4 @@ body.pg-mode .stepper { display: none }
 .cine-card b { font-size: 13.5px; line-height: 1.25 } .cine-card small { color: var(--muted); font-size: 12px }
 .cine-go { margin-top: 12px }
 .cr-review.cr-typed { display: block; max-width: 620px } .cr-noflag .cr-empty input, .cr-noflag .cr-empty textarea { background: inherit; border-color: var(--line) } .cr-noflag .cr-empty > span::after { content: none !important; display: none }
+.pg-addrec { margin: 0 0 12px; font-size: 13px }

@@ -44,6 +44,7 @@ async function renderPlayground() {
       <p class="note">The editor's own tools do the work: text layers and styles (Text tab), decorations and art (Decor tab), text effects, particles, light, camera and transitions (Motion tab), timing and keyframes (Timeline). Compositions never appear in the customer gallery.</p>
     </details>
     <div class="fx-tags pg-states">${PG_STATES.map(([k, n]) => `<button data-st="${k}" class="${PG.filter === k ? 'on' : ''}">${n} <small>${count(k)}</small></button>`).join('')}</div>
+    ${comps.some((c) => !c.has_recipe && c.status !== 'archived') ? `<div class="pg-addrec"><button class="btn ghost sm" id="pg-addrec">${icon('wand', 14)}Add recipes to older compositions</button><span class="muted"> ${comps.filter((c) => !c.has_recipe && c.status !== 'archived').length} without a recipe: generated ones get theirs back from their scenes, so they can be tried with a card and offered to customers.</span></div>` : ''}
     <div class="pg-list">${list.length ? list.map(pgCard).join('') : `<p class="muted">No ${PG.filter ? PG_STATES.find((s) => s[0] === PG.filter)[1].toLowerCase() : 'compositions'} yet.</p>`}</div>`;
   $$('[data-st]', box).forEach((b) => (b.onclick = () => { PG.filter = b.dataset.st; renderPlayground(); }));
   $('#pg-create').onclick = () => {
@@ -54,6 +55,7 @@ async function renderPlayground() {
     S.hist.reset(projectState()); go('editor');
   };
   for (const card of $$('.pg-card', box)) pgWire(card, comps.find((c) => c.id === card.dataset.id));
+  $('#pg-addrec')?.addEventListener('click', (e) => pgAddRecipes(e.currentTarget, comps.filter((c) => !c.has_recipe && c.status !== 'archived')));
   genPanel(box);
   pgPoll();
 }
@@ -297,4 +299,22 @@ async function pgTry(card, c) {
       };
     } catch (e) { box.innerHTML = `<p class="gate bad">${esc(e.message)}</p>`; }
   }, rec.event || 'wedding', 'Build this look with these details');
+}
+
+/** Gives older generated compositions their recipe, read back from their scenes (saved as a new version, nothing lost).
+ *  Compositions made by hand have no recipe to read and are left as they are. */
+async function pgAddRecipes(btn, todo) {
+  btn.disabled = true; let added = 0, skipped = 0;
+  for (const [i, c] of todo.entries()) {
+    btn.textContent = `Adding recipes… ${i + 1} of ${todo.length}`;
+    try {
+      const { comp } = await pgCall(`/api/admin?op=comp-get&id=${encodeURIComponent(c.id)}`);
+      const rec = recipeFromDoc(comp.doc, comp.description);
+      if (!rec) { skipped++; continue; }
+      await pgCall('/api/admin?op=comp-save', { id: comp.id, name: comp.name, description: comp.description, version: comp.version, doc: { ...comp.doc, recipe: rec } });
+      added++;
+    } catch { skipped++; }
+  }
+  toast(`Recipes added to ${added} composition${added === 1 ? '' : 's'}${skipped ? `; ${skipped} made by hand (or not readable) left as they are` : ''}.`);
+  renderPlayground();
 }

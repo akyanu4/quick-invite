@@ -267,6 +267,11 @@ try {
       if (!sb.pages.every((p) => p.particles?.[0]?.kind === srec.particles[0])) bad.push('recipe: the look\'s particles are not on every scene');
       const crec = { kind: 'card', event: 'wedding', ...QI.genRecipes(QI.genParts('traditional', 'wedding'), 1, 3)[0] };
       const cb = await QI.recipeBuild(crec, card);
+      // an older composition's recipe read back from its scenes
+      const back = QI.recipeFromDoc({ pages: sb.pages }), cback = QI.recipeFromDoc({ pages: [cb.pages[0]] });
+      if (!back || back.story !== srec.story || JSON.stringify(back.particles) !== JSON.stringify(srec.particles) || back.treatment !== (srec.treatment || null)) bad.push('recipe: a story\'s recipe is not read back from its scenes');
+      if (!cback || cback.style !== crec.style || cback.camera !== crec.camera || cback.bg.tpl !== crec.bg.tpl) bad.push('recipe: a card\'s recipe is not read back from its page');
+      if (QI.recipeFromDoc({ pages: [QI.makeScene('wedding', QI.TEMPLATES[0].id, 'story')] })) bad.push('recipe: a page made by hand should have no recipe');
       if (cb.pages.length !== 2 || !cb.pages.every((p) => p.template === crec.bg.tpl && p.camera?.preset?.id === crec.camera)) bad.push('recipe: a card look should give one page per function, in the look');
       return { bad, n: [Object.keys(QI.PARTICLE_KINDS).length, Object.keys(QI.ATMOS).length, Object.keys(QI.CAMERA_PRESETS).length, tr, pr] };
     });

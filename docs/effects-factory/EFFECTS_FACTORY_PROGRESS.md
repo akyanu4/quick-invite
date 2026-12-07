@@ -136,3 +136,12 @@ composition rendered by the desktop worker and checked visually (acceptance 12�
   per function for card looks) and section 11 (7 recipe/looks API checks; 29 in all). Browser run: generate → try with
   a typed card (passed) → publish → customer gallery → look preview → typed details → 5-scene invitation, check passed.
 - Note: compositions generated before this change have no recipe; generate new ones to publish them to customers.
+
+## Recipes for older compositions; text fills the open space (2026-12-07)
+- Playground: "Add recipes to older compositions" reads each generated composition's recipe back from its scenes
+  (`recipeFromDoc`: story or background, typography, motion style, particles, light, camera moves, transitions,
+  strength) and saves it as a new version; compositions made by hand are left as they are. Tested: story and card
+  recipes read back identical to the originals; a rebuilt story works with a new card.
+- Owner's rule "text covers ~80% of the open space": words now grow whenever they fill less than 80% of the text
+  area (was 74%) and up to 86% (was 82%). Measured on 48 generated scenes (stories and cards): median 93%, 47 of 48 at
+  80% or more; the last (a closing scene, 73%) has every line at full width, where one more step wraps them all.

@@ -300,3 +300,24 @@ async function recipeBuild(rec, card) {
   }
   return { pages, mode: pages.length > 1 ? 'story' : 'reveal', problems, seconds: buildProjectPlan(pages, pages.length > 1 ? 'story' : 'reveal', 1).total };
 }
+
+/** The recipe of a composition generated before recipes were saved, read back from its pages (every scene keeps its
+ *  story or background, typography, motion style, particles, light, camera move and transition). Null when the pages
+ *  were not made by the generator (made by hand: no camera preset or particles on every page). */
+function recipeFromDoc(doc, description = '') {
+  const pages = doc?.pages || [];
+  if (!pages.length || !pages.every((p) => p.camera?.preset?.id && Array.isArray(p.particles) && p.particles.length)) return null;
+  const p0 = pages[0], kinds = (list) => (list || []).map((x) => x.kind).filter(Boolean);
+  if (p0.story && isStory(p0.template)) {
+    const ids = pages.map((p) => p.story?.id), short = pages.length <= 6 && ids.every((id) => SHORT_SCENES.includes(id));
+    const intensity = Math.round(((p0.camera.preset.intensity || 0.7) / 0.7) * 10) / 10;
+    return { kind: 'story', v: 1, event: p0.event || 'wedding', look: tplById(p0.template) ? templateLook(tplById(p0.template)) : null, short, seconds: Math.round(buildProjectPlan(pages, 'story', 1).total),
+      story: p0.template, name: tplById(p0.template)?.name || p0.template, treatment: p0.treatment || null, particles: kinds(p0.particles), atmos: kinds(p0.atmos),
+      cams: pages.map((p) => p.camera.preset.id), transitions: pages.slice(0, -1).map((p) => p.transition?.id).filter(Boolean), intensity };
+  }
+  if (pages.length !== 1 || !p0.motionStyle || !p0.transition?.id) return null;
+  const bgName = (/Background: ([^·]+·[^·]+?) ·/.exec(description) || [])[1]?.trim() || tplById(p0.template)?.name || p0.template;
+  return { kind: 'card', v: 1, event: p0.event || 'wedding', look: tplById(p0.template) ? templateLook(tplById(p0.template)) : null, bg: { tpl: p0.template, variant: p0.variant || 0, name: bgName },
+    treatment: p0.treatment || null, style: p0.motionStyle, particles: kinds(p0.particles), atmos: kinds(p0.atmos), camera: p0.camera.preset.id,
+    transition: p0.transition.id, intensity: p0.camera.preset.intensity || 1 };
+}
