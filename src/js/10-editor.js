@@ -95,6 +95,7 @@ function drawOverlay() {
     keep.add(el.id);
     Object.assign(d.style, { left: r.x * k + 'px', top: r.y * k + 'px', width: r.w * k + 'px', height: r.h * k + 'px' });
     d.classList.toggle('sel', S.sel === el.id);
+    d.classList.toggle('multi', LY.multi.has(el.id) && S.sel !== el.id); // chosen with others (Layers)
     d.classList.toggle('bad', bad.has(el.id));
     $('.tag', d).textContent = roleName(el) + (el.auto ? '' : ' · free');
   }
@@ -105,7 +106,12 @@ function drawOverlay() {
 function onPointerDown(ev) {
   const d = ev.currentTarget, id = d.dataset.id, el = S.scene.elements.find((e) => e.id === id);
   if (!el) return;
-  if (el.locked) { S.sel = id; drawOverlay(); toast('This layer is locked in the timeline.'); return; }
+  if (ev.ctrlKey || ev.metaKey || ev.shiftKey) { // several layers: Ctrl/Shift-click on the card adds or removes one
+    ev.preventDefault(); if (S.sel && S.sel !== id) LY.multi.add(S.sel);
+    LY.multi.has(id) ? LY.multi.delete(id) : LY.multi.add(id); S.sel = id; drawOverlay(); if (S.tab === 'text') renderTab(); return;
+  }
+  if (!LY.multi.has(id)) LY.multi.clear();
+  if (el.locked) { S.sel = id; drawOverlay(); toast('This layer is locked: unlock it in Layers or the timeline to move it.'); return; }
   ev.preventDefault();
   const wasSel = S.sel === id;
   S.sel = id;
@@ -246,18 +252,7 @@ function colorSwatches(el, onPick) {
 
 function tabText(body) {
   const s = S.scene;
-  body.appendChild(h(`<h3>Elements</h3>`));
-  const ul = h(`<ul class="elist"></ul>`);
-  s.elements.forEach((el, i) => {
-    const li = h(`<li class="${S.sel === el.id ? 'on' : ''}"><span class="t">${esc(el.type === 'text' ? el.text.split('\n')[0] || '(empty)' : roleName(el))}<br><small>${esc(roleName(el))}${el.auto ? '' : ' · placed freely'}</small></span></li>`);
-    const mk = (ic, label, fn, dis) => { const b = h(`<button class="icon-btn" aria-label="${label}" title="${label}" ${dis ? 'disabled' : ''}>${icon(ic, 18)}</button>`); b.onclick = (e) => { e.stopPropagation(); fn(); }; li.appendChild(b); };
-    mk('up', 'Move up', () => { [s.elements[i - 1], s.elements[i]] = [s.elements[i], s.elements[i - 1]]; refresh(); renderTab(); }, i === 0);
-    mk('down', 'Move down', () => { [s.elements[i + 1], s.elements[i]] = [s.elements[i], s.elements[i + 1]]; refresh(); renderTab(); }, i === s.elements.length - 1);
-    mk('eye', el.hidden ? 'Show' : 'Hide', () => { el.hidden = !el.hidden; refresh(); renderTab(); });
-    li.onclick = () => { S.sel = el.id; drawOverlay(); renderTab(); };
-    ul.appendChild(li);
-  });
-  body.appendChild(ul);
+  layersPanel(body); // 12w: order, rename, hide, lock, duplicate, delete, several at once
   const el = selEl();
   if (!el) { body.appendChild(h(`<p class="note">Tap any text or decoration on the card, or choose it above, to change its style.</p>`)); return; }
   body.appendChild(h(`<h3>${esc(roleName(el))}</h3>`));
@@ -754,6 +749,6 @@ document.addEventListener('keydown', (e) => {
   const step = e.shiftKey ? 20 : 4;
   const mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
   if (mv) { e.preventDefault(); if (el.auto) { el.auto = false; } el.x += mv[0]; el.y += mv[1]; refresh(); }
-  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); S.scene.elements = S.scene.elements.filter((x) => x !== el); S.sel = null; refresh(); renderTab(); }
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); if (LY.multi.size > 1) return layerDelete(layerChosen()); S.scene.elements = S.scene.elements.filter((x) => x !== el); S.sel = null; refresh(); renderTab(); }
   if (e.key === 'Escape') { S.sel = null; drawOverlay(); }
 });

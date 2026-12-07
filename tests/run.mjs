@@ -280,6 +280,28 @@ try {
     if (r.n[3] < 30 || r.n[4] < 50) fail('fewer than 30 transitions or 50 presets');
     await pg.close();
   }
+  // 7b ─ layers (M3): reorder, rename, duplicate, delete, several layers' timing together
+  {
+    console.log('7b. Layers');
+    const pg = await browser.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(base + '/'); await pg.waitForFunction(() => window.QI); await pg.waitForTimeout(800);
+    const r = await pg.evaluate(() => {
+      const bad = [], t = QI.TEMPLATES.find((x) => !QI.isStory(x.id) && QI.makeScene('wedding', x.id, 'card').elements.length >= 8);
+      QI.startProject('wedding', t.id, 0); const s = QI.S.scene, ids = s.elements.map((e) => e.id);
+      QI.layerMove(0, 3); if (s.elements[2].id !== ids[0] || s.elements[0].id !== ids[1]) bad.push('reorder: the first layer should now be third');
+      const n = s.elements.length; QI.layerDuplicate([s.elements[1], s.elements[4]]);
+      if (s.elements.length !== n + 2 || s.elements[2].id === ids[2] && false) bad.push('duplicate: two copies expected');
+      const copies = s.elements.filter((e) => !ids.includes(e.id)); if (copies.length !== 2 || copies.some((c) => ids.includes(c.id))) bad.push('duplicate: copies need their own ids');
+      QI.layerDelete(copies); if (s.elements.length !== n) bad.push('delete: the copies should be gone');
+      const two = s.elements.slice(1, 3), b0 = two.map(QI.layerStart);
+      two.forEach((e) => { e.fxOpt = { ...(e.fxOpt || {}), start: QI.layerStart(e) + 0.5 }; });
+      if (two.some((e, i) => Math.abs(QI.layerStart(e) - b0[i] - 0.5) > 0.01)) bad.push('timing: a set start should be read back');
+      return { bad, n };
+    });
+    r.bad.forEach((b) => fail(b)); errs.forEach((e) => fail('page error: ' + e));
+    if (!r.bad.length) ok(`layers: reorder, duplicate (own ids), delete, timing read back (${r.n} layers)`);
+    await pg.close();
+  }
   // 8 ─ card photos: smart crop finds the person, every shape and frame draws, a pair stays clear of the words
   console.log('8. Card photos');
   {

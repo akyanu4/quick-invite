@@ -7,7 +7,7 @@ const PAGE_LENGTHS = [['', 'Auto'], ['4', '4 s'], ['6', '6 s'], ['8', '8 s'], ['
 
 function switchPage(i) {
   if (i === S.page || !S.pages[i]) return;
-  S.page = i; S.scene = S.pages[i]; S.sel = null;
+  S.page = i; S.scene = S.pages[i]; S.sel = null; layersReset();
   fitStage(); renderTab(); renderPagesBar();
 }
 

@@ -56,7 +56,13 @@ function renderTimeline() {
       lock.onclick = (e) => { e.stopPropagation(); el.locked = !el.locked; S.dirty = true; renderTimeline(); };
       nm.prepend(lock); nm.prepend(eye);
     }
-    nm.onclick = () => { TL.sel = id; if (el) S.sel = el.id; renderTimeline(); };
+    nm.onclick = (e) => { // Ctrl/Shift-click: choose several layers (their entrances then move together)
+      if (el && (e.ctrlKey || e.metaKey || e.shiftKey)) { if (S.sel && S.sel !== el.id && S.scene.elements.some((x) => x.id === S.sel)) LY.multi.add(S.sel); LY.multi.has(el.id) ? LY.multi.delete(el.id) : LY.multi.add(el.id); }
+      else LY.multi.clear();
+      TL.sel = id; if (el) S.sel = el.id; renderTimeline();
+    };
+    if (el && LY.multi.has(el.id)) nm.classList.add('multi');
+    if (el?.label) $('span', nm).textContent = el.label.slice(0, 22);
     names.appendChild(nm);
     const row = h(`<div class="tl-row ${TL.sel === id ? 'on' : ''}"></div>`);
     rows.appendChild(row);
@@ -79,7 +85,14 @@ function renderTimeline() {
       ent.addEventListener('pointerdown', (ev) => { // drag the entrance to a new start time
         ev.preventDefault(); ev.stopPropagation(); TL.sel = el.id; S.sel = el.id;
         const x0 = ev.clientX, s0 = s;
-        const mv = (e) => { const ns = Math.max(0, s0 + (e.clientX - x0) / TL_PX); ent.style.left = `${ns * TL_PX}px`; el.fxOpt = { ...(el.fxOpt || {}), start: Math.round(ns * 20) / 20 }; };
+        // the chosen layers move together, each keeping its own offset
+        const group = LY.multi.has(el.id) ? S.scene.elements.filter((x) => LY.multi.has(x.id) && x !== el) : [];
+        const g0 = new Map(group.map((x) => [x, sc.t0.get(x.id) ?? layerStart(x)]));
+        const mv = (e) => {
+          const d = Math.max(-Math.min(s0, ...g0.values()), (e.clientX - x0) / TL_PX), ns = s0 + d;
+          ent.style.left = `${ns * TL_PX}px`; el.fxOpt = { ...(el.fxOpt || {}), start: Math.round(ns * 20) / 20 };
+          for (const [x, t] of g0) setLayerStart(x, t + d);
+        };
         const up = () => { window.removeEventListener('pointermove', mv); S.dirty = true; renderTimeline(); tlFrame(); };
         window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up, { once: true });
       });

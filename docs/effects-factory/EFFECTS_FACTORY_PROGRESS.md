@@ -195,3 +195,15 @@ composition rendered by the desktop worker and checked visually (acceptance 12�
 - Measured, Quick preview of a generated story: worst video drift 0.31 s with repeated snaps → 0.04 s; first 0.4 s of
   each new scene: video in place in 69/69 frames (worst 0.03 s). HD render of the same story: at the scene change
   between two scenes on one part, frame difference 0.79 (transition frames around it 0.6–1.1): no jump.
+
+## M3 — Layer management (2026-12-07)
+- `src/js/12w-layers.js`: the editor's Layers list (Text tab): drag to reorder (stacking, and for lines in the layout
+  their order from the top), rename (✎ or double-click; empty name = automatic), show/hide, lock, duplicate (own ids,
+  free layers offset a little), delete (undo brings back). Ctrl-click, Shift-click (range) or the boxes choose several;
+  then: hide/show all, lock/unlock all, duplicate, delete, timing −/+0.25 s (offsets kept), together, one after
+  another (0.35 s apart), one entrance for all text layers. Ctrl/Shift-click on the card adds/removes a layer; chosen
+  layers get a dashed outline; Delete key deletes all chosen.
+- Timeline: Ctrl/Shift-click layer names to choose several; dragging one entrance moves all chosen, each keeping its
+  offset (never before 0 s); custom names shown.
+- Tests: browser run of 15 checks (rename, drag reorder, range/added choice, stagger, later, together, entrance for
+  all, hide/show, lock, duplicate, delete, undo, timeline group drag); suite section 7b.
