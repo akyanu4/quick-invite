@@ -674,3 +674,6 @@ body.pg-mode .stepper { display: none }
 .pg-cmp { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; background: #111; border-radius: 12px; padding: 12px }
 .pg-cmp figure { margin: 0; display: grid; gap: 6px } .pg-cmp figcaption { color: #DDD; font: 600 12.5px Lato, sans-serif; text-align: center }
 .pg-cmp canvas, .pg-cmp video { background: #000; border-radius: 6px }
+
+.pg-gen { border-color: var(--gold, #B08D4C) }
+.pg-rej { margin: 6px 0; padding-left: 18px; font-size: 13px; color: var(--muted) }

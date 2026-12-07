@@ -65,3 +65,15 @@ New: `src/js/12t-playground.js`, `tests/playground.mjs`. Changed: `api/_lib/hd.j
 ### Remaining for acceptance
 Production run: ADMIN_PASSWORD and SESSION_SECRET set in Vercel; the desktop worker running the latest version; a
 composition rendered by the desktop worker and checked visually (acceptance 12–13).
+
+### M1 addition: automatic composition generator (2026-12-06)
+- Playground → "Generate compositions automatically": look (Modern, Classic, Traditional, Mixed), occasion, how many,
+  batch. Shows how many combinations are possible (e.g. wedding, mixed: 371,560; Nikah, mixed: 187,768).
+- Each composition: a design in one of its colour variants, a typography set (or the design's own lettering), an
+  entrance style, 1–2 particle kinds, light, a camera move, a transition, a strength; designs take turns.
+- Checked like a customer design (layout check without font-loading noise, then the rendered-pixel check with
+  materials and particles); rejected ones are listed with their reason; saved ones say how they were checked.
+- Results: 12 Nikah compositions generated, checked and saved in 8 s in the real Playground; 72 test builds across
+  looks and occasions, all passing after the pale-metal rule; `npm test` section 7 checks the generator.
+- Found and fixed: the first version let silver/crystal lettering onto light cards (readable but washed out),
+  rotated colour variants instead of designs, and scored down every composition when web fonts were still loading.

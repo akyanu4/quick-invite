@@ -196,7 +196,7 @@ try {
   {
     const pg = await browser.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
     await pg.goto(`${base}/index.html?render=1`); await pg.waitForFunction(() => window.QI_RENDER_READY);
-    const r = await pg.evaluate(() => {
+    const r = await pg.evaluate(async () => {
       const bad = [], c = document.createElement('canvas'); c.width = 108; c.height = 192; const x = c.getContext('2d', { willReadFrequently: true });
       const sig = () => { const d = x.getImageData(0, 0, 108, 192).data; let s = 0; for (let i = 0; i < d.length; i += 16) s += d[i] + d[i + 1] * 3 + d[i + 2] * 7; return s; };
       const lum = () => { const d = x.getImageData(0, 0, 108, 192).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / (d.length / 4) / 3; };
@@ -231,6 +231,15 @@ try {
         const a = QI.composeLook(t); if (a.preset !== want) bad.push(`“${t}” gave ${a.preset}, expected ${want}`);
         if (JSON.stringify(a) !== JSON.stringify(QI.composeLook(t))) bad.push(`“${t}” is not repeatable`);
         const p = base(), words = p.elements.map((e) => e.text).join('|'); QI.applyComposed(p, a); if (p.elements.map((e) => e.text).join('|') !== words) bad.push(`“${t}” changed the words`);
+      }
+      // the composition generator: many combinations per look, repeatable, and each saved one passes the checks
+      for (const look of ['modern', 'classic', 'traditional']) {
+        const parts = QI.genParts(look, 'wedding'); if (QI.genCount(parts) < 1000) bad.push(`generator: only ${QI.genCount(parts)} ${look} combinations`);
+        const a1 = JSON.stringify(QI.genRecipes(parts, 4, 3)), a2 = JSON.stringify(QI.genRecipes(parts, 4, 3)); if (a1 !== a2) bad.push('generator: recipes not repeatable');
+        if (a1 === JSON.stringify(QI.genRecipes(parts, 4, 4))) bad.push('generator: another batch gave the same recipes');
+        let made = 0;
+        for (const rcp of QI.genRecipes(parts, 3, 1)) { const g = await QI.genBuild(rcp, 'wedding'); if (!g.rejected) { made++; const v = QI.validateScene(g.page).issues.filter((i) => i.sev === 'critical' && !/font/i.test(i.msg)); if (v.length) bad.push('generator saved a page with: ' + v[0].msg); } }
+        if (!made) bad.push(`generator: no ${look} composition passed`);
       }
       return { bad, n: [Object.keys(QI.PARTICLE_KINDS).length, Object.keys(QI.ATMOS).length, Object.keys(QI.CAMERA_PRESETS).length, tr, pr] };
     });

@@ -26,6 +26,24 @@ Save and Render MP4. Every editing ability comes from the existing editor.
 real editor; render of the saved composition with `worker/render.mjs` + `qcVideo`.
 **Demo:** a 2-page composition MP4.
 
+## Order agreed with the owner (2026-12-06)
+
+| Order | Milestone | Priority |
+|---|---|---|
+| M1 | Effects Playground (+ automatic composition generator) | Now |
+| M2 | Composition duplication and versioning | High (largely delivered inside M1: duplicate, versions kept, restore) |
+| M3 | Layer management and advanced editing | High |
+| M4 | Data-driven effects library | High |
+| M5 | Premium design creation and publishing | High |
+| M6 | Windows worker as a reliable service | Critical before scaling |
+| M7 | Customer premium design access | Commercial launch |
+
+Goal: an internal engine that produces thousands of combinations from reusable assets and effects (backgrounds ×
+typography × entrances × particles × light × camera × transitions), each checked automatically, rather than
+thousands of hand-made templates.
+
+## Earlier milestone notes (scope details, renumbered above)
+
 ## M2 — Feature flag for customer-facing effects — effort: 2 hours
 `EFFECTS_PUBLIC` setting; when off, customers don't see the Effects panel, drag tiles or Motion library; the admin and
 Playground always do. Acceptance: both states tested; HD renders of pages with effects still render either way.

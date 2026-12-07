@@ -32,7 +32,7 @@ async function renderPlayground() {
   const live = TEMPLATES.filter((t) => isLive(t) && !isStory(t.id));
   const count = (s) => comps.filter((c) => !s || c.status === s).length;
   const list = comps.filter((c) => !PG.filter || c.status === PG.filter);
-  box.innerHTML = `<details class="pg-new" ${comps.length ? '' : 'open'}><summary><b>${icon('plus', 16)} New composition</b></summary>
+  box.innerHTML = `<details class="pg-new"><summary><b>${icon('plus', 16)} New composition by hand</b></summary>
       <div class="pg-form">
         <label class="field"><span>Name</span><input id="pg-name" maxlength="120" placeholder="e.g. Midnight gold reveal"></label>
         <label class="field pg-wide"><span>Description</span><input id="pg-desc" maxlength="600" placeholder="What it is for, which effects it shows"></label>
@@ -54,6 +54,7 @@ async function renderPlayground() {
     S.hist.reset(projectState()); go('editor');
   };
   for (const card of $$('.pg-card', box)) pgWire(card, comps.find((c) => c.id === card.dataset.id));
+  genPanel(box);
   pgPoll();
 }
 
