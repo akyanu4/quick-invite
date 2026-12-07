@@ -220,7 +220,7 @@ export async function qcVideo(file, spans = [], ffmpeg = 'ffmpeg') {
 export async function renderChecked(manifest, outFile, opts = {}, onProgress = () => {}) {
   for (let attempt = 1; ; attempt++) {
     const r = await renderVideo(manifest, outFile, opts, onProgress);
-    const qc = await qcVideo(outFile, r.spans, opts.ffmpeg || 'ffmpeg');
+    const qc = await qcVideo(outFile, r.spans, findTool('ffmpeg', opts.ffmpeg) || 'ffmpeg'); // the same ffmpeg the render found, not just PATH
     r.qc = qc;
     if (qc.ok || opts.noQc) return r;
     if (attempt >= 2) throw Object.assign(new Error('The finished video failed its check: ' + qc.problems.join('; ')), { qcFailed: true, qc });
