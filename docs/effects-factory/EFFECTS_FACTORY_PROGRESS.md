@@ -239,3 +239,11 @@ composition rendered by the desktop worker and checked visually (acceptance 12�
 - Tests: section 13 (17 checks) with a stand-in Razorpay.
 - Owner to do: Razorpay account and KYC, keys and webhook secret in Vercel, webhook URL
   `https://quick-invite.vercel.app/api/hd-pay?op=rzp-hook` (events payment.captured, order.paid), contact details.
+
+## Item 7 — Effect designer, part two (done)
+- Recipe `kind`: `entrance` (default), `exit`, `hold`, `preset`; one validator (`api/_lib/fxrecipe.js`) for server and page.
+- Exit: tracks start at rest and the words end gone (opacity → 0); by line, word or letter, in any order. Compiled into `EXIT_FX`.
+- While on screen (`hold`): whole line, a loop of 1.5–12 s from rest to a small change and back. Studio rule kept: ≤ 5 px, size 0.97–1.03, ≤ 2°, glow ≤ 20, no blur or fading. Compiled into `HOLD_FX`.
+- Presets: the editor's Motion tab (admin only) saves a page's particles, light, camera move, transition, motion style and typography as a draft preset; published presets appear for every customer beside the built-in ones. Unknown particle or light kinds are dropped on load.
+- Renders carry the exit and loop recipes their pages use (`fxOut`, `fxHold`), like entrances.
+- Tests: 51 Playground checks; motion library checks include designer recipes; frames inspected.

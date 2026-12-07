@@ -87,6 +87,17 @@ export async function playgroundFlow(B, page) {
   let job3 = null; for (let i = 0; i < 6 && job3?.id !== j.id; i++) { job3 = await claim(); if (job3 && job3.id !== j.id) await done(job3); }
   ok(job3?.manifest?.effects?.[fxid]?.name === 'Rise by letter', 'a customer order carries the published recipe, never one sent by the browser');
   await done(job3);
+  // exits, while-on-screen loops and presets (item 7)
+  [s, j] = await call('/api/admin?op=fx-save', { recipe: { name: 'Lift away', kind: 'exit', unit: 'word', tracks: [{ prop: 'y', from: 0, to: -20 }] } }, A); ok(s === 400 && /gone/.test(j.error), 'an exit that leaves the words on screen is refused');
+  [s, j] = await call('/api/admin?op=fx-save', { recipe: { name: 'Lift away', kind: 'exit', unit: 'word', tracks: [{ prop: 'opacity', from: 1, to: 0 }, { prop: 'y', from: 0, to: -20 }] } }, A); const exid = j.id; ok(s === 200 && j.recipe.kind === 'exit', 'a good exit is saved');
+  [s, j] = await call('/api/admin?op=fx-save', { recipe: { name: 'Wobble', kind: 'hold', tracks: [{ prop: 'y', from: 0, to: -30 }] } }, A); ok(s === 400 && /easy to read/.test(j.error), 'a loop that moves the words too far is refused');
+  [s, j] = await call('/api/admin?op=fx-save', { recipe: { name: 'Bob', kind: 'hold', period: 3, tracks: [{ prop: 'y', from: 0, to: -4, ease: 'easeInOut' }] } }, A); const hoid = j.id; ok(s === 200 && j.recipe.period === 3, 'a gentle loop is saved');
+  [s, j] = await call('/api/admin?op=fx-save', { recipe: { name: 'My gold', kind: 'preset', parts: [['gold_dust', 50]], atmos: [['rays', 0.7]], camera: 'drift', transition: 'premium_fade' } }, A); ok(s === 200 && j.recipe.kind === 'preset' && j.recipe.parts[0][1] === 50, 'a page look is saved as a preset');
+  const usesEx = { ...page, fxOut: exid, elements: page.elements.map((e, i) => (i === 0 ? { ...e, fxHold: hoid } : e)) };
+  [s, j] = await call('/api/admin?op=comp-save', { name: 'Uses exit', doc: { pages: [usesEx, page] } }, A);
+  [s, j] = await call('/api/admin?op=comp-render', { id: j.id }, A); let job4 = null; for (let i = 0; i < 6 && !job4?.manifest?.effects?.[exid]; i++) { job4 = await claim(); if (job4 && !job4.manifest?.effects?.[exid]) await done(job4); }
+  ok(job4?.manifest?.effects?.[exid]?.kind === 'exit' && job4.manifest.effects[hoid]?.kind === 'hold', 'a render carries the exit and the loop its pages use');
+  await done(job4);
   // premium looks: their own customer price
   [s, j] = await call('/api/admin?op=comp-save', { name: 'Premium look', doc: { pages: [page], mode: 'reveal', recipe: { kind: 'card', v: 1, event: 'wedding' } } }, A); const pl = j.id;
   await call('/api/admin?op=comp-status', { id: pl, status: 'published' }, A);

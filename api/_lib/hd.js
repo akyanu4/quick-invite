@@ -297,8 +297,8 @@ export { STR as str, shopCardOf };
 export async function attachEffects(manifest, { drafts = false } = {}) {
   const ids = new Set();
   for (const p of manifest.pages || []) {
-    for (const v of [p.fx, p.fxOut]) if (typeof v === 'string' && v.startsWith('cx_')) ids.add(v);
-    for (const e of p.elements || []) for (const v of [e.fx, e.fxOut]) if (typeof v === 'string' && v.startsWith('cx_')) ids.add(v);
+    for (const v of [p.fx, p.fxOut, p.fxHold]) if (typeof v === 'string' && v.startsWith('cx_')) ids.add(v);
+    for (const e of p.elements || []) for (const v of [e.fx, e.fxOut, e.fxHold]) if (typeof v === 'string' && v.startsWith('cx_')) ids.add(v);
   }
   delete manifest.effects;
   if (!ids.size) return manifest;

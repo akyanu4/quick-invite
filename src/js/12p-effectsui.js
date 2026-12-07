@@ -57,6 +57,21 @@ function effectsPanel(body, s, refresh, renderTab) {
       g.appendChild(b);
     }
     body.appendChild(g);
+    // studio only: this page's particles, light, camera move, transition, motion style and typography as a new preset
+    if (adminToken()) {
+      const save = h(`<button class="btn ghost block">${icon('plus', 16)}Save this page's look as a preset</button>`);
+      save.onclick = async () => {
+        const name = (prompt('Name for the preset:', '') || '').trim(); if (!name) return;
+        const recipe = { name, kind: 'preset', parts: (s.particles || []).map((x) => [x.kind, x.count]), atmos: (s.atmos || []).map((x) => [x.kind, x.intensity ?? 1]),
+          camera: s.camera?.preset?.id || 'drift', transition: s.transition?.id || 'premium_fade', style: s.motionStyle || null, treatment: s.treatment || null };
+        try {
+          const r = await fetch('/api/admin?op=fx-save', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + adminToken() }, body: JSON.stringify({ recipe }) });
+          const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Could not save.');
+          registerFx({ [j.id]: j.recipe }); toast('Saved as a draft preset. Publish it in the Playground → Effect designer to offer it to everyone.'); renderTab();
+        } catch (e) { toast(e.message, 'bad'); }
+      };
+      body.appendChild(save);
+    }
     if (cur) {
       const again = (I, D) => applyPreset(s, cur, { intensity: I, duration: D });
       body.appendChild(fxRange('Intensity', 0.3, 1.6, 0.05, s.preset.intensity ?? 1, (v) => (v < 0.7 ? 'subtle' : v < 1.2 ? 'balanced' : 'rich') + ` (${Math.round(v * 100)}%)`, (v, end) => { again(v, s.preset.duration ?? 1.2); changed(end); }));

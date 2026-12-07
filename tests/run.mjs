@@ -132,6 +132,17 @@ try {
         const end = f.anim(1, d + 0.05, el);
         if ((end.a ?? 1) < 0.99 || end.mask || end.clip || end.dissolve != null || (end.blur || 0) > 0.3 || Math.abs(end.dy || 0) > 4 || Math.abs((end.s || 1) - 1) > 0.01) bad.push(`text ${id} not settled when it should be read`);
       }
+      // recipes made in the Effect designer join the same checks below
+      QI.registerFx({ cx_test_exit: { name: 'T exit', kind: 'exit', unit: 'char', order: 'center', tracks: [{ prop: 'opacity', from: 1, to: 0 }, { prop: 'y', from: 0, to: -24 }, { prop: 'blur', from: 0, to: 4 }] },
+        cx_test_hold: { name: 'T hold', kind: 'hold', period: 2.5, tracks: [{ prop: 'y', from: 0, to: -5, ease: 'easeInOut' }, { prop: 'glow', from: 0, to: 12 }] },
+        cx_test_preset: { name: 'T preset', kind: 'preset', parts: [['gold_dust', 40], ['nope_kind', 9]], atmos: [['rays', 0.6]], camera: 'drift', transition: 'premium_fade' } });
+      if (!QI.EXIT_FX.cx_test_exit || !QI.HOLD_FX.cx_test_hold || !QI.PRESETS.cx_test_preset) bad.push('designer recipes did not register');
+      else {
+        const e0 = QI.EXIT_FX.cx_test_exit.anim(0), e1 = QI.EXIT_FX.cx_test_exit.anim(1), h0 = QI.HOLD_FX.cx_test_hold.anim(0), hh = QI.HOLD_FX.cx_test_hold.anim(1.25);
+        if (e0.a !== 1 || e1.a !== 0) bad.push('designer exit does not go from shown to gone');
+        if (Math.abs(h0.dy || 0) > 0.01 || Math.abs((hh.dy || 0) + 5) > 0.2) bad.push(`designer loop: rest ${h0.dy}, middle ${hh.dy} (want 0 and -5)`);
+        if (QI.PRESETS.cx_test_preset.parts.length !== 1) bad.push('a preset kept a particle kind the page does not know');
+      }
       for (const [id, f] of Object.entries(QI.HOLD_FX)) for (let t = 0; t < 12; t += 0.37) { const an = f.anim(t); if (far(an, 5) || (an && an.a != null && an.a < 1)) { bad.push(`hold ${id} moves the words while they are read`); break; } }
       for (const [id, f] of Object.entries(QI.EXIT_FX)) for (let k = 0; k <= 10; k++) if (far(f.anim(k / 10), 30)) bad.push(`exit ${id} moves too far`);
       for (const [id, f] of Object.entries(QI.PIC_FX)) { const end = f.anim(1, f.dur); if ((end.a ?? 1) < 0.99 || Math.abs(end.dy || 0) > 1 || Math.abs((end.s || 1) - 1) > 0.01 || (end.blur || 0) > 0.3 || (end.clip && end.clip.p < 0.99)) bad.push(`picture ${id} not settled`); }
