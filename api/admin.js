@@ -28,7 +28,10 @@ function checkDoc(doc) {
   if (!doc || typeof doc !== 'object' || !Array.isArray(doc.pages) || !doc.pages.length) throw new HttpError(400, 'The composition has no pages.');
   if (doc.pages.length > LIMITS.pages) throw new HttpError(400, `A composition can have 1 to ${LIMITS.pages} pages.`);
   if (doc.pages.some((p) => !p || typeof p !== 'object' || !Array.isArray(p.elements))) throw new HttpError(400, 'A page of the composition is broken.');
-  return { pages: doc.pages, mode: doc.mode === 'story' ? 'story' : 'reveal', pace: Math.min(1.6, Math.max(0.6, +doc.pace || 1)), music: typeof doc.music === 'string' ? doc.music.slice(0, 20) : 'pad' };
+  const out = { pages: doc.pages, mode: doc.mode === 'story' ? 'story' : 'reveal', pace: Math.min(1.6, Math.max(0.6, +doc.pace || 1)), music: typeof doc.music === 'string' ? doc.music.slice(0, 20) : 'pad' };
+  // the generator's recipe (what it combined): customers' versions of a published look are built from it
+  if (doc.recipe && typeof doc.recipe === 'object' && !Array.isArray(doc.recipe) && JSON.stringify(doc.recipe).length < 8000) out.recipe = doc.recipe;
+  return out;
 }
 
 const orderView = (o) => ({ id: o.id, source: o.source, made_in: o.started_at && o.finished_at && o.status === 'COMPLETED' ? Math.round((new Date(o.finished_at) - new Date(o.started_at)) / 1000) : null, attempts: o.attempts, name: o.name, phone: o.phone, status: o.status, progress: o.progress, price: o.price, pay_status: o.pay_status, utr: o.utr, promo_code: o.promo_code, pay_note: o.pay_note,
@@ -41,7 +44,7 @@ export async function GET(request) {
     const u = new URL(request.url), op = u.searchParams.get('op');
     const cid = str(u.searchParams.get('id'), 40);
     if (op === 'comp-list') {
-      const rows = await q(`SELECT c.id, c.name, c.description, c.status, c.version, c.thumb, c.updated_at, jsonb_array_length(c.doc->'pages') AS pages, c.doc->'pages'->0->>'format' AS format,
+      const rows = await q(`SELECT c.id, c.name, c.description, c.status, c.version, c.thumb, c.updated_at, jsonb_array_length(c.doc->'pages') AS pages, c.doc->'pages'->0->>'format' AS format, (c.doc ? 'recipe') AS has_recipe, c.doc->'recipe'->>'kind' AS recipe_kind,
           (SELECT count(*)::int FROM hd_jobs j WHERE j.comp_id = c.id) AS renders,
           (SELECT j.status FROM hd_jobs j WHERE j.comp_id = c.id ORDER BY j.created_at DESC LIMIT 1) AS last_render
         FROM fx_compositions c ORDER BY c.updated_at DESC LIMIT 300`);
@@ -127,7 +130,9 @@ export async function POST(request) {
       const kept = await one(`INSERT INTO fx_composition_versions (comp_id, version, name, description, doc, saved_at)
           SELECT id, version, name, description, doc, updated_at FROM fx_compositions WHERE id = $1 AND version = $2
         ON CONFLICT (comp_id, version) DO NOTHING RETURNING version`, [xid, +x.version || 0]);
-      const r = await one(`UPDATE fx_compositions SET name = $2, description = $3, doc = $4, thumb = coalesce($5, thumb), version = version + 1, updated_at = now()
+      // a save from the editor keeps the composition's recipe
+      const r = await one(`UPDATE fx_compositions SET name = $2, description = $3,
+          doc = CASE WHEN $4::jsonb ? 'recipe' OR NOT (fx_compositions.doc ? 'recipe') THEN $4::jsonb ELSE $4::jsonb || jsonb_build_object('recipe', fx_compositions.doc->'recipe') END, thumb = coalesce($5, thumb), version = version + 1, updated_at = now()
         WHERE id = $1 AND version = $6 RETURNING version`, [xid, name, desc, JSON.stringify(doc), thumb, +x.version || 0]);
       if (!r) {
         if (kept) await q('DELETE FROM fx_composition_versions WHERE comp_id = $1 AND version = $2', [xid, kept.version]);

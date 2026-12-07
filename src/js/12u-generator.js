@@ -67,8 +67,9 @@ function genRecipes(parts, n, seed = 1) {
 /** Builds and checks one composition. Returns { page, name, description, score } or { rejected: reason }.
  *  Two checks: the layout check (overlaps, sizes, colours) and the rendered-pixel check used before every HD video,
  *  which sees letter materials and particles as drawn; a faint material goes back to the design's colour first. */
-async function genBuild(r, event) {
-  const s = makeScene(event, r.bg.tpl, 'story'); s.variant = r.bg.variant;
+async function genBuild(r, event, pre = null) {
+  const s = pre || makeScene(event, r.bg.tpl, 'story'); s.variant = r.bg.variant;
+  const rejected = (msg) => ({ rejected: msg, page: s }); // the page goes back too: a customer's own details are never refused
   applyMotionStyle(s, r.style);
   if (r.treatment) applyTreatment(s, r.treatment);
   s.particles = r.particles.map((kind) => ({ kind, count: Math.round(PARTICLE_KINDS[kind].count * r.intensity), opacity: Math.min(1, 0.6 + 0.4 * r.intensity) }));
@@ -86,17 +87,17 @@ async function genBuild(r, event) {
   // judged on real problems; whether a web font has finished loading depends on the browser, not the composition
   const real = v.issues.filter((i) => !/font/i.test(i.msg));
   const crit = real.filter((i) => i.sev === 'critical');
-  if (crit.length) return { rejected: crit[0].msg };
+  if (crit.length) return rejected(crit[0].msg);
   const warns = real.filter((i) => i.sev === 'warn');
-  if (warns.length > 2) return { rejected: `${warns.length} layout warnings, e.g. ${warns[0].msg}` };
+  if (warns.length > 2) return rejected(`${warns.length} layout warnings, e.g. ${warns[0].msg}`);
   const plan = buildProjectPlan([s], 'reveal', 1), chk = checkPlan(plan);
   const late = (chk.scenes[0]?.warn || []).find((m) => /reading time/i.test(m));
-  if (late) return { rejected: late };
+  if (late) return rejected(late);
   // the rendered-pixel check (as before an HD render): words readable over the real picture, particles and materials included
   await loadSceneImages(s);
   const ins = await inspectAndFix(() => buildProjectPlan([s], 'reveal', 1));
   const bad = ins.seen.find((x) => x.level === 'critical');
-  if (bad) return { rejected: `${bad.name || 'a line'}: ${bad.msg}` };
+  if (bad) return rejected(`${bad.name || 'a line'}: ${bad.msg}`);
   if (ins.fixed.length) v = validateScene(s);
   // if every letter material went back to the design's colour, the name and description say so
   const treat = r.treatment && s.elements.some((e) => e.type === 'text' && e.material) ? r.treatment : null;
@@ -162,7 +163,7 @@ function genPanel(box) {
           const g = await genStoryBuild(r, len === 'short');
           if (g.rejected) { rejected.push(`${r.name}: ${g.rejected}`); continue; }
           let thumb = null; try { thumb = renderToCanvas(g.pages[Math.min(2, g.pages.length - 1)], 200).toDataURL('image/jpeg', 0.7); } catch {}
-          await pgCall('/api/admin?op=comp-save', { name: g.name, description: g.description, thumb, doc: { pages: g.pages.map(clean), mode: 'story' } });
+          await pgCall('/api/admin?op=comp-save', { name: g.name, description: g.description, thumb, doc: { pages: g.pages.map(clean), mode: 'story', recipe: { kind: 'story', v: 1, event: ev, look: p.lk, short: len === 'short', seconds: Math.round(g.seconds), ...r } } });
           made++;
         }
       }
@@ -178,7 +179,7 @@ function genPanel(box) {
           const g = await genBuild(r, ev);
           if (g.rejected) { rejected.push(`${r.bg.name}: ${g.rejected}`); continue; }
           let thumb = null; try { thumb = renderToCanvas(g.page, 200).toDataURL('image/jpeg', 0.7); } catch {}
-          await pgCall('/api/admin?op=comp-save', { name: g.name, description: g.description, thumb, doc: { pages: [clean(g.page)], mode: 'reveal' } });
+          await pgCall('/api/admin?op=comp-save', { name: g.name, description: g.description, thumb, doc: { pages: [clean(g.page)], mode: 'reveal', recipe: { kind: 'card', v: 1, event: ev, look: lk, ...r } } });
           made++; got++;
         }
       }
@@ -233,10 +234,12 @@ function genStoryRecipes(parts, n, seed = 1) {
 }
 
 /** Builds and checks one cinematic story. Returns { pages, name, description, seconds } or { rejected }. */
-async function genStoryBuild(r, short) {
-  let pages = storyPages(r.story);
-  if (short) { const kept = new Set(); pages = pages.filter((p) => { const id = p.story?.id; if (!SHORT_SCENES.includes(id) || kept.has(id)) return false; kept.add(id); return true; }); }
+async function genStoryBuild(r, short, details = null) {
+  let pages = details ? storyPages(r.story, details.fields, details.events) : storyPages(r.story);
+  // the short cut keeps one page per key scene; with real details every event on the card stays
+  if (short) { const kept = new Set(); pages = pages.filter((p) => { const id = p.story?.id; if (!SHORT_SCENES.includes(id) || (kept.has(id) && !(details && id === 'events'))) return false; kept.add(id); return true; }); }
   if (pages.length < 2) return { rejected: 'too few scenes' };
+  const rejected = (msg) => ({ rejected: msg, pages });
   const last = pages.length - 1;
   pages.forEach((p, i) => {
     if (r.treatment) applyTreatment(p, r.treatment);
@@ -248,16 +251,16 @@ async function genStoryBuild(r, short) {
   // layout per scene (font loading aside), then reading time for the whole story
   for (const p of pages) {
     const crit = validateScene(p).issues.find((x) => x.sev === 'critical' && !/font/i.test(x.msg));
-    if (crit) return { rejected: `${p.name}: ${crit.msg}` };
+    if (crit) return rejected(`${p.name}: ${crit.msg}`);
   }
   const build = () => buildProjectPlan(pages, 'story', 1);
   const late = checkPlan(build()).scenes.flatMap((s) => (s.warn || []).filter((m) => /reading time/i.test(m)).map((m) => `${s.name}: ${m}`))[0];
-  if (late) return { rejected: late };
+  if (late) return rejected(late);
   // words readable over the real moving picture, materials and particles drawn (the check used before HD videos)
   await Promise.all(pages.flatMap((p) => [loadSceneImages(p), prepareMedia(p)]));
   const ins = await inspectAndFix(build);
   const bad = ins.seen.find((x) => x.level === 'critical');
-  if (bad) return { rejected: /^Page \d/.test(bad.msg || '') ? bad.msg : `${bad.page || bad.name || 'a scene'}: ${bad.msg}` };
+  if (bad) return rejected(/^Page \d/.test(bad.msg || '') ? bad.msg : `${bad.page || bad.name || 'a scene'}: ${bad.msg}`);
   const treat = r.treatment && pages.some((p) => p.elements.some((e) => e.type === 'text' && e.material)) ? r.treatment : null;
   const nm = (o, id) => o[id]?.name || id, seconds = build().total;
   const name = `${r.name} · ${treat ? nm(TREATMENTS, treat) : nm(PARTICLE_KINDS, r.particles[0])}${short ? ' · short' : ''}`;
@@ -265,4 +268,35 @@ async function genStoryBuild(r, short) {
     `Particles: ${r.particles.map((k) => nm(PARTICLE_KINDS, k)).join(' + ')}`, `Light: ${r.atmos.map((k) => nm(ATMOS, k)).join(', ')}`, `Camera: ${r.cams.map((k) => nm(CAMERA_PRESETS, k)).join(' → ')}`,
     `Transitions: ${r.transitions.map((k) => nm(TRANSITIONS, k)).join(' / ')}`, `Checked: reading time, layout and readability over the moving picture${ins.fixed.length ? ' (automatic fixes applied)' : ''}`].join(' · ');
   return { pages, name, description, seconds };
+}
+
+// ── recipes: a generated look rebuilt with someone's own details ──
+// A recipe is what the generator combined (story or background, typography, entrances, particles, light, camera,
+// transitions, strength). It is saved with each generated composition; a published look is its recipe, so a
+// customer's card goes through exactly the same build and checks as the sample did.
+
+/** Builds a recipe with a read or typed card. Returns { pages, mode, problems: [..] } (problems: what the checks
+ *  found; the pages are still returned, so a customer is never refused because of their own wording). */
+async function recipeBuild(rec, card) {
+  await loadFonts().catch(() => {});
+  if (rec.kind === 'story') {
+    const g = await genStoryBuild(rec, rec.short, card ? storyFromCard(card) : null);
+    if (!g.pages) throw new Error(g.rejected || 'This look could not be built.');
+    return { pages: g.pages, mode: 'story', problems: g.rejected ? [g.rejected] : [], seconds: g.seconds ?? buildProjectPlan(g.pages, 'story', 1).total };
+  }
+  const fns = (card?.functions || []).filter((f) => Object.values(f).some((v) => String(v).trim()));
+  const parts = card ? (fns.length ? fns : [{ name: '', date: '', time: '', venue: '', address: '' }]) : [null];
+  const pages = [], problems = [];
+  for (const [i, fn] of parts.entries()) {
+    let pre = null;
+    if (card) {
+      pre = makeScene(fnEvent(card, fn), rec.bg.tpl, 'story');
+      pre.elements = cardRows(card, fn, i, parts.length).map(([role, text, extra]) => (role === 'divider' ? newDecorEl('divider', true) : Object.assign(newTextEl(role, text), extra || {})));
+      autoMotion(pre);
+    }
+    const g = await genBuild(rec, card ? fnEvent(card, fn) : rec.event, pre);
+    pages.push(g.page);
+    if (g.rejected) problems.push(parts.length > 1 ? `${fn?.name || 'Page ' + (i + 1)}: ${g.rejected}` : g.rejected);
+  }
+  return { pages, mode: pages.length > 1 ? 'story' : 'reveal', problems, seconds: buildProjectPlan(pages, pages.length > 1 ? 'story' : 'reveal', 1).total };
 }

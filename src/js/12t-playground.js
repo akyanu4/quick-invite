@@ -69,11 +69,14 @@ function pgCard(c) {
         <button class="btn primary sm" data-a="open">Open in editor</button>
         <button class="btn ghost sm" data-a="preview">${icon('play', 14)}Quick preview</button>
         <button class="btn ghost sm" data-a="render">${icon('video', 14)}Render MP4</button>
+        ${c.has_recipe ? `<button class="btn ghost sm" data-a="try">${icon('photo', 14)}Try with a card</button>` : ''}
         <button class="btn ghost sm" data-a="dup">Duplicate</button>
-        ${c.status === 'draft' ? '<button class="btn ghost sm" data-a="publish">Publish</button>' : ''}
+        ${c.status === 'draft' ? `<button class="btn ghost sm" data-a="publish">${c.has_recipe ? 'Publish to customers' : 'Publish'}</button>` : ''}
         ${c.status === 'published' ? '<button class="btn ghost sm" data-a="draft">Back to draft</button>' : ''}
         ${c.status !== 'archived' ? '<button class="btn ghost sm" data-a="archive">Archive</button>' : '<button class="btn ghost sm" data-a="draft">Restore as draft</button><button class="btn ghost sm" data-a="delete">Delete</button>'}
       </div>
+      ${c.has_recipe ? `<span class="pg-recipe">${c.status === 'published' ? `${icon('check', 14)} Customers can pick this look and add their own details.` : `Recipe saved: publish it to let customers use this look with their own details.`}</span>` : `<span class="pg-recipe muted">No recipe (made by hand or before recipes were saved): it can't be offered to customers.</span>`}
+      <div class="pg-try" hidden></div>
       <details class="pg-sub" data-sub="renders" ${PG.open[c.id + 'r'] ? 'open' : ''}><summary>Renders</summary><div class="pg-renders"><p class="muted">Loading…</p></div></details>
       <details class="pg-sub" data-sub="versions" ${PG.open[c.id + 'v'] ? 'open' : ''}><summary>Earlier versions</summary><div class="pg-versions"><p class="muted">Loading…</p></div></details>
     </div></div>`;
@@ -84,9 +87,10 @@ function pgWire(card, c) {
   act('open').onclick = () => openComposition(id);
   act('preview').onclick = async () => { const { comp } = await pgCall(`/api/admin?op=comp-get&id=${encodeURIComponent(id)}`); pgPreview(comp.doc, comp.name); };
   act('render').onclick = (e) => renderComposition(id, e.currentTarget);
+  act('try')?.addEventListener('click', () => pgTry(card, c));
   act('dup').onclick = async () => { try { await pgCall('/api/admin?op=comp-duplicate', { id }); toast('Copied as a new draft.'); PG.filter = 'draft'; renderPlayground(); } catch (err) { toast(err.message, 'bad'); } };
   const setState = (status, msg) => async () => { try { await pgCall('/api/admin?op=comp-status', { id, status }); toast(msg); renderPlayground(); } catch (err) { toast(err.message, 'bad'); } };
-  act('publish')?.addEventListener('click', setState('published', 'Published. (It is not in the customer gallery: publishing to customers is a later step.)'));
+  act('publish')?.addEventListener('click', setState('published', c.has_recipe ? 'Published: customers now see this look in the gallery under Cinematic looks.' : 'Published. (Without a recipe it is not offered to customers.)'));
   act('draft')?.addEventListener('click', setState('draft', 'Back to drafts.'));
   act('archive')?.addEventListener('click', setState('archived', 'Archived.'));
   act('delete')?.addEventListener('click', () => confirmBox(`Delete “${c.name}” and all its versions? This can't be undone. Rendered videos stay in the HD orders list.`, 'Delete', async () => { try { await pgCall('/api/admin?op=comp-delete', { id }); toast('Deleted.'); renderPlayground(); } catch (err) { toast(err.message, 'bad'); } }));
@@ -265,4 +269,32 @@ function pgBar() {
     await renderComposition(S.comp.id, e.currentTarget);
   };
   $('[data-pg=back]', bar).onclick = async () => { if ((S.dirty || !S.comp.id) && !(await saveComposition(true))) return; S.comp = null; go('playground'); };
+}
+
+/** "Try with a card": reads or types a real card, rebuilds this composition's recipe with it, runs the same checks
+ *  and shows the result here; it can be previewed and kept as a separate draft. The composition itself is unchanged. */
+async function pgTry(card, c) {
+  const box = $('.pg-try', card);
+  let comp;
+  try { ({ comp } = await pgCall(`/api/admin?op=comp-get&id=${encodeURIComponent(c.id)}`)); } catch (e) { toast(e.message, 'bad'); return; }
+  const rec = comp.doc.recipe;
+  openCardReader('use', async (details) => {
+    box.hidden = false; box.innerHTML = '<p class="muted">Building this look with the card and checking every scene…</p>';
+    try {
+      const r = await recipeBuild(rec, details);
+      const who = [details.bride_name, details.groom_name].filter(Boolean).map((n) => shortName(n)).join(' & ') || details.hosts || 'a card';
+      const doc = { pages: r.pages.map(clean), mode: r.mode, recipe: rec };
+      box.innerHTML = `<p><b>With ${esc(who)}:</b> ${r.pages.length} scene${r.pages.length === 1 ? '' : 's'}, ${Math.round(r.seconds)} s. ${r.problems.length ? `<span class="pg-bad">${r.problems.length} problem${r.problems.length === 1 ? '' : 's'} found:</span>` : '<span class="pg-ok">Passed every check.</span>'}</p>
+        ${r.problems.length ? `<ul class="pg-rej">${r.problems.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="note">A customer with these details would still get the video; the editor's check shows them what to shorten.</p>` : ''}
+        <div class="pg-btns"><button class="btn primary sm" data-t="play">${icon('play', 14)}Preview</button><button class="btn ghost sm" data-t="keep">Keep as a test draft</button><button class="btn ghost sm" data-t="close">Close</button></div>`;
+      $('[data-t=play]', box).onclick = () => pgPreview(doc, `${comp.name} · ${who}`);
+      $('[data-t=close]', box).onclick = () => { box.hidden = true; };
+      $('[data-t=keep]', box).onclick = async (e) => {
+        e.currentTarget.disabled = true;
+        let thumb = null; try { thumb = renderToCanvas(r.pages[Math.min(2, r.pages.length - 1)], 200).toDataURL('image/jpeg', 0.7); } catch {}
+        try { await pgCall('/api/admin?op=comp-save', { name: `${comp.name} · test: ${who}`.slice(0, 120), description: `Try with a card: ${comp.name}, with ${who}. ${r.problems.length ? 'Problems: ' + r.problems.join('; ') : 'Passed every check.'}`, thumb, doc }); toast('Kept as a new draft.'); PG.filter = 'draft'; renderPlayground(); }
+        catch (err) { toast(err.message, 'bad'); }
+      };
+    } catch (e) { box.innerHTML = `<p class="gate bad">${esc(e.message)}</p>`; }
+  }, rec.event || 'wedding', 'Build this look with these details');
 }

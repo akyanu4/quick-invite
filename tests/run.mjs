@@ -254,6 +254,20 @@ try {
         if (late.length) bad.push('story generator: a scene lacks reading time');
       }
       if (!sMade) bad.push('story generator: no story passed');
+      // M5: a recipe built again with someone's card: their wording in every scene, the look's effects kept,
+      // no heading left without its line, every event on the card kept in a short story
+      const card = { event: 'wedding', groom_name: 'Mohammed Abdul Raheem Siddiqui', bride_name: 'Ayesha Fatima', hosts: '', message: '', note: '', functions: [
+        { name: 'Nikah', date: 'Friday, 12 March 2027', time: '7:00 PM', venue: 'Kings Palace Function Hall', address: 'Banjara Hills, Hyderabad' },
+        { name: 'Walima', date: 'Sunday, 14 March 2027', time: '8:00 PM', venue: 'Taj Krishna', address: 'Road No. 1, Hyderabad' }] };
+      const srec = { kind: 'story', short: true, event: 'wedding', ...sr[0] };
+      const sb = await QI.recipeBuild(srec, card), stext = sb.pages.map((p) => p.elements.filter((e) => e.type === 'text').map((e) => e.text).join(' ')).join(' ');
+      if (!/Ayesha/.test(stext) || !/Kings Palace/.test(stext) || !/Taj Krishna/.test(stext)) bad.push('recipe: the card\'s wording is missing from the story');
+      if (/Ayaan|Sara\b/.test(stext)) bad.push('recipe: the sample couple is still in the story');
+      if (/INVITED BY|COMPLIMENTS FROM/i.test(stext)) bad.push('recipe: a heading is shown without its line');
+      if (!sb.pages.every((p) => p.particles?.[0]?.kind === srec.particles[0])) bad.push('recipe: the look\'s particles are not on every scene');
+      const crec = { kind: 'card', event: 'wedding', ...QI.genRecipes(QI.genParts('traditional', 'wedding'), 1, 3)[0] };
+      const cb = await QI.recipeBuild(crec, card);
+      if (cb.pages.length !== 2 || !cb.pages.every((p) => p.template === crec.bg.tpl && p.camera?.preset?.id === crec.camera)) bad.push('recipe: a card look should give one page per function, in the look');
       return { bad, n: [Object.keys(QI.PARTICLE_KINDS).length, Object.keys(QI.ATMOS).length, Object.keys(QI.CAMERA_PRESETS).length, tr, pr] };
     });
     r.bad.forEach((b) => fail(b)); errs.forEach((e) => fail('page error: ' + e));
@@ -350,7 +364,7 @@ try {
       const pr = await playgroundFlow(`http://127.0.0.1:${port2}`, manifest.pages[0]);
       const pbad = pr.filter((r) => r.startsWith('FAIL'));
       pbad.forEach((r) => fail(r.slice(5)));
-      if (!pbad.length) ok(`${pr.length} Playground checks: admin only, exact round trip, versions kept, conflicts refused, duplicate, states, queue, retry, failure log`);
+      if (!pbad.length) ok(`${pr.length} Playground checks: admin only, exact round trip, versions kept, conflicts refused, duplicate, states, queue, retry, failure log, recipes, published looks`);
     } finally { srv2.kill(); }
   }
 } finally {

@@ -678,3 +678,14 @@ body.pg-mode .stepper { display: none }
 .pg-gen { border-color: var(--gold, #B08D4C) }
 .pg-rej { margin: 6px 0; padding-left: 18px; font-size: 13px; color: var(--muted) }
 .adm-pcs { margin: 0 0 12px; font-size: 13.5px } .adm-pcs > summary { cursor: pointer; font-weight: 700 }
+.pg-recipe { display: block; font-size: 12.5px; margin: 6px 0 } .pg-try { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper, #fff) }
+.pg-ok { color: var(--ok); font-weight: 700 } .pg-bad { color: var(--danger); font-weight: 700 }
+.cine { margin: 0 0 22px } .cine-head h2 { display: flex; gap: 8px; align-items: center; font-size: 22px; margin: 0 0 4px }
+.cine-row { display: flex; gap: 14px; overflow-x: auto; padding: 8px 2px 12px; scroll-snap-type: x mandatory }
+.cine-card { flex: 0 0 150px; scroll-snap-align: start; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; display: flex; flex-direction: column; gap: 4px; font: inherit; color: inherit }
+.cine-img { position: relative; display: block; aspect-ratio: 9/16; border-radius: 12px; overflow: hidden; background: #e9e2d6; box-shadow: 0 4px 14px rgba(0,0,0,.12) }
+.cine-img img { width: 100%; height: 100%; object-fit: cover; display: block }
+.cine-play { position: absolute; right: 8px; bottom: 8px; width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center }
+.cine-card b { font-size: 13.5px; line-height: 1.25 } .cine-card small { color: var(--muted); font-size: 12px }
+.cine-go { margin-top: 12px }
+.cr-review.cr-typed { display: block; max-width: 620px } .cr-noflag .cr-empty input, .cr-noflag .cr-empty textarea { background: inherit; border-color: var(--line) } .cr-noflag .cr-empty > span::after { content: none !important; display: none }

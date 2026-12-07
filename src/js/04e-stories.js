@@ -71,6 +71,7 @@ const STORY_FLOOR = { pre: 36, time: 36, address: 36, note: 40, message: 40, dat
 const isStory = (tid) => !!tplById(tid)?.story && tplById(tid).id === tid;
 
 /** The details a story needs, from the sample wording, the story's own defaults and anything given. */
+const LABEL_OF = { invite_label: 'invite_hosts', compliments_label: 'compliments' };
 function storyFields(t, given = {}) {
   const base = { ...(STORIES.data?.sample?.fields || {}) };
   return { ...(t.story.defaults || {}), ...base, ...given };
@@ -104,6 +105,8 @@ function storyPage(t, sd, fields, ev) {
     if (it.kind === 'divider') { if (els.length && els[els.length - 1].type !== 'decor') els.push(newDecorEl('divider', true)); continue; }
     const text = it.keys.map((k) => String(fields[k] ?? '').trim()).filter(Boolean).join(it.join || '\n');
     if (!text) continue;
+    // a heading line ("INVITED BY", "WITH BEST COMPLIMENTS FROM") goes with the line it introduces: none without it
+    if (it.keys.every((k) => LABEL_OF[k]) && it.keys.every((k) => !String(fields[LABEL_OF[k]] ?? '').trim())) continue;
     if (it.joiner && !els.some((e) => e.type === 'text' && e.role === 'names')) continue; // "with" needs a name before it
     // a line meant for a few words (the families in script) that turns out long is set as readable text instead
     const long = it.longRole && text.length > 40;

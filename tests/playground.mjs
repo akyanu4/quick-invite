@@ -47,5 +47,23 @@ export async function playgroundFlow(B, page) {
   [s, j] = await call(`/api/admin?op=comp-renders&id=${id}`, null, A); ok(j.renders[0].status === 'COMPLETED' && j.renders[0].comp_version === 3, 'finished: the render shows the video and which version it was made from');
   [s, j] = await call(`/api/hd-status?id=${job.id}&t=${job.token}`); ok(j.status === 'COMPLETED' && j.video_url, 'the render status is readable with its key');
   [s, j] = await call('/api/admin?op=summary', null, A); ok(j.orders.some((o) => o.id === job.id && o.source === 'playground' && o.price === 0), 'it shows in the admin orders as a Playground render, free');
+
+  // M5: recipes and published cinematic looks
+  const recipe = { kind: 'story', v: 1, event: 'wedding', look: 'modern', short: true, seconds: 58, story: 'qs_mi_story_marble', name: 'Marble Inlay Story', treatment: null, particles: ['champagne'], atmos: ['haze'], cams: ['push_in', 'drift', 'rise'], transitions: ['soft_fade', 'mask_reveal'], intensity: 1 };
+  [s, j] = await call('/api/admin?op=comp-save', { name: 'Marble look', doc: { pages: [page, page], mode: 'story', recipe } }, A); const lid = j.id;
+  [s, j] = await call('/api/admin?op=comp-list', null, A); const row = j.comps.find((c) => c.id === lid);
+  ok(row?.has_recipe === true && row.recipe_kind === 'story' && j.comps.find((c) => c.id === id)?.has_recipe === false, 'a generated composition keeps its recipe; a hand-made one has none');
+  [s, j] = await call('/api/looks'); ok(s === 200 && !j.looks.some((l) => l.id === lid || l.id === id), 'customers see no drafts, and no published composition without a recipe');
+  await call('/api/admin?op=comp-status', { id: lid, status: 'published' }, A);
+  [s, j] = await call('/api/looks'); const pub = j.looks.find((l) => l.id === lid);
+  ok(pub && pub.kind === 'story' && pub.event === 'wedding' && pub.scenes === 2 && pub.seconds === 58 && !('doc' in pub), 'published: the look is listed for customers (name, kind, scenes, length)');
+  [s, j] = await call(`/api/looks?id=${lid}`); ok(s === 200 && same(j.look.recipe, recipe) && j.look.doc.pages.length === 2 && !('recipe' in j.look.doc), 'one look: its recipe and sample pages');
+  [s, j] = await call('/api/admin?op=comp-save', { id: lid, name: 'Marble look', version: 1, doc: { pages: [page], mode: 'story' } }, A);
+  [s, j] = await call(`/api/admin?op=comp-get&id=${lid}`, null, A); ok(same(j.comp.doc.recipe, recipe) && j.comp.doc.pages.length === 1, 'a save from the editor keeps the recipe');
+  [s, j] = await call('/api/admin?op=comp-save', { name: 'Bad recipe', doc: { pages: [page], recipe: 'x'.repeat(10) } }, A);
+  [s, j] = await call(`/api/admin?op=comp-get&id=${j.id}`, null, A); ok(!('recipe' in j.comp.doc), 'a recipe must be an object');
+  await call('/api/admin?op=comp-status', { id: lid, status: 'archived' }, A);
+  [s, j] = await call(`/api/looks?id=${lid}`); const [, j2] = await call('/api/looks');
+  ok(s === 404 && !j2.looks.some((l) => l.id === lid), 'archived: gone from the customer gallery');
   return res;
 }

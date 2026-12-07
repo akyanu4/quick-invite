@@ -114,3 +114,25 @@ composition rendered by the desktop worker and checked visually (acceptance 12�
 - Found on the way and fixed: the video check called plain `ffmpeg` (37e3cb3); the worker could not find `git` when
   started from the Startup folder (04b20ff). A worker window closed during a claim left an order "being made" until
   the next claim; the existing stale-order recovery handed it back once a worker started.
+
+## M5 — recipes and cinematic looks for customers (2026-12-06)
+- Generator: every story and card is saved with its recipe (`doc.recipe`: kind, event, look, short, seconds, and what
+  was combined). `recipeBuild(recipe, card)` builds it again with a read or typed card: stories get the card's names,
+  parents, hosts and every function; card looks give one page per function; same layout, reading-time and
+  rendered-pixel checks; problems are returned with the pages.
+- API: `comp-save` keeps an object `recipe` (< 8 KB) and an editor save keeps the stored one; `comp-list` gives
+  `has_recipe`/`recipe_kind`. New public `GET /api/looks` (published compositions with a recipe) and
+  `GET /api/looks?id=` (recipe + sample pages for the moving preview); cached 60 s.
+- Playground: "Try with a card" (read a photo or type the details) builds the look with them and shows scenes, length,
+  problems, a preview, and "Keep as a test draft"; "Publish to customers" on compositions with a recipe; a line on
+  each composition says whether customers can use it.
+- Customers: "Cinematic looks" row at the top of the gallery (by occasion and look); a look opens with its moving
+  preview and "Add my card details" (photo or typed); their invitation opens in the editor and goes through the
+  usual check, payment and HD video.
+- Fixed on the way: "INVITED BY" / "WITH BEST COMPLIMENTS FROM" no longer show without the line they introduce (also
+  in "Quick video from my card"); the typed-details form no longer shows an empty photo or "not found" marks; Escape
+  closes preview windows without a script error.
+- Tests: section 7 (recipe with a real card: wording in, sample couple out, no empty headings, effects kept, one page
+  per function for card looks) and section 11 (7 recipe/looks API checks; 29 in all). Browser run: generate → try with
+  a typed card (passed) → publish → customer gallery → look preview → typed details → 5-scene invitation, check passed.
+- Note: compositions generated before this change have no recipe; generate new ones to publish them to customers.

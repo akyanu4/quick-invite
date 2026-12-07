@@ -20,8 +20,10 @@ async function cardPhotoData(file) {
   return c.toDataURL('image/jpeg', 0.86);
 }
 
-function openCardReader(mode = 'new') {
-  CR.mode = mode; CR.card = null;
+/** mode: 'new' | 'fill' | 'quick', or 'use' with onUse(card): the details go to onUse (a cinematic look, the Playground's
+ *  "Try with a card"); there, "Type my details instead" opens an empty form for the event given. */
+function openCardReader(mode = 'new', onUse = null, event = 'wedding', label = '') {
+  CR.mode = mode; CR.card = null; CR.onUse = onUse; CR.useEvent = event; CR.useLabel = label;
   cardStep('pick');
   if (CR.ai === null) {
     fetch('/api/read-card').then((r) => (r.ok ? r.json() : { ai: false })).catch(() => ({ ai: false }))
@@ -104,6 +106,11 @@ function cardPick(body) {
     closeModal('m-card');
     if (CR.mode === 'new') { S.gal.event = ''; go_('events'); }
     if (CR.mode === 'quick') { startProject(Q.ev, Q.tid, 0); setTimeout(() => toast('Type your details in the Details tab, then press "Check & make video".'), 400); }
+    if (CR.mode === 'use') { // an empty form, filled in by hand
+      openModal('m-card');
+      CR.card = { typed: true, event: CR.useEvent || 'wedding', groom_name: '', bride_name: '', groom_parents: '', bride_parents: '', hosts: '', message: '', note: '', functions: [] };
+      cardStep('review');
+    }
   };
   body.append(drop, thumbs, err, aiBox, go, typeInstead, h(`<p class="muted cr-small cr-how">${howText()}</p>`));
   drawAI();
@@ -160,7 +167,9 @@ function crField(obj, key, label, opts = {}) {
 function cardReview(body) {
   const c = CR.card;
   if (!c.functions.length) c.functions.push({ name: '', date: '', time: '', venue: '', address: '' });
-  body.appendChild(h(`<div><h2 id="m-card-title">Check the details</h2><p class="muted">This is what we read from your card. Correct anything that's wrong. Fields we couldn't find are marked; leave them empty to skip them.</p></div>`));
+  const typed = !!c.typed; // filled in by hand: no photo, nothing "not found"
+  body.appendChild(h(typed ? `<div><h2 id="m-card-title">Your details</h2><p class="muted">Type the wording as it should appear. Leave a field empty to skip it.</p></div>`
+    : `<div><h2 id="m-card-title">Check the details</h2><p class="muted">This is what we read from your card. Correct anything that's wrong. Fields we couldn't find are marked; leave them empty to skip them.</p></div>`));
   if (c.onDevice) {
     const warn = h(`<div class="cr-warn">${icon('alert', 18)}<span>Read on this device. Please check every line against your card. Names in fancy script lettering often can't be read, so type them in if they're missing.</span></div>`);
     if (CR.ai) {
@@ -174,10 +183,10 @@ function cardReview(body) {
     }
     body.appendChild(warn);
   }
-  const wrap = h(`<div class="cr-review"></div>`);
-  const left = cardViewer(CR.photos);
+  const wrap = h(`<div class="cr-review ${typed ? 'cr-typed' : ''}"></div>`);
   const form = h(`<div class="cr-form"></div>`);
-  wrap.append(left, form);
+  if (typed) wrap.append(form); else wrap.append(cardViewer(CR.photos), form);
+  if (typed) wrap.classList.add('cr-noflag');
   body.appendChild(wrap);
 
   const ev = h(`<label class="field"><span>Occasion</span><select>${EVENTS.map((e) => `<option value="${e.id}">${esc(e.label)}</option>`).join('')}</select></label>`);
@@ -240,8 +249,9 @@ function cardReview(body) {
   const actions = h(`<div class="cr-actions"></div>`);
   const back = h(`<button class="btn ghost">${icon('back', 18)}Photos</button>`);
   back.onclick = () => cardStep('pick');
-  const make = h(`<button class="btn primary lg">${icon('wand', 18)}${CR.mode === 'fill' ? 'Use these details' : CR.mode === 'quick' ? 'Place my text and check' : 'Create my invitation'}</button>`);
+  const make = h(`<button class="btn primary lg">${icon('wand', 18)}${CR.mode === 'fill' ? 'Use these details' : CR.mode === 'quick' ? 'Place my text and check' : CR.mode === 'use' ? esc(CR.useLabel || 'Use these details') : 'Create my invitation'}</button>`);
   make.onclick = () => {
+    if (CR.mode === 'use') { closeModal('m-card'); CR.photos = []; CR.onUse?.(c); return; }
     if (CR.mode === 'fill') confirmBox('Replace the wording on every page with these details? Your design stays, and you can undo.', 'Replace wording', () => { closeModal('m-card'); applyCard(c, S.scene); });
     else if (CR.mode === 'quick') { closeModal('m-card'); applyCard(c, null, Q.tid); setTimeout(quickCheck, 600); }
     else { closeModal('m-card'); applyCard(c, null); }

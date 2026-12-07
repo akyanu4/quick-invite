@@ -1,0 +1,66 @@
+// ───────────────────────────── cinematic looks (customers) ─────────────────────────────
+// Looks the admin generated, checked and published in the Effects Playground. A customer picks one, reads their
+// printed card (or types the details), and the look's recipe is built again with their details: the same story or
+// background, typography, particles, light, camera moves and transitions, the same checks. The look itself is fixed;
+// only the wording is theirs. Then the usual editor check, payment and HD video.
+
+const LK = { list: null, loading: null };
+const COUPLE_EVS = ['wedding', 'nikah', 'walima', 'engagement', 'mehndi', 'reception'];
+
+function cineLooks() {
+  if (LK.list) return Promise.resolve(LK.list);
+  LK.loading ||= fetch('/api/looks').then((r) => (r.ok ? r.json() : { looks: [] })).then((j) => (LK.list = j.looks || [])).catch(() => (LK.list = []));
+  return LK.loading;
+}
+const lookFits = (l, ev) => !ev || l.event === ev || (l.kind === 'story' && COUPLE_EVS.includes(ev) && COUPLE_EVS.includes(l.event));
+const lookTitle = (l) => String(l.name || '').replace(/\s*·\s*short$/i, '');
+
+/** The "Cinematic looks" row at the top of the gallery (hidden when nothing is published for this occasion). */
+async function cineLooksRow(box, ev, look) {
+  if (!box) return;
+  const all = await cineLooks();
+  const list = all.filter((l) => lookFits(l, ev) && (!look || !l.look || l.look === look));
+  box.hidden = !list.length;
+  if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="cine-head"><h2>${icon('video', 20)}Cinematic looks</h2><p class="muted">Ready-made moving invitations. Pick one and add your card: names, dates and venues are placed for you.</p></div>
+    <div class="cine-row">${list.map((l) => `<button class="cine-card" data-look="${esc(l.id)}"><span class="cine-img">${l.thumb ? `<img alt="" src="${esc(l.thumb)}" loading="lazy">` : ''}<span class="cine-play">${icon('play', 18)}</span></span>
+      <b>${esc(lookTitle(l))}</b><small>${l.kind === 'story' ? `Story · ${l.scenes} scenes${l.seconds ? ` · about ${l.seconds} s` : ''}` : 'Animated card'}</small></button>`).join('')}</div>`;
+  $$('[data-look]', box).forEach((b) => (b.onclick = () => openLook(b.dataset.look, ev)));
+}
+
+/** A look's moving preview, and the way in: add my card. */
+async function openLook(id, ev) {
+  let look;
+  try { const r = await fetch(`/api/looks?id=${encodeURIComponent(id)}`); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'This look is not available.'); look = j.look; }
+  catch (e) { toast(e.message, 'bad'); return; }
+  const { W, H } = FORMATS[look.doc.pages[0].format];
+  const m = pgModal(lookTitle(look), `<p class="muted">The sample shows the look; your own names, dates and venues go in its place. The design, motion and effects stay as you see them.</p>
+    <div class="pg-stage"><canvas></canvas></div><div class="cine-go"><button class="btn primary lg block" data-go>${icon('photo', 18)}Add my card details</button>
+    <p class="note">Read your printed card from a photo, or type the details. You check everything before paying.</p></div>`);
+  const cv = $('canvas', m); cv.width = Math.round((640 * W) / H); cv.height = 640; cv.style.width = Math.round((360 * W) / H) + 'px'; cv.style.height = '360px';
+  let ctl;
+  const pl = pgPlayer(cv, look.doc, { onTime: (T, tot) => ctl.set(T, tot), onEnd: () => ctl.label(false) });
+  ctl = pgControls(() => { if (pl.st.playing) { pl.pause(); ctl.label(false); } else { pl.play(); ctl.label(true); } }, (k) => pl.seek(k * pl.total()));
+  $('.pg-stage', m).after(ctl.el);
+  m.addEventListener('closing', () => pl.pause());
+  pl.ready.then(() => { pl.play(); ctl.label(true); });
+  $('[data-go]', m).onclick = () => {
+    pl.pause(); $('.close', m).click();
+    openCardReader('use', (card) => useLook(look, card), ev || look.recipe.event || 'wedding', 'Make my invitation');
+  };
+}
+
+/** Builds the look with the customer's details and opens it like any invitation, then runs the usual check. */
+async function useLook(look, card) {
+  const busy = pgModal('Making your invitation', '<div class="quick-busy"><div class="spinner"></div><p>Placing your details in every scene and checking them…</p></div>');
+  try {
+    const r = await recipeBuild(look.recipe, card);
+    busy.remove();
+    const pages = r.pages.map((p) => ({ ...p, media: p.media || {}, assets: p.assets || {} }));
+    S.comp = null; S.event = card.event || look.recipe.event || S.event;
+    S.pages = pages; S.page = 0; S.scene = pages[0]; S.sel = null; S.tab = 'details'; S.dirty = true;
+    S.hist.reset(projectState());
+    go('editor');
+    setTimeout(quickCheck, 500); // the customer check: placement, readability over the picture, reading time
+  } catch (e) { busy.remove(); toast(e.message || 'This look could not be made with these details.', 'bad'); }
+}

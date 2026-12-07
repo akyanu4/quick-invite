@@ -152,6 +152,7 @@ function renderGallery() {
   const list = live.filter((t) => (!ev || t.events.includes(ev)) && (!S.gal.look || templateLook(t) === S.gal.look) && (!S.gal.style || t.style === S.gal.style) && (!S.gal.price || (S.gal.price === 'premium') === !!t.premium)
     && (!S.gal.col || t.collection === S.gal.col) && (!S.gal.colour || (t.colors || []).includes(S.gal.colour))
     && (!q || [t.name, t.style, t.blurb, t.collection, lookName(templateLook(t)), ...(t.colors || []), ...t.events, ...t.variants.map((v) => v.name)].join(' ').toLowerCase().includes(q)));
+  cineLooksRow($('#gal-cine'), ev, S.gal.look);
   const g = $('#gal-grid'); g.innerHTML = '';
   list.forEach((t) => g.appendChild(tplCard(t, ev)));
   $('#gal-empty').hidden = !!list.length;
