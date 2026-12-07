@@ -114,3 +114,27 @@ export async function cleanup({ force = false } = {}) {
   await deleteVideos(del.customer, 'kept 30 days'); await deleteVideos(del.playground, 'a newer render replaced it'); await deleteVideos(del.leftover, 'not linked to an order');
   return { customer: del.customer.length, playground: del.playground.length, leftover: del.leftover.length };
 }
+
+/** Read-only: the whole account's files totalled by top folder and type (images, videos, other), largest first, with
+ *  the biggest files. Used to see what fills the plan; nothing here deletes. */
+export async function accountOverview() {
+  const groups = new Map(), big = []; let files = 0, bytes = 0, partial = false;
+  for (const type of ['image', 'video', 'raw']) {
+    let cursor = '';
+    for (let page = 0; page < 30; page++) {
+      const j = await api(`/resources/${type}?max_results=500${cursor ? '&next_cursor=' + cursor : ''}`);
+      for (const r of j.resources || []) {
+        const top = r.public_id.includes('/') ? r.public_id.split('/')[0] : r.asset_folder?.split('/')[0] || '(no folder)';
+        const k = `${top}|${type}`, g = groups.get(k) || { folder: top, type, files: 0, bytes: 0, newest: '', oldest: '9' };
+        g.files++; g.bytes += r.bytes || 0; if (r.created_at > g.newest) g.newest = r.created_at; if (r.created_at < g.oldest) g.oldest = r.created_at;
+        groups.set(k, g); files++; bytes += r.bytes || 0;
+        big.push({ id: r.public_id, type, bytes: r.bytes || 0, created_at: r.created_at });
+        if (big.length > 60) { big.sort((a, b) => b.bytes - a.bytes); big.length = 30; }
+      }
+      if (!j.next_cursor) break; cursor = encodeURIComponent(j.next_cursor);
+      if (page === 29) partial = true;
+    }
+  }
+  big.sort((a, b) => b.bytes - a.bytes);
+  return { files, bytes, partial, groups: [...groups.values()].sort((a, b) => b.bytes - a.bytes), biggest: big.slice(0, 25) };
+}
