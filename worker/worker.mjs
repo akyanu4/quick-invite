@@ -165,8 +165,17 @@ async function doJob(job) {
 const RESTART = 75; // exit code that asks the supervisor to start the new version
 const STARTED = new Date().toISOString();
 let VERSION = '';
+/** git, found on PATH or in Git for Windows' usual folders (a window started from the Startup folder may not have it on PATH). */
+function gitExe() {
+  if (process.platform !== 'win32') return 'git';
+  const dirs = [...(process.env.PATH || '').split(';'), process.env.ProgramFiles && join(process.env.ProgramFiles, 'Git', 'cmd'), process.env['ProgramFiles(x86)'] && join(process.env['ProgramFiles(x86)'], 'Git', 'cmd'),
+    process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'Programs', 'Git', 'cmd'), 'C:\\Program Files\\Git\\cmd'];
+  for (const d of dirs) { if (!d) continue; const f = join(d.replace(/^"|"$/g, ''), 'git.exe'); if (existsSync(f)) return f; }
+  return 'git';
+}
+const GIT = gitExe();
 function codeVersion() { // the code's commit, shown on the admin page
-  return new Promise((ok) => { const p = spawn('git', ['rev-parse', '--short', 'HEAD'], { cwd: join(here, '..'), shell: process.platform === 'win32', windowsHide: true }); let o = ''; p.stdout.on('data', (d) => (o += d)); p.on('error', () => ok('')); p.on('close', () => ok(o.trim())); });
+  return new Promise((ok) => { const p = spawn(GIT, ['rev-parse', '--short', 'HEAD'], { cwd: join(here, '..'), windowsHide: true }); let o = ''; p.stdout.on('data', (d) => (o += d)); p.on('error', () => ok('')); p.on('close', () => ok(o.trim())); });
 }
 let nextUpdateCheck = 0;
 function run(cmd, args, cwd) {
@@ -184,7 +193,7 @@ async function maybeUpdate() {
   if (!C.autoUpdate || current || Date.now() < nextUpdateCheck) return false;
   nextUpdateCheck = Date.now() + C.updateEvery;
   const root = join(here, '..');
-  const git = (...a) => run('git', a, root);
+  const git = (...a) => run(GIT, a, root);
   let head = null;
   try {
     if ((await git('status', '--porcelain', '--untracked-files=no')).trim()) { log('auto-update skipped: files in the code folder were changed by hand'); return false; }
