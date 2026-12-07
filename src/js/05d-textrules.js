@@ -193,4 +193,4 @@ function tidyStoryPage(p) {
   }
   return p;
 }
-const tidyStoryPages = (pages) => { pages.forEach(tidyStoryPage); return pages; };
+const tidyStoryPages = (pages) => { pages.forEach(tidyStoryPage); return assignVideoLanes(pages); };

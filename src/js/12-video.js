@@ -66,6 +66,7 @@ function buildPlan(scene, mode = 'story', pace = 1) {
  * background or animation and its own length; backgrounds cross-fade between pages.
  */
 function buildProjectPlan(pages, mode, pace) {
+  assignVideoLanes(pages); // consecutive pages on the same part of a video: their own players
   if (pages.length < 2) { const one = buildPlan(pages[0], mode, pace); one.scenes.forEach((s) => (s.page = pages[0])); return one; }
   const scenes = [];
   pages.forEach((pg, i) => {
@@ -203,7 +204,9 @@ function videoTargets(plan, T) {
       // a video's first part opens with ~0.4 s of fade from black: pages start after it (no dark dip between pages)
       const from = m.from === 0 ? VIDEO_FADE_SKIP : m.from;
       const seg = m.until != null ? m.until - from : Infinity, rate = seg < sc.dur ? Math.max(0.5, seg / sc.dur) : 1;
-      if (m.from != null) out.set(key, { t: clamp(from + Math.max(0, u) * rate, 0, Math.min(d, m.until ?? d) - 0.04), exact: true, waiting: u < 0, rate });
+      // past the end of its part (a part shorter than the page even at half speed): it holds its last frame
+      const end = Math.min(d, m.until ?? d) - 0.04, raw = from + Math.max(0, u) * rate;
+      if (m.from != null) out.set(key, { t: clamp(raw, 0, end), exact: true, waiting: u < 0, held: raw >= end, rate });
       else if (!out.has(key)) out.set(key, { t: T % d, exact: false });
     }
   };
@@ -233,11 +236,17 @@ async function syncVideos(targets, exact) {
 function nudgeVideos(targets) {
   let ready = true;
   for (const [key, v] of MEDIA.videos) if (key.includes('|') && !targets.has(key) && !v.paused) v.pause();
-  for (const [key, { t, exact: pinned, waiting, rate = 1 }] of targets) {
+  for (const [key, { t, exact: pinned, waiting, held, rate = 1 }] of targets) {
     if (!pinned) continue;
     const v = MEDIA.videos.get(key); if (!v) continue;
     if (Math.abs(v.playbackRate - rate) > 0.01) v.playbackRate = rate;
     const ahead = t - v.currentTime;
+    if (held) { // the end of this page's part of the video: stay on its last frame (before, it played on into the next
+      // part and was pulled back every 0.3 s: a stutter in the last second of the page)
+      if (!v.paused) v.pause();
+      if (Math.abs(ahead) > 0.06 && !v.seeking) { try { v.currentTime = t; } catch {} }
+      continue;
+    }
     if (waiting) { // the next page: paused on its first frame, ready to go
       if (!v.paused) v.pause();
       if (Math.abs(ahead) > 0.04 && !v.seeking) { try { v.currentTime = t; } catch {} }

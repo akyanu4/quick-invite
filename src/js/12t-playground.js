@@ -195,14 +195,24 @@ function pgModal(title, inner, wide) {
 }
 /** Plays a composition's pages with the same plan and drawing code as the HD render, at low resolution. */
 function pgPlayer(cv, doc, opts = {}) {
-  const pages = doc.pages.map((p) => ({ ...p, media: p.media || {}, assets: p.assets || {} }));
+  const pages = assignVideoLanes(doc.pages.map((p) => ({ ...p, media: Object.fromEntries(Object.entries(p.media || {}).map(([k, m]) => [k, { ...m }])), assets: p.assets || {} })));
   const st = { pages, plan: null, T: 0, playing: false, raf: 0, t0: 0, ready: false };
   const build = () => { st.plan = buildProjectPlan(st.pages, pgMode(doc), doc.pace || 1); };
   const draw = () => { if (!st.plan) return; const { W } = FORMATS[st.pages[0].format]; nudgeVideos(videoTargets(st.plan, st.T)); drawFrame(cv.getContext('2d'), st.plan, st.T, cv.width / W); opts.onTime?.(st.T, st.plan.total); };
-  const loop = (now) => { if (!st.playing || !cv.isConnected) return; st.T = Math.min(st.plan.total, (now - st.t0) / 1000); draw(); if (st.T >= st.plan.total) { st.playing = false; opts.onEnd?.(); return; } st.raf = requestAnimationFrame(loop); };
+  // like the editor's player: while a background the viewer sees is still loading, the clock waits (up to 4 s), so the
+  // words never run ahead of the picture and the video does not jump to catch up
+  let last = 0, held = 0;
+  const loop = (now) => {
+    if (!st.playing || !cv.isConnected) return;
+    if (last) { const ok = nudgeVideos(videoTargets(st.plan, st.T)); if (!ok && held < 4000) { st.t0 += now - last; held += now - last; } else if (ok) held = 0; }
+    last = now;
+    st.T = Math.min(st.plan.total, (now - st.t0) / 1000); draw();
+    if (st.T >= st.plan.total) { st.playing = false; opts.onEnd?.(); return; }
+    st.raf = requestAnimationFrame(loop);
+  };
   const api_ = {
     st, ready: Promise.all(pages.flatMap((p) => [loadSceneImages(p), prepareMedia(p)])).then(() => { build(); st.ready = true; draw(); }),
-    play() { if (!st.plan) return; if (st.T >= st.plan.total) st.T = 0; st.playing = true; st.t0 = performance.now() - st.T * 1000; st.raf = requestAnimationFrame(loop); },
+    play() { if (!st.plan) return; if (st.T >= st.plan.total) st.T = 0; st.playing = true; last = 0; held = 0; st.t0 = performance.now() - st.T * 1000; st.raf = requestAnimationFrame(loop); },
     pause() { st.playing = false; cancelAnimationFrame(st.raf); },
     seek(T) { st.T = Math.max(0, Math.min(st.plan?.total || 0, T)); if (st.playing) st.t0 = performance.now() - st.T * 1000; draw(); },
     total: () => st.plan?.total || 0,

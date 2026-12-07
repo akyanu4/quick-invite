@@ -492,7 +492,7 @@ function underlaySample(scene) {
   // things laid out in the text flow (dividers, photos placed with the text) never sit under the words,
   // so leaving them out keeps this cache valid while someone types (a video background samples 6 frames)
   const under = scene.elements.filter((e) => e.type !== 'text' && !e.hidden && e._box && !(e.auto && (e.type === 'photo' || e.inFlow)));
-  const key = bgKey(scene, SAMPLE_SCALE) + JSON.stringify(under.map((e) => [e.id, e._box, e.color, e.kind, e.shape, e.asset, e.media])) + (vids ? JSON.stringify(Object.values(scene.media).map((m) => [videoKey(m), !!MEDIA.frames.get(videoKey(m))])) : '');
+  const key = bgKey(scene, SAMPLE_SCALE) + JSON.stringify(under.map((e) => [e.id, e._box, e.color, e.kind, e.shape, e.asset, e.media])) + (vids ? JSON.stringify(Object.values(scene.media).map((m) => [frameKey(m), !!MEDIA.frames.get(frameKey(m))])) : '');
   if (key === sampleKey && sampleData) return sampleData;
   sampleCv.width = Math.round(W * SAMPLE_SCALE); sampleCv.height = Math.round(H * SAMPLE_SCALE);
   const c = sampleCv.getContext('2d', { willReadFrequently: true });

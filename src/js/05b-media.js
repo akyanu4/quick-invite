@@ -37,7 +37,7 @@ async function prepareMedia(scene) {
   }
   await Promise.all(jobs);
   await Promise.all(Object.values(scene.media || {}).map((m) => (m.kind === 'video' ? videoReady(m.src, videoKey(m), m.from ?? null) : imageReady(m.src))));
-  for (const m of Object.values(scene.media || {})) if (m.kind === 'video') captureFrames(m.src, videoKey(m), m.from ?? null, m.until ?? null);
+  for (const m of Object.values(scene.media || {})) if (m.kind === 'video') captureFrames(m.src, frameKey(m), m.from ?? null, m.until ?? null);
 }
 
 function imageReady(src) {
@@ -49,8 +49,26 @@ function imageReady(src) {
 }
 function getMediaImage(src) { const im = MEDIA.images.get(src); if (!im) imageReady(src); return im && im.complete && im.naturalWidth ? im : null; }
 
-/** Media items with a start point (`from`, seconds) get their own player, keyed "file|start". */
-const videoKey = (m) => (m && m.from != null ? `${m.src}|${m.from}` : m ? m.src : '');
+/** Media items with a start point (`from`, seconds) get their own player, keyed "file|start". Two pages in a row that
+ *  use the same part get two players (lane 0 and 1), so the next page's player already waits on its first frame
+ *  instead of jumping back from the end of the part at the change (a visible cut and a pause). */
+const frameKey = (m) => (m && m.from != null ? `${m.src}|${m.from}` : m ? m.src : ''); // sample frames: shared by lanes
+const videoKey = (m) => frameKey(m) + (m && m.lane ? '#' + m.lane : '');
+/** Alternates lanes for consecutive pages that use the same part of the same video (idempotent). */
+function assignVideoLanes(pages) {
+  let prev = new Map();
+  for (const p of pages) {
+    const cur = new Map();
+    for (const m of Object.values(p.media || {})) {
+      if (m.kind !== 'video' || m.from == null) continue;
+      const k = frameKey(m), lane = prev.has(k) ? 1 - prev.get(k) : 0;
+      if (lane) m.lane = lane; else delete m.lane;
+      cur.set(k, lane);
+    }
+    prev = cur;
+  }
+  return pages;
+}
 function getVideo(src, key = src, from = null) {
   let v = MEDIA.videos.get(key);
   if (!v) {
@@ -102,8 +120,8 @@ async function captureFramesNow(src, key, from, until) {
 }
 
 /** The picture to draw for a video right now: a captured frame while sampling, else the live frame. */
-function videoSource(src, key = src, from = null) {
-  const fr = MEDIA.frames.get(key);
+function videoSource(src, key = src, from = null, fkey = key) {
+  const fr = MEDIA.frames.get(fkey);
   if (MEDIA.sampleFrame >= 0 && fr) return fr[MEDIA.sampleFrame % fr.length];
   const v = getVideo(src, key, from);
   // a page that starts partway into a video (after the doors open) never shows the video's first frames:
@@ -124,7 +142,7 @@ function drawFit(c, source, b, cover) {
 
 function mediaSource(scene, id) {
   const m = scene.media?.[id]; if (!m) return null;
-  return m.kind === 'video' ? videoSource(m.src, videoKey(m), m.from ?? null) : getMediaImage(m.src);
+  return m.kind === 'video' ? videoSource(m.src, videoKey(m), m.from ?? null, frameKey(m)) : getMediaImage(m.src);
 }
 
 function hasVideo(scene) {

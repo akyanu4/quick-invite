@@ -45,7 +45,7 @@ async function renderLoad(manifest) {
   await Promise.all(arts.map((a) => waitImage(artImage(a))));
   await Promise.all(pages.map((p) => loadSceneImages(p)));
   for (const p of pages) await prepareMedia(p);
-  await Promise.all(pages.flatMap((p) => Object.values(p.media).filter((m) => m.kind === 'video').map((m) => captureFrames(m.src, videoKey(m), m.from ?? null, m.until ?? null))));
+  await Promise.all(pages.flatMap((p) => Object.values(p.media).filter((m) => m.kind === 'video').map((m) => captureFrames(m.src, frameKey(m), m.from ?? null, m.until ?? null))));
   for (const v of MEDIA.videos.values()) { v.loop = false; v.autoplay = false; v.pause(); }
   bgCache.clear();
   // a page whose words can't fit at a readable size continues on a second page (fonts and pictures are ready now)

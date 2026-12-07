@@ -182,3 +182,16 @@ composition rendered by the desktop worker and checked visually (acceptance 12�
   song never arrived gets Soft strings.
 - Tests: section 12 +12 checks (song waits, signs only its id, wrong link refused, PC gets song/start/volume, listed
   as the customer's song, kept by the clean-up, skip → built-in, built-in choice reaches the PC).
+
+## Video stories: no stutter at the end of a scene, no cut at the change (2026-12-07)
+- Owner: "the quick preview videos still have jerks". Two causes, both in painted-video stories:
+  1. A scene longer than its part of the video (even at half speed) reached the end of the part early; the players let
+     the video run on into the next part and pulled it back every 0.3 s: a stutter in the scene's last second. Now
+     `videoTargets` marks it `held` and `nudgeVideos` pauses on the last frame.
+  2. Two scenes in a row on the same part of the same video shared one player (243 such changes in the 59 stories):
+     at the change it jumped from the end of the part back to its start (a cut and a pause), in previews and HD. Now
+     `assignVideoLanes` gives them alternating players (`videoKey` + `#1`); sample frames stay shared (`frameKey`).
+- Quick preview / look preview player: holds its clock while a visible background is loading (as the editor's).
+- Measured, Quick preview of a generated story: worst video drift 0.31 s with repeated snaps → 0.04 s; first 0.4 s of
+  each new scene: video in place in 69/69 frames (worst 0.03 s). HD render of the same story: at the scene change
+  between two scenes on one part, frame difference 0.79 (transition frames around it 0.6–1.1): no jump.
