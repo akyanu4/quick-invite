@@ -506,6 +506,10 @@ function underlaySample(scene) {
     out.push({ data: c.getImageData(0, 0, sampleCv.width, sampleCv.height), w: sampleCv.width, h: sampleCv.height });
   }
   MEDIA.sampleFrame = -1;
+  // a video whose frames aren't captured yet draws nothing here (black), which would pick white words for an ivory
+  // picture: until its frames arrive (a refresh follows), colours are judged on the tone the video declares
+  const waiting = vids ? Object.values(scene.media || {}).filter((m) => m.kind === 'video' && !MEDIA.frames.get(frameKey(m))) : [];
+  if (waiting.length) out.guess = waiting.some((m) => m.tone === 'light') ? 0.82 : waiting.some((m) => m.tone === 'dark') ? 0.05 : null;
   sampleData = out; sampleKey = key;
   return sampleData;
 }
@@ -531,7 +535,7 @@ function resolveColors(scene) {
   const p = scenePalette(scene);
   for (const el of scene.elements) {
     if (el.type !== 'text' || el.hidden || !el._ink) continue;
-    let lums = sample.flatMap((smp) => lumsIn(smp, el._ink)); // every sampled frame counts
+    let lums = sample.guess != null ? [sample.guess] : sample.flatMap((smp) => lumsIn(smp, el._ink)); // every sampled frame counts
     if (lums.length > 1600) { const st = lums.length / 1600; lums = Array.from({ length: 1600 }, (_, i) => lums[Math.floor(i * st)]); } // an even subsample keeps typing fast
     const avg = lums.reduce((a, b) => a + b, 0) / (lums.length || 1);
     // panel strength: soft by default, stronger each time the check asks for more (busy, bright pictures)
