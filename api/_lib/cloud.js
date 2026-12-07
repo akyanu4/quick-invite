@@ -138,3 +138,35 @@ export async function accountOverview() {
   big.sort((a, b) => b.bytes - a.bytes);
   return { files, bytes, partial, groups: [...groups.values()].sort((a, b) => b.bytes - a.bytes), biggest: big.slice(0, 25) };
 }
+
+/** Deletes whole groups of files the owner approved (2026-12-07): the Quick Invitations app's videos older than N
+ *  days ('invites/'), and Cloudinary's demo files ('samples/' and the loose demo images). Only these groups; dryRun
+ *  counts without deleting. Returns { files, bytes, ids (first few) }. */
+const PURGE = {
+  'invites-videos': { type: 'video', prefix: 'invites/' },
+  'samples': { types: ['image', 'video'], prefix: 'samples/' },
+  'demo-loose': { type: 'image', prefix: '', loose: true }, // demo images Cloudinary puts at the top level of a new account
+};
+export async function purge(group, { olderThanDays = 0, dryRun = true } = {}) {
+  const g = PURGE[group]; if (!g) throw new Error('Unknown group.');
+  const cut = Date.now() - olderThanDays * 86400_000, chosen = [];
+  for (const type of g.types || [g.type]) {
+    let cursor = '';
+    for (let page = 0; page < 30; page++) {
+      const j = await api(`/resources/${type}/upload?max_results=500${g.prefix ? '&prefix=' + encodeURIComponent(g.prefix) : ''}${cursor ? '&next_cursor=' + cursor : ''}`);
+      for (const r of j.resources || []) {
+        if (g.loose && r.public_id.includes('/')) continue; // top-level files only
+        if (g.prefix && !r.public_id.startsWith(g.prefix)) continue;
+        if (olderThanDays && new Date(r.created_at).getTime() >= cut) continue;
+        chosen.push({ type, id: r.public_id, bytes: r.bytes || 0 });
+      }
+      if (!j.next_cursor) break; cursor = encodeURIComponent(j.next_cursor);
+    }
+  }
+  const bytes = chosen.reduce((t, r) => t + r.bytes, 0);
+  if (!dryRun) for (const type of new Set(chosen.map((r) => r.type))) {
+    const ids = chosen.filter((r) => r.type === type).map((r) => r.id);
+    for (let i = 0; i < ids.length; i += 100) await api(`/resources/${type}/upload?${ids.slice(i, i + 100).map((id) => 'public_ids[]=' + encodeURIComponent(id)).join('&')}`, { method: 'DELETE', timeout: 60000 });
+  }
+  return { group, files: chosen.length, bytes, deleted: !dryRun, sample: chosen.slice(0, 8).map((r) => r.id) };
+}

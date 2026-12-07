@@ -22,7 +22,7 @@
 
 import { HttpError, LIMITS, attachEffects, checkManifest, clientIp, fail, json, loginGuard, loginResult, one, q, randomId, readJson, requireAdmin, safeEqual, sha256, signToken, str } from './_lib/hd.js';
 import { checkFxRecipe } from './_lib/fxrecipe.js';
-import { KEEP_DAYS, accountOverview, cleanup, cloudReady, deleteVideoOf, deleteVideos, listVideos, ours, publicId, usage } from './_lib/cloud.js';
+import { KEEP_DAYS, accountOverview, purge, cleanup, cloudReady, deleteVideoOf, deleteVideos, listVideos, ours, publicId, usage } from './_lib/cloud.js';
 import { randomBytes } from 'node:crypto';
 
 /** A composition document: { pages: [...] } within the HD limits (pages, size). Rendering checks it in full. */
@@ -224,6 +224,10 @@ export async function POST(request) {
       const ids = Array.isArray(x.ids) ? x.ids.slice(0, 500).filter(ours) : [];
       if (!ids.length) throw new HttpError(400, 'Nothing to delete.');
       return json({ ok: true, deleted: await deleteVideos(ids, 'deleted by the studio') });
+    }
+    if (op === 'storage-purge') { // approved groups only; dryRun (default) only counts
+      if (!cloudReady()) throw new HttpError(503, 'CLOUDINARY_URL is not set.');
+      return json(await purge(str(x.group, 40), { olderThanDays: Math.max(0, Math.min(3650, +x.olderThanDays || 0)), dryRun: x.dryRun !== false }));
     }
     if (op === 'storage-cleanup') return json({ ok: true, ...(await cleanup({ force: true })) });
     if (op === 'promo-active') { await q('UPDATE studio_promos SET active = $2 WHERE code = $1', [str(x.code, 40), !!x.active]); return json({ ok: true }); }
