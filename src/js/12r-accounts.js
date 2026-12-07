@@ -150,7 +150,7 @@ async function admStorage(body, A) {
     body.innerHTML = `<div class="gate"><b>Connect Cloudinary to see and manage storage.</b><p>In Vercel, open the project → Settings → Environment Variables, add <span class="mono">CLOUDINARY_URL</span> with the same value as in the rendering PC's <span class="mono">.env</span> file (it starts with <span class="mono">cloudinary://</span>), then redeploy. Keep it secret: don't paste it anywhere else.</p></div>`;
     return;
   }
-  const u = d.usage || {}, kinds = { customer: 'Customer video', playground: 'Playground render', leftover: 'Not linked to any order', other: 'Not made by the studio' };
+  const u = d.usage || {}, kinds = { customer: 'Customer video', playground: 'Playground render', leftover: 'Not linked to any order', song: "Customer's song (until the video is made)", other: 'Not made by the studio' };
   const sel = new Set(), list = d.videos;
   const cap = u.storageLimit || (u.credits?.limit ? null : null);
   const bar = u.credits ? `<div class="stor-bar"><i style="width:${Math.min(100, u.credits.pct || 0)}%"></i></div><p><b>${(u.credits.pct || 0).toFixed(1)}%</b> of your plan's monthly credits used (${u.credits.used?.toFixed?.(2) ?? u.credits.used} of ${u.credits.limit}). Storage counts towards them, as do views and downloads.</p>`
@@ -166,7 +166,7 @@ async function admStorage(body, A) {
       ${list.length ? `<div class="acct-table"><table><thead><tr><th></th><th>Made</th><th>What</th><th>Size</th><th>Kept until</th><th></th></tr></thead><tbody>${list.map((v) => `<tr>
         <td>${v.deletable ? `<input type="checkbox" data-v="${esc(v.id)}" ${sel.has(v.id) ? 'checked' : ''}>` : ''}</td><td>${when(v.created_at)}</td>
         <td>${v.order ? esc(v.order.name) : ''}<br><small class="muted">${kinds[v.kind]}${v.kind === 'playground' ? (v.order.newest ? ' · newest' : ' · older render') : ''}${v.seconds ? ` · ${Math.round(v.seconds)} s` : ''}</small></td>
-        <td>${mb(v.bytes)}</td><td>${v.order?.expires ? new Date(v.order.expires).toLocaleDateString() : v.kind === 'leftover' ? 'next clean-up' : v.kind === 'playground' ? (v.order.newest ? 'until a newer render' : 'next clean-up') : '—'}</td>
+        <td>${mb(v.bytes)}</td><td>${v.order?.expires ? new Date(v.order.expires).toLocaleDateString() : v.kind === 'leftover' ? 'next clean-up' : v.kind === 'song' ? 'until the video is made' : v.kind === 'playground' ? (v.order.newest ? 'until a newer render' : 'next clean-up') : '—'}</td>
         <td><a href="${esc(v.url)}" target="_blank" rel="noopener">Open</a></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No HD videos stored.</p>'}`;
     $$('[data-v]', body).forEach((c) => (c.onchange = () => { c.checked ? sel.add(c.dataset.v) : sel.delete(c.dataset.v); draw(); }));
     $('#st-old').onclick = () => { list.filter((v) => v.kind === 'playground' && !v.order.newest).forEach((v) => sel.add(v.id)); draw(); };

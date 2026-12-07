@@ -2,8 +2,13 @@
 // GET  ?op=config                                   → { on, prices, payee }
 // POST ?op=promo  { id, t, code }                   → { price, pay_status }   (100% codes make it free at once)
 // POST ?op=utr    { id, t, utr }                    → { pay_status: 'submitted' }  (the admin checks it, then it is made)
+// The customer's own song (orders with music 'file'): the order waits for it (30 minutes at most, then built-in music)
+// POST ?op=song-sign  { id, t }        → { url, api_key, timestamp, public_id, signature }  a one-time upload to Cloudinary
+// POST ?op=song-done  { id, t, url }   → { ok }   the uploaded song's link; the order can now be made
+// POST ?op=song-skip  { id, t }        → { ok }   use the built-in music instead (upload failed or given up)
 
 import { HttpError, fail, json, one, payConfig, q, readJson, sha256, str, upiLink } from './_lib/hd.js';
+import { publicId, signUpload, songId } from './_lib/cloud.js';
 
 async function order(id, t) {
   const o = await one('SELECT id, token_hash, price, pay_status FROM hd_jobs WHERE id = $1', [str(id, 40)]);
@@ -32,6 +37,23 @@ export async function POST(request) {
     const op = new URL(request.url).searchParams.get('op');
     const x = await readJson(request, 10_000);
     const o = await order(x.id, x.t);
+    if (op === 'song-sign' || op === 'song-done' || op === 'song-skip') { // paid or not: the song comes with the order
+      const j = await one('SELECT waiting_audio, audio_id FROM hd_jobs WHERE id = $1', [o.id]);
+      if (!j.waiting_audio) throw new HttpError(409, 'This order is not waiting for a song.');
+      if (op === 'song-sign') {
+        const pid = j.audio_id || songId(o.id);
+        if (!j.audio_id) await q('UPDATE hd_jobs SET audio_id = $2 WHERE id = $1', [o.id, pid]);
+        return json(signUpload(pid));
+      }
+      if (op === 'song-done') {
+        const url = str(x.url, 600);
+        if (!j.audio_id || publicId(url) !== j.audio_id) throw new HttpError(400, 'This is not the song uploaded for this order.');
+        await q(`UPDATE hd_jobs SET music_url = $2, waiting_audio = false, manifest = manifest || jsonb_build_object('musicUrl', $2::text) WHERE id = $1`, [o.id, url]);
+        return json({ ok: true });
+      }
+      await q(`UPDATE hd_jobs SET waiting_audio = false, manifest = (manifest - 'musicStart' - 'musicVol') || '{"music":"pad"}'::jsonb WHERE id = $1`, [o.id]);
+      return json({ ok: true });
+    }
     if (o.pay_status === 'paid') return json({ price: o.price, pay_status: 'paid' });
     if (op === 'promo') {
       const code = str(x.code, 40).toUpperCase();

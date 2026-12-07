@@ -692,3 +692,10 @@ body.pg-mode .stepper { display: none }
 .pg-addrec { margin: 0 0 12px; font-size: 13px }
 .stor-bar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; margin: 6px 0 } .stor-bar i { display: block; height: 100%; background: var(--emerald) }
 .stor-head { margin: 0 0 12px } .stor-head p { margin: 4px 0 }
+.pg-group { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin: 0 0 14px } .pg-group > .pg-card { margin: 10px 0 0 }
+.pg-ghead { display: flex; gap: 14px; align-items: flex-start } .pg-ghead b { font-size: 16px }
+.pg-gthumbs { display: flex; flex: 0 0 auto } .pg-gthumbs img, .pg-gthumbs span { width: 40px; height: 70px; object-fit: cover; border-radius: 6px; margin-right: -14px; border: 2px solid var(--paper, #fff); background: var(--line) }
+.pg-flavors { margin-top: 6px } .pg-flavors button { font-size: 12.5px }
+.pg-card[hidden] { display: none !important }
+.cine-n { position: absolute; left: 8px; top: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 10px }
+.cine-flavors { margin: 0 0 10px }

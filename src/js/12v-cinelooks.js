@@ -14,6 +14,9 @@ function cineLooks() {
 }
 const lookFits = (l, ev) => !ev || l.event === ev || (l.kind === 'story' && COUPLE_EVS.includes(ev) && COUPLE_EVS.includes(l.event));
 const lookTitle = (l) => String(l.name || '').replace(/\s*·\s*short$/i, '');
+// looks of one story (or background design) are one card; their flavors are chosen inside
+const lookGroup = (l) => lookTitle(l).split(' · ')[0].trim();
+const lookFlavor = (l) => lookTitle(l).split(' · ').slice(1).join(' · ') || 'Original';
 
 /** The "Cinematic looks" row at the top of the gallery (hidden when nothing is published for this occasion). */
 async function cineLooksRow(box, ev, look) {
@@ -21,20 +24,22 @@ async function cineLooksRow(box, ev, look) {
   const all = await cineLooks();
   const list = all.filter((l) => lookFits(l, ev) && (!look || !l.look || l.look === look));
   box.hidden = !list.length;
+  const groups = []; for (const l of list) { const g = groups.find((x) => lookGroup(x[0]) === lookGroup(l)); g ? g.push(l) : groups.push([l]); }
   if (!list.length) { box.innerHTML = ''; return; }
   box.innerHTML = `<div class="cine-head"><h2>${icon('video', 20)}Cinematic looks</h2><p class="muted">Ready-made moving invitations. Pick one and add your card: names, dates and venues are placed for you.</p></div>
-    <div class="cine-row">${list.map((l) => `<button class="cine-card" data-look="${esc(l.id)}"><span class="cine-img">${l.thumb ? `<img alt="" src="${esc(l.thumb)}" loading="lazy">` : ''}<span class="cine-play">${icon('play', 18)}</span></span>
-      <b>${esc(lookTitle(l))}</b><small>${l.kind === 'story' ? `Story · ${l.scenes} scenes${l.seconds ? ` · about ${l.seconds} s` : ''}` : 'Animated card'}</small></button>`).join('')}</div>`;
-  $$('[data-look]', box).forEach((b) => (b.onclick = () => openLook(b.dataset.look, ev)));
+    <div class="cine-row">${groups.map((g) => { const l = g[0]; return `<button class="cine-card" data-look="${esc(l.id)}"><span class="cine-img">${l.thumb ? `<img alt="" src="${esc(l.thumb)}" loading="lazy">` : ''}<span class="cine-play">${icon('play', 18)}</span>${g.length > 1 ? `<span class="cine-n">${g.length} styles</span>` : ''}</span>
+      <b>${esc(lookGroup(l))}</b><small>${l.kind === 'story' ? `Story · ${l.scenes} scenes${l.seconds ? ` · about ${l.seconds} s` : ''}` : 'Animated card'}</small></button>`; }).join('')}</div>`;
+  $$('[data-look]', box).forEach((b) => (b.onclick = () => openLook(b.dataset.look, ev, groups.find((g) => g[0].id === b.dataset.look))));
 }
 
 /** A look's moving preview, and the way in: add my card. */
-async function openLook(id, ev) {
+async function openLook(id, ev, siblings = null) {
   let look;
   try { const r = await fetch(`/api/looks?id=${encodeURIComponent(id)}`); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'This look is not available.'); look = j.look; }
   catch (e) { toast(e.message, 'bad'); return; }
   const { W, H } = FORMATS[look.doc.pages[0].format];
-  const m = pgModal(lookTitle(look), `<p class="muted">The sample shows the look; your own names, dates and venues go in its place. The design, motion and effects stay as you see them.</p>
+  const chips = siblings && siblings.length > 1 ? `<div class="fx-tags cine-flavors">${siblings.map((l) => `<button data-fl="${esc(l.id)}" class="${l.id === id ? 'on' : ''}">${esc(lookFlavor(l))}</button>`).join('')}</div>` : '';
+  const m = pgModal(siblings?.length > 1 ? lookGroup(siblings[0]) : lookTitle(look), `${chips}<p class="muted">The sample shows the look; your own names, dates and venues go in its place. The design, motion and effects stay as you see them.</p>
     <div class="pg-stage"><canvas></canvas></div><div class="cine-go"><button class="btn primary lg block" data-go>${icon('photo', 18)}Add my card details</button>
     <p class="note">Read your printed card from a photo, or type the details. You check everything before paying.</p></div>`);
   const cv = $('canvas', m); cv.width = Math.round((640 * W) / H); cv.height = 640; cv.style.width = Math.round((360 * W) / H) + 'px'; cv.style.height = '360px';
@@ -44,6 +49,7 @@ async function openLook(id, ev) {
   $('.pg-stage', m).after(ctl.el);
   m.addEventListener('closing', () => pl.pause());
   pl.ready.then(() => { pl.play(); ctl.label(true); });
+  $$('[data-fl]', m).forEach((b) => (b.onclick = () => { if (b.dataset.fl === id) return; pl.pause(); $('.close', m).click(); openLook(b.dataset.fl, ev, siblings); }));
   $('[data-go]', m).onclick = () => {
     pl.pause(); $('.close', m).click();
     openCardReader('use', (card) => useLook(look, card), ev || look.recipe.event || 'wedding', 'Make my invitation');

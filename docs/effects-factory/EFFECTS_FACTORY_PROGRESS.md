@@ -167,3 +167,18 @@ composition rendered by the desktop worker and checked visually (acceptance 12�
   30-day and leftover clean-up, other files never deleted (refused when asked), customer sees kept-until and removed,
   admin only.
 - Needs: `CLOUDINARY_URL` in Vercel (same value as the PC's .env). Without it the Storage tab says how to connect.
+
+## Grouped looks; music choices and the customer's own song in HD (2026-12-07)
+- Grouping: Playground shows one entry per story/design with its flavors as chips (one composition shown at a time,
+  ✓ = published); the customer gallery shows one card per story ("3 styles") and the look window has style chips.
+- Music: built-in tracks Soft strings, Gentle piano, Festive rhythm, Dreamy ambient (synthesised with Web Audio; the
+  same in preview, browser recording and HD). Own song: start point and volume sliders, fade in/out.
+- Own song in HD: the order carries music 'file' + start + volume; the order waits (`waiting_audio`) while the
+  browser uploads the song straight to Cloudinary with a one-time signature from `/api/hd-pay?op=song-sign` (only that
+  id: `<folder>/<order>-m-<hex>`), then `song-done` attaches the link to the manifest; `song-skip` (or 30 minutes)
+  makes it with the built-in music. Songs are kept until the video is made, then cleaned up as leftovers.
+- Measured in real HD renders: none = silent; the four tracks have sound at similar loudness; a test song that changes
+  pitch at 10 s gave 880 Hz when started at 0:12 and 440 Hz at 0:00; volume 30% gave 30% of the level; an order whose
+  song never arrived gets Soft strings.
+- Tests: section 12 +12 checks (song waits, signs only its id, wrong link refused, PC gets song/start/volume, listed
+  as the customer's song, kept by the clean-up, skip → built-in, built-in choice reaches the PC).

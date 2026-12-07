@@ -72,7 +72,10 @@ export async function GET(request) {
              row_number() OVER (PARTITION BY j.comp_id ORDER BY j.finished_at DESC) AS newest
            FROM hd_jobs j LEFT JOIN fx_compositions c ON c.id = j.comp_id WHERE j.video_url IS NOT NULL AND j.video_deleted_at IS NULL`)]);
       const byId = new Map(jobs.map((j) => [publicId(j.video_url), j]));
+      const songs = new Map((await q(`SELECT id, name, status, music_url FROM hd_jobs WHERE music_url IS NOT NULL`)).map((j) => [publicId(j.music_url), j]));
       const videos = files.map((f) => {
+        const sg = songs.get(f.id);
+        if (sg) return { id: f.id, url: f.url, bytes: f.bytes, seconds: f.seconds, created_at: f.created_at, kind: ['PENDING', 'PROCESSING'].includes(sg.status) ? 'song' : 'leftover', deletable: ours(f.id), order: { id: sg.id, name: `${sg.name} · their song`, expires: null } };
         const j = byId.get(f.id), kind = j ? (j.source === 'playground' ? 'playground' : 'customer') : ours(f.id) ? 'leftover' : 'other';
         return { id: f.id, url: f.url, bytes: f.bytes, seconds: f.seconds, created_at: f.created_at, kind, deletable: ours(f.id),
           order: j ? { id: j.id, name: j.source === 'playground' ? `${j.comp_name || 'Composition'} · v${j.comp_version}` : j.name, finished_at: j.finished_at, newest: j.source === 'playground' ? +j.newest === 1 : null,

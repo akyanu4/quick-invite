@@ -250,42 +250,95 @@ function nudgeVideos(targets) {
   return ready;
 }
 
-// ── music: a soft built-in pad, or the person's own file ──
-function startMusic(actx, dest, kind, buffer, dur) {
-  const now = actx.currentTime + 0.05;
+// ── music: built-in tracks (synthesised here, the same in the preview, the browser recording and the HD render),
+// or the person's own song (from a chosen start point, at a chosen volume) ──
+const MUSIC = {
+  pad: { name: 'Soft strings', level: 0.22 },
+  piano: { name: 'Gentle piano', level: 0.42 },
+  festive: { name: 'Festive rhythm', level: 0.28 },
+  ambient: { name: 'Dreamy ambient', level: 0.26 },
+};
+const musicKind = (k) => (k === 'upload' || k === 'file' ? 'upload' : MUSIC[k] ? k : 'pad');
+/** Starts the soundtrack at the context's current time for dur seconds; returns a stop function.
+ *  opts: { start (s into the song), vol (0.1–1) } for an own song. */
+function startMusic(actx, dest, kind, buffer, dur, opts = {}) {
+  kind = musicKind(kind);
+  const now = actx.currentTime + 0.05, own = kind === 'upload';
+  const level = own ? 0.9 * clamp(+opts.vol || 1, 0.1, 1) : MUSIC[kind].level;
   const master = actx.createGain(); master.gain.setValueAtTime(0, now);
-  master.gain.linearRampToValueAtTime(kind === 'upload' ? 0.9 : 0.22, now + 1.5);
-  master.gain.setValueAtTime(kind === 'upload' ? 0.9 : 0.22, now + Math.max(1.6, dur - 2));
+  master.gain.linearRampToValueAtTime(level, now + (own ? 1 : 1.5));
+  master.gain.setValueAtTime(level, now + Math.max(1.6, dur - 2));
   master.gain.linearRampToValueAtTime(0, now + dur);
   master.connect(dest);
-  const nodes = [];
-  if (kind === 'upload' && buffer) {
-    const src = actx.createBufferSource(); src.buffer = buffer; src.loop = true; src.connect(master); src.start(now); src.stop(now + dur + 0.1); nodes.push(src);
+  const nodes = [], hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  const tone = (type, m, st, len, peak, attack = 0.02, to = master, det = 0) => { // one note with an envelope
+    const o = actx.createOscillator(); o.type = type; o.frequency.value = hz(m); o.detune.value = det;
+    const g = actx.createGain(); g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(peak, st + attack); g.gain.exponentialRampToValueAtTime(0.0004, st + len);
+    o.connect(g); g.connect(to); o.start(st); o.stop(st + len + 0.05); nodes.push(o);
+  };
+  if (own && buffer) {
+    const src = actx.createBufferSource(); src.buffer = buffer;
+    const from = clamp(+opts.start || 0, 0, Math.max(0, buffer.duration - 1));
+    src.loop = true; src.loopStart = from; src.loopEnd = buffer.duration; // a song shorter than the video goes round from the start point
+    src.connect(master); src.start(now, from); src.stop(now + dur + 0.1); nodes.push(src);
   } else if (kind === 'pad') {
     const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; lp.connect(master);
     const chords = [[62, 66, 69, 74], [59, 62, 66, 71], [55, 59, 62, 67], [57, 61, 64, 69]]; // D, Bm, G, A
-    const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
-    const len = 4;
-    for (let t = 0, n = 0; t < dur; t += len, n++) {
+    for (let t = 0, n = 0; t < dur; t += 4, n++) {
       const ch = chords[n % 4];
       for (const m of ch) for (const det of [-4, 4]) {
         const o = actx.createOscillator(); o.type = 'triangle'; o.frequency.value = hz(m - 12); o.detune.value = det;
         const g = actx.createGain(); const st = now + t;
-        g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(0.05, st + 1.4); g.gain.linearRampToValueAtTime(0.0, st + len + 0.8);
-        o.connect(g); g.connect(lp); o.start(st); o.stop(st + len + 1); nodes.push(o);
+        g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(0.05, st + 1.4); g.gain.linearRampToValueAtTime(0.0, st + 4.8);
+        o.connect(g); g.connect(lp); o.start(st); o.stop(st + 5); nodes.push(o);
       }
-      for (let k = 0; k < 4; k++) { // a quiet bell arpeggio on top
-        const o = actx.createOscillator(); o.type = 'sine'; o.frequency.value = hz(ch[k % ch.length] + 12);
-        const g = actx.createGain(); const st = now + t + k * 1;
-        g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(0.035, st + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, st + 1.6);
-        o.connect(g); g.connect(master); o.start(st); o.stop(st + 1.7); nodes.push(o);
+      for (let k = 0; k < 4; k++) tone('sine', ch[k % ch.length] + 12, now + t + k, 1.6, 0.035); // a quiet bell arpeggio
+    }
+  } else if (kind === 'piano') {
+    // I–vi–IV–V in D at 72 bpm: a low root, broken chords in eighths, a slow melody on top
+    const beat = 60 / 72, bar = beat * 4;
+    const prog = [[50, [62, 66, 69]], [47, [59, 62, 66]], [43, [55, 59, 62]], [45, [57, 61, 64]]];
+    const tune = [74, 73, 71, 69, 71, 74, 76, 73];
+    for (let t = 0, n = 0; t < dur; t += bar, n++) {
+      const [root, ch] = prog[n % 4];
+      tone('triangle', root, now + t, bar * 0.95, 0.09, 0.01);
+      for (let k = 0; k < 8; k++) tone('triangle', ch[[0, 1, 2, 1, 0, 1, 2, 1][k]] + (k > 3 ? 12 : 0), now + t + (k * beat) / 2, 1.4, 0.045, 0.008);
+      tone('sine', tune[n % tune.length], now + t, bar * 0.9, 0.06, 0.01);
+      if (n % 2) tone('sine', tune[(n + 3) % tune.length], now + t + beat * 2, bar * 0.45, 0.045, 0.01);
+    }
+  } else if (kind === 'festive') {
+    // a dholak-like beat (low drum, a bright tap) with a plucked pentatonic tune, 100 bpm
+    const beat = 0.6, noise = actx.createBuffer(1, Math.round(actx.sampleRate * 0.25), actx.sampleRate), nd = noise.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = ((i * 7919) % 2003) / 1001.5 - 1; // fixed "noise": the same every time
+    const drum = (st, f0, peak) => { const o = actx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f0, st); o.frequency.exponentialRampToValueAtTime(f0 * 0.45, st + 0.18);
+      const g = actx.createGain(); g.gain.setValueAtTime(peak, st); g.gain.exponentialRampToValueAtTime(0.0005, st + 0.3); o.connect(g); g.connect(master); o.start(st); o.stop(st + 0.32); nodes.push(o); };
+    const tap = (st, peak) => { const b = actx.createBufferSource(); b.buffer = noise; const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 1.2;
+      const g = actx.createGain(); g.gain.setValueAtTime(peak, st); g.gain.exponentialRampToValueAtTime(0.0005, st + 0.09); b.connect(f); f.connect(g); g.connect(master); b.start(st); b.stop(st + 0.1); nodes.push(b); };
+    const pent = [62, 64, 66, 69, 71, 74, 76, 78], lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.connect(master);
+    const phrase = [0, 2, 3, 4, 3, 2, 1, 0, 2, 4, 5, 4, 3, 2, 3, -1];
+    for (let t = 0, n = 0; t < dur; t += beat * 4, n++) {
+      for (let k = 0; k < 8; k++) { const st = now + t + (k * beat) / 2; if ([0, 3, 4].includes(k)) drum(st, 110, 0.5); if ([2, 6].includes(k)) tap(st, 0.18); if ([5, 7].includes(k)) tap(st, 0.09); }
+      for (let k = 0; k < 4; k++) { const i = phrase[(n * 4 + k) % phrase.length]; if (i >= 0) tone('sawtooth', pent[i], now + t + k * beat, 0.7, 0.05, 0.005, lp); }
+      if (n % 2 === 0) tone('triangle', 50, now + t, beat * 3.6, 0.08, 0.02);
+    }
+  } else if (kind === 'ambient') {
+    // slow open fifths that swell and fade, a filter that drifts, a few high bells
+    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(700, now); lp.connect(master);
+    for (let t = 0; t < dur; t += 8) lp.frequency.linearRampToValueAtTime(t % 16 ? 700 : 1600, now + t + 8);
+    const roots = [50, 45, 47, 43];
+    for (let t = 0, n = 0; t < dur; t += 8, n++) {
+      for (const [m, det] of [[roots[n % 4], -6], [roots[n % 4] + 7, 5], [roots[n % 4] + 12, -3], [roots[n % 4] + 16, 4]]) {
+        const o = actx.createOscillator(); o.type = 'sine'; o.frequency.value = hz(m); o.detune.value = det;
+        const g = actx.createGain(), st = now + t; g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(0.07, st + 3.5); g.gain.linearRampToValueAtTime(0, st + 10);
+        o.connect(g); g.connect(lp); o.start(st); o.stop(st + 10.1); nodes.push(o);
       }
+      for (const [k, i] of [[1.5, 0], [4.5, 1], [6, 2]]) tone('sine', [86, 81, 83, 79][(n + i) % 4], now + t + k, 3, 0.03, 0.01);
     }
   }
   return () => { try { master.gain.cancelScheduledValues(actx.currentTime); master.gain.setValueAtTime(0, actx.currentTime); nodes.forEach((n) => { try { n.stop(); } catch {} }); master.disconnect(); } catch {} };
 }
 
-const V = { endCard: true, plan: null, mode: 'story', pace: 1, music: 'pad', buffer: null, playing: false, t: 0, raf: 0, actx: null, stopMusic: null, blobUrl: null };
+const V = { endCard: true, plan: null, mode: 'story', pace: 1, music: 'pad', buffer: null, musicFile: null, musicStart: 0, musicVol: 1, playing: false, t: 0, raf: 0, actx: null, stopMusic: null, blobUrl: null };
 
 function openVideo() {
   tidyStoryPages(S.pages);
@@ -294,13 +347,29 @@ function openVideo() {
   $('#v-result').innerHTML = '';
   $$('#v-mode button').forEach((b) => { b.classList.toggle('on', b.dataset.mode === V.mode); b.onclick = () => { V.mode = b.dataset.mode; $$('#v-mode button').forEach((x) => x.classList.toggle('on', x === b)); rebuildVideo(); }; });
   $$('#v-pace button').forEach((b) => { b.classList.toggle('on', +b.dataset.pace === V.pace); b.onclick = () => { V.pace = +b.dataset.pace; $$('#v-pace button').forEach((x) => x.classList.toggle('on', x === b)); rebuildVideo(); }; });
-  const ms = $('#v-music'); ms.value = V.music;
-  ms.onchange = () => { if (ms.value === 'upload') $('#v-music-file').click(); else V.music = ms.value; };
-  $('#v-music-file').onchange = async (e) => {
-    const f = e.target.files[0]; if (!f) { ms.value = V.music; return; }
-    try { V.actx = V.actx || new AudioContext(); V.buffer = await V.actx.decodeAudioData(await f.arrayBuffer()); V.music = 'upload'; toast(`Music: ${f.name}`); }
-    catch { toast('That audio file could not be read.', 'bad'); ms.value = V.music; }
+  const ms = $('#v-music'), replay = () => { if (V.playing) { pauseVideo(); playVideo(); } };
+  const own = () => { // start point and volume of an own song
+    const box = $('#v-own'); box.hidden = V.music !== 'upload' || !V.buffer; if (box.hidden) return;
+    const max = Math.max(0, Math.floor(V.buffer.duration - 5)), fmt = (x) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+    box.innerHTML = `<label class="field"><span>Start the song at <b id="v-st">${fmt(V.musicStart)}</b> <small class="muted">of ${fmt(V.buffer.duration)}</small></span><input type="range" id="v-start" min="0" max="${max}" step="1" value="${Math.min(V.musicStart, max)}"></label>
+      <label class="field"><span>Volume <b id="v-vl">${Math.round(V.musicVol * 100)}%</b></span><input type="range" id="v-vol" min="10" max="100" step="5" value="${Math.round(V.musicVol * 100)}"></label>
+      <p class="note">It fades in at the start and out at the end, in the preview and in the HD video. Use music you have the right to share.</p>`;
+    $('#v-start').oninput = (e) => { V.musicStart = +e.target.value; $('#v-st').textContent = fmt(V.musicStart); };
+    $('#v-vol').oninput = (e) => { V.musicVol = +e.target.value / 100; $('#v-vl').textContent = e.target.value + '%'; };
+    $('#v-start').onchange = replay; $('#v-vol').onchange = replay;
   };
+  const fill = () => {
+    ms.innerHTML = `<option value="none">No music</option>${Object.entries(MUSIC).map(([k, m]) => `<option value="${k}">${m.name} (built in)</option>`).join('')}${V.musicFile ? `<option value="upload">My song: ${esc(V.musicFile.name.slice(0, 40))}</option>` : ''}<option value="pick">Upload your own song…</option>`;
+    ms.value = V.music; own();
+  };
+  ms.onchange = () => { if (ms.value === 'pick') { ms.value = V.music; $('#v-music-file').click(); } else { V.music = ms.value; own(); replay(); } };
+  $('#v-music-file').onchange = async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (f.size > 15 * 1024 * 1024) return toast('That song is larger than 15 MB. Use a smaller file (an MP3 works best).', 'bad');
+    try { V.actx = V.actx || new AudioContext(); V.buffer = await V.actx.decodeAudioData(await f.arrayBuffer()); V.musicFile = f; V.music = 'upload'; V.musicStart = 0; V.musicVol = 1; toast(`Music: ${f.name}`); fill(); replay(); }
+    catch { toast('That audio file could not be read.', 'bad'); }
+  };
+  fill();
   $('#v-play').onclick = () => (V.playing ? pauseVideo() : playVideo());
   const ec = $('#v-end'); ec.checked = V.endCard !== false; ec.onchange = () => { V.endCard = ec.checked; rebuildVideo(); };
   imageReady(shopCard().logo); shopCardUI();
@@ -335,7 +404,7 @@ function playVideo() {
   if (V.t >= V.plan.total - 0.05) V.t = 0;
   V.playing = true;
   try {
-    if (V.music !== 'none') { V.actx = V.actx || new AudioContext(); V.actx.resume(); V.stopMusic = startMusic(V.actx, V.actx.destination, V.music, V.buffer, V.plan.total - V.t); }
+    if (V.music !== 'none') { V.actx = V.actx || new AudioContext(); V.actx.resume(); V.stopMusic = startMusic(V.actx, V.actx.destination, V.music, V.buffer, V.plan.total - V.t, { start: V.musicStart + V.t, vol: V.musicVol }); }
   } catch {}
   let t0 = performance.now() - V.t * 1000, last = performance.now(), held = 0;
   const ctx = $('#vcv').getContext('2d');
@@ -374,7 +443,7 @@ async function renderVideoBlob(plan, music, buffer, onProgress) {
   if (music !== 'none') {
     actx = new AudioContext(); await actx.resume();
     const dest = actx.createMediaStreamDestination();
-    stop = startMusic(actx, dest, music, buffer, plan.total);
+    stop = startMusic(actx, dest, music, buffer, plan.total, { start: V.musicStart, vol: V.musicVol });
     dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
   }
   const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 });

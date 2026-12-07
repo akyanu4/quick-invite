@@ -10,6 +10,7 @@
 //   leftovers         files in the folder that no order points to are deleted once they are a day old
 
 import { one, q } from './hd.js';
+import { createHash, randomBytes } from 'node:crypto';
 
 export const KEEP_DAYS = process.env.HD_KEEP_DAYS != null ? +process.env.HD_KEEP_DAYS : 30; // HD_KEEP_DAYS: only the tests change it
 const FOLDER = (process.env.HD_CLOUDINARY_FOLDER || 'quick-invite/hd').replace(/^\/+|\/+$/g, '');
@@ -21,6 +22,16 @@ function creds() {
   return m ? { key: m[1], secret: m[2], cloud: m[3] } : null;
 }
 export const cloudReady = () => !!creds();
+
+/** A one-time signed upload for a customer's song: the browser sends the file straight to Cloudinary (not through
+ *  Vercel, which limits request size). Only this exact id can be uploaded with it. */
+export function signUpload(publicId) {
+  const c = creds(); if (!c) throw new Error('CLOUDINARY_URL is not set in Vercel.');
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signature = createHash('sha1').update(`public_id=${publicId}&timestamp=${timestamp}${c.secret}`).digest('hex');
+  return { url: `${process.env.CLOUDINARY_API_BASE || 'https://api.cloudinary.com'}/v1_1/${c.cloud}/video/upload`, api_key: c.key, timestamp, public_id: publicId, signature };
+}
+export const songId = (orderId) => `${FOLDER}/${orderId}-m-${randomBytes(8).toString('hex')}`;
 
 async function api(path, { method = 'GET', timeout = 20000 } = {}) {
   const c = creds(); if (!c) throw new Error('CLOUDINARY_URL is not set in Vercel.');
@@ -94,7 +105,11 @@ export async function cleanup({ force = false } = {}) {
       WHERE source = 'playground' AND status = 'COMPLETED' AND video_url IS NOT NULL AND video_deleted_at IS NULL) x WHERE n > 1`))
     { const id = publicId(r.video_url); if (id) del.playground.push(id); }
   // leftovers: files no order points to, a day old or more
-  const linked = new Set((await q(`SELECT video_url FROM hd_jobs WHERE video_url IS NOT NULL AND video_deleted_at IS NULL`)).map((r) => publicId(r.video_url)).filter(Boolean));
+  const linked = new Set([
+    ...(await q(`SELECT video_url FROM hd_jobs WHERE video_url IS NOT NULL AND video_deleted_at IS NULL`)).map((r) => publicId(r.video_url)),
+    // a customer's song is needed until the video is made
+    ...(await q(`SELECT music_url FROM hd_jobs WHERE music_url IS NOT NULL AND status IN ('PENDING', 'PROCESSING')`)).map((r) => publicId(r.music_url)),
+  ].filter(Boolean));
   for (const v of await listVideos()) if (!linked.has(v.id) && Date.now() - new Date(v.created_at).getTime() > 86400_000) del.leftover.push(v.id);
   await deleteVideos(del.customer, 'kept 30 days'); await deleteVideos(del.playground, 'a newer render replaced it'); await deleteVideos(del.leftover, 'not linked to an order');
   return { customer: del.customer.length, playground: del.playground.length, leftover: del.leftover.length };

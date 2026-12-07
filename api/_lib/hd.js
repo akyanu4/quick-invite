@@ -76,7 +76,10 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS hd_workers (id TEXT PRIMARY KEY, seen_at TIMESTAMPTZ NOT NULL DEFAULT now(), info JSONB)`,
   // payments (pay first, then it is made). Orders from before payments count as paid; new orders set it themselves.
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS pay_status TEXT NOT NULL DEFAULT 'paid'`,
-  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS video_deleted_at TIMESTAMPTZ`, // the MP4 was removed from Cloudinary (storage rules)
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS video_deleted_at TIMESTAMPTZ`,
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS waiting_audio BOOLEAN NOT NULL DEFAULT false`, // the customer's song is still uploading
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS audio_id TEXT`, // where the song may be uploaded (Cloudinary id)
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS music_url TEXT`, // the MP4 was removed from Cloudinary (storage rules)
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS video_deleted_why TEXT`,
   `CREATE TABLE IF NOT EXISTS studio_settings (key TEXT PRIMARY KEY, value TEXT)`, // unpaid | submitted | paid | rejected
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS price INTEGER NOT NULL DEFAULT 0`,
@@ -191,7 +194,9 @@ export function checkManifest(m) {
     pages,
     mode: m.mode === 'reveal' ? 'reveal' : 'story',
     pace: Math.min(1.6, Math.max(0.6, +m.pace || 1)),
-    music: m.music === 'none' ? 'none' : 'pad',
+    // built-in track, none, or the customer's own song ('file': uploaded after the order; its link is added by the server)
+    music: ['none', 'pad', 'piano', 'festive', 'ambient', 'file'].includes(m.music) ? m.music : 'pad',
+    ...(m.music === 'file' ? { musicStart: Math.min(3600, Math.max(0, +m.musicStart || 0)), musicVol: Math.min(1, Math.max(0.1, +m.musicVol || 1)) } : {}),
     endCard: shopCardOf(m.endCard), // the shop card at the end (on unless turned off)
   };
 }

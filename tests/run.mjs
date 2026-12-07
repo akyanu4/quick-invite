@@ -377,7 +377,7 @@ try {
     const sr2 = await storageFlow(root, port + 11, manifest);
     const sbad = sr2.filter((r) => r.startsWith('FAIL'));
     sbad.forEach((r) => fail(r.slice(5)));
-    if (!sbad.length) ok(`${sr2.length} storage checks: usage, list by kind, newest Playground render kept, re-make deletes, 30-day and leftover clean-up, other files never touched`);
+    if (!sbad.length) ok(`${sr2.length} storage checks: usage, list by kind, newest Playground render kept, re-make deletes, 30-day and leftover clean-up, other files never touched, customer songs`);
   }
 } finally {
   await browser.close(); server.kill();

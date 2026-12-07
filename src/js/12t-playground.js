@@ -45,7 +45,7 @@ async function renderPlayground() {
     </details>
     <div class="fx-tags pg-states">${PG_STATES.map(([k, n]) => `<button data-st="${k}" class="${PG.filter === k ? 'on' : ''}">${n} <small>${count(k)}</small></button>`).join('')}</div>
     ${comps.some((c) => !c.has_recipe && c.status !== 'archived') ? `<div class="pg-addrec"><button class="btn ghost sm" id="pg-addrec">${icon('wand', 14)}Add recipes to older compositions</button><span class="muted"> ${comps.filter((c) => !c.has_recipe && c.status !== 'archived').length} without a recipe: generated ones get theirs back from their scenes, so they can be tried with a card and offered to customers.</span></div>` : ''}
-    <div class="pg-list">${list.length ? list.map(pgCard).join('') : `<p class="muted">No ${PG.filter ? PG_STATES.find((s) => s[0] === PG.filter)[1].toLowerCase() : 'compositions'} yet.</p>`}</div>`;
+    <div class="pg-list">${list.length ? pgGroups(list) : `<p class="muted">No ${PG.filter ? PG_STATES.find((s) => s[0] === PG.filter)[1].toLowerCase() : 'compositions'} yet.</p>`}</div>`;
   $$('[data-st]', box).forEach((b) => (b.onclick = () => { PG.filter = b.dataset.st; renderPlayground(); }));
   $('#pg-create').onclick = () => {
     const tid = $('#pg-tpl').value, t = tplById(tid), ev = t.events.includes($('#pg-ev').value) ? $('#pg-ev').value : t.events[0];
@@ -55,6 +55,12 @@ async function renderPlayground() {
     S.hist.reset(projectState()); go('editor');
   };
   for (const card of $$('.pg-card', box)) pgWire(card, comps.find((c) => c.id === card.dataset.id));
+  // a group shows one flavor at a time: its chips switch which composition is shown
+  for (const g of $$('.pg-group', box)) $$('[data-flavor]', g).forEach((b) => (b.onclick = () => {
+    PG.flavor[g.dataset.group] = b.dataset.flavor;
+    $$('[data-flavor]', g).forEach((x) => x.classList.toggle('on', x === b));
+    $$('.pg-card', g).forEach((c) => (c.hidden = c.dataset.id !== b.dataset.flavor));
+  }));
   $('#pg-addrec')?.addEventListener('click', (e) => pgAddRecipes(e.currentTarget, comps.filter((c) => !c.has_recipe && c.status !== 'archived')));
   genPanel(box);
   pgPoll();
@@ -317,4 +323,24 @@ async function pgAddRecipes(btn, todo) {
   }
   toast(`Recipes added to ${added} composition${added === 1 ? '' : 's'}${skipped ? `; ${skipped} made by hand (or not readable) left as they are` : ''}.`);
   renderPlayground();
+}
+
+// ── grouping: one entry per story (or background design), its flavors inside ──
+// Generated names are "<story or design> · <flavor>[ · short]"; compositions sharing the first part are one group.
+const pgGroupKey = (c) => String(c.name || '').split(' · ')[0].trim() || c.name;
+const pgFlavorName = (c) => String(c.name || '').split(' · ').slice(1).join(' · ') || 'Original';
+function pgGroups(list) {
+  PG.flavor ||= {};
+  const groups = new Map();
+  for (const c of list) { const k = pgGroupKey(c); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
+  return [...groups].map(([k, items]) => {
+    if (items.length === 1) return pgCard(items[0]);
+    const pick = items.some((c) => c.id === PG.flavor[k]) ? PG.flavor[k] : items[0].id;
+    return `<div class="pg-group" data-group="${esc(k)}">
+      <div class="pg-ghead"><div class="pg-gthumbs">${items.slice(0, 5).map((c) => (c.thumb ? `<img alt="" src="${esc(c.thumb)}">` : '<span></span>')).join('')}</div>
+        <div><b>${esc(k)}</b> <span class="muted">· ${items.length} flavors${items.some((c) => c.has_recipe) ? '' : ''}</span>
+        <div class="fx-tags pg-flavors">${items.map((c) => `<button data-flavor="${esc(c.id)}" class="${c.id === pick ? 'on' : ''}">${esc(pgFlavorName(c))}${c.status === 'published' ? ' ✓' : ''}</button>`).join('')}</div></div></div>
+      ${items.map((c) => pgCard(c).replace('<div class="pg-card"', `<div class="pg-card"${c.id === pick ? '' : ' hidden'}`)).join('')}
+    </div>`;
+  }).join('');
 }

@@ -9,7 +9,7 @@ function hdOrders() { try { return JSON.parse(localStorage.getItem(HD.key) || '[
 function hdSave(list) { try { localStorage.setItem(HD.key, JSON.stringify(list.slice(0, 12))); } catch {} }
 
 function hdManifest() {
-  return { pages: S.pages.map(clean), mode: S.pages.length > 1 ? 'story' : V.mode, pace: V.pace, music: V.music === 'none' ? 'none' : 'pad', endCard: V.endCard !== false ? shopCard() : false };
+  return { pages: S.pages.map(clean), mode: S.pages.length > 1 ? 'story' : V.mode, pace: V.pace, music: V.music === 'upload' && V.musicFile ? 'file' : V.music === 'upload' ? 'pad' : V.music, ...(V.music === 'upload' && V.musicFile ? { musicStart: V.musicStart, musicVol: V.musicVol } : {}), endCard: V.endCard !== false ? shopCard() : false };
 }
 
 /** Wires the HD part of the Video window. Called each time the window opens. */
@@ -42,7 +42,7 @@ function hdForm(box) {
   }
   const me = (() => { try { return JSON.parse(localStorage.getItem('quickinvite.hd.me') || '{}'); } catch { return {}; } })();
   box.innerHTML = `<div class="hd-form">
-    <p class="note" style="margin-top:12px">${icon('crown', 16)} <b>HD video</b>: a sharp MP4 made on our studio computer, the same as the preview. It usually takes a few minutes. You can close this page and come back here to download it.${V.music === 'upload' ? '<br><b>Note:</b> HD videos use the built-in music for now.' : ''}</p>
+    <p class="note" style="margin-top:12px">${icon('crown', 16)} <b>HD video</b>: a sharp MP4 made on our studio computer, the same as the preview. It usually takes a few minutes. You can close this page and come back here to download it.${V.music === 'upload' && V.musicFile ? '<br>Your song is sent with the order and used in the HD video.' : ''}</p>
     <label class="field"><span>Your name</span><input type="text" id="hd-name" maxlength="60" autocomplete="name" value="${esc(me.name || '')}"></label>
     <label class="field"><span>Mobile number</span><input type="text" id="hd-phone" inputmode="tel" maxlength="20" autocomplete="tel" placeholder="+91 98765 43210" value="${esc(me.phone || '')}"></label>
     <button class="btn primary block" id="hd-send">${icon('video', 18)}Send for HD video</button>
@@ -67,6 +67,7 @@ async function hdSend(box) {
     const title = named ? named.text.replace(/\s*\n\s*/g, ' ').trim() : sceneTitle(S.pages[0]);
     list.unshift({ id: j.id, token: j.token, title, at: Date.now(), status: 'PENDING', price: j.price, pay_status: j.pay_status || 'paid' });
     hdSave(list);
+    if (j.song && !j.duplicate) await hdSendSong(j);
     box.innerHTML = '';
     toast(j.duplicate ? 'This video was already ordered. Showing it below.' : j.pay_status === 'unpaid' ? `Order placed. Pay ₹${j.price} below and your video is made right after.` : 'Sent. Your HD video is in the queue.');
     hdRenderList(); hdPoll(true);
@@ -183,4 +184,21 @@ async function hdPoll(now = false) {
     hdRenderList();
   }
   HD.timer = setTimeout(() => hdPoll(), now ? 1500 : 8000);
+}
+
+/** The customer's own song goes with the order: signed by the server, sent straight to Cloudinary, then confirmed.
+ *  If it can't be sent, the order is made with the built-in music (and the customer is told). */
+async function hdSendSong(order) {
+  const call = async (op, body) => { const r = await fetch('/api/hd-pay?op=' + op, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: order.id, t: order.token, ...body }) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'failed'); return j; };
+  const b = $('#hd-send'); if (b) b.textContent = 'Sending your song…';
+  try {
+    const sg = await call('song-sign');
+    const f = new FormData(); f.set('file', V.musicFile); f.set('api_key', sg.api_key); f.set('timestamp', String(sg.timestamp)); f.set('public_id', sg.public_id); f.set('signature', sg.signature);
+    const up = await fetch(sg.url, { method: 'POST', body: f }); const uj = await up.json().catch(() => ({}));
+    if (!up.ok || !uj.secure_url) throw new Error(uj.error?.message || 'upload failed');
+    await call('song-done', { url: uj.secure_url });
+  } catch {
+    try { await call('song-skip'); } catch {}
+    toast('Your song could not be sent, so the HD video uses the built-in music.', 'bad');
+  }
 }

@@ -32,8 +32,9 @@ async function renderLoad(manifest) {
   const pages = manifest.pages.map((p) => ({ ...p, media: p.media || {}, assets: p.assets || {} }));
   for (const p of pages) if (!TEMPLATES.some((t) => t.id === p.template)) throw new Error(`Unknown template: ${p.template}`);
   RENDER.fps = clamp(+manifest.fps || 30, 1, 60);
-  RENDER.music = ['pad', 'none', 'file'].includes(manifest.music) ? manifest.music : 'pad';
+  RENDER.music = manifest.music === 'none' || manifest.music === 'file' || MUSIC[manifest.music] ? manifest.music : 'pad';
   RENDER.musicUrl = typeof manifest.musicUrl === 'string' ? manifest.musicUrl : '';
+  RENDER.musicOpts = { start: +manifest.musicStart || 0, vol: +manifest.musicVol || 1 };
 
   const fontFailures = await loadLocalFonts();
   await loadFonts();
@@ -182,11 +183,12 @@ async function renderAudio() {
   const rate = 48000, len = Math.ceil((RENDER.total + 0.2) * rate);
   const octx = new OfflineAudioContext(2, len, rate);
   let buffer = null;
-  if (RENDER.music === 'file') {
-    if (!RENDER.musicUrl) return null;
-    buffer = await octx.decodeAudioData(await (await fetch(RENDER.musicUrl)).arrayBuffer());
+  let kind = RENDER.music;
+  if (kind === 'file') { // the customer's own song; if it never arrived, the built-in music instead of silence
+    if (RENDER.musicUrl) buffer = await octx.decodeAudioData(await (await fetch(RENDER.musicUrl)).arrayBuffer());
+    else kind = 'pad';
   }
-  startMusic(octx, octx.destination, RENDER.music === 'file' ? 'upload' : 'pad', buffer, RENDER.total);
+  startMusic(octx, octx.destination, kind === 'file' ? 'upload' : kind, buffer, RENDER.total, RENDER.musicOpts);
   return wavBase64(await octx.startRendering());
 }
 

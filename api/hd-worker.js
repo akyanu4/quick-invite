@@ -40,7 +40,7 @@ export async function POST(request) {
       const job = await one(
         `UPDATE hd_jobs SET status = 'PROCESSING', worker_id = $1, attempts = attempts + 1, progress = 0,
            heartbeat_at = now(), started_at = now(), error = NULL
-         WHERE id = (SELECT id FROM hd_jobs WHERE status = 'PENDING' AND pay_status = 'paid' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+         WHERE id = (SELECT id FROM hd_jobs WHERE status = 'PENDING' AND pay_status = 'paid' AND (NOT waiting_audio OR created_at < now() - interval '30 minutes') ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
          RETURNING id, manifest, attempts`, [worker]);
       return json({ job: job ? { id: job.id, manifest: typeof job.manifest === 'string' ? JSON.parse(job.manifest) : job.manifest, attempt: job.attempts } : null });
     }

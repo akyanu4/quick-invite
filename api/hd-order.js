@@ -3,6 +3,7 @@
 // The token is shown only once; /api/hd-status needs it, so only the person who ordered can see the video link.
 
 import { HttpError, LIMITS, checkManifest, clientIp, currentShop, fail, json, normName, normPhone, one, payConfig, q, randomId, readJson, sha256 } from './_lib/hd.js';
+import { cloudReady } from './_lib/cloud.js';
 import { randomBytes } from 'node:crypto';
 
 export async function POST(request) {
@@ -33,12 +34,13 @@ export async function POST(request) {
     const price = !pay.on ? 0 : shop && shop.status === 'approved' ? pay.prices.shop : pay.prices.customer;
     // an approved shop's own end card goes on its videos (unless the video turned the card off)
     if (shop && shop.status === 'approved' && shop.card && manifest.endCard !== false) manifest.endCard = shop.card;
+    if (manifest.music === 'file' && !cloudReady()) { manifest.music = 'pad'; delete manifest.musicStart; delete manifest.musicVol; } // nowhere to keep the song
     const id = randomId('hd'), token = randomBytes(18).toString('base64url');
     await q(
-      `INSERT INTO hd_jobs (id, token_hash, name, phone, manifest, manifest_hash, ip, price, pay_status, shop_id, paid_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CASE WHEN $9 = 'paid' THEN now() END)`,
-      [id, sha256(token), name, phone, JSON.stringify(manifest), mhash, ip, price, price > 0 ? 'unpaid' : 'paid', shop?.id || null]);
-    return json({ id, token, status: 'PENDING', price, pay_status: price > 0 ? 'unpaid' : 'paid' }, 201);
+      `INSERT INTO hd_jobs (id, token_hash, name, phone, manifest, manifest_hash, ip, price, pay_status, shop_id, paid_at, waiting_audio)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CASE WHEN $9 = 'paid' THEN now() END, $11)`,
+      [id, sha256(token), name, phone, JSON.stringify(manifest), mhash, ip, price, price > 0 ? 'unpaid' : 'paid', shop?.id || null, manifest.music === 'file']);
+    return json({ id, token, status: 'PENDING', price, pay_status: price > 0 ? 'unpaid' : 'paid', song: manifest.music === 'file' }, 201);
   } catch (e) {
     return fail(e);
   }
