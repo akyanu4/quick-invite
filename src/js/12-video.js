@@ -74,7 +74,7 @@ function buildProjectPlan(pages, mode, pace) {
     sc.name = `Page ${i + 1}`; sc.page = pg;
     sc.final = i === pages.length - 1;
     // a set length is kept, but a page never ends before its words were on screen long enough to read
-    if (pg.dur) sc.dur = Math.max(pg.dur, sc.lastIn + sc.read + FADE_OUT);
+    if (pg.dur) sc.dur = Math.max(pg.dur, sc.lastIn + sc.read + FADE_OUT + transitionDur(sc.sub, sc.final)); // a scene's own transition adds its time
     else if (!sc.final) sc.dur = Math.min(sc.dur, 14 + transitionDur(sc.sub, sc.final));
     scenes.push(sc);
   });

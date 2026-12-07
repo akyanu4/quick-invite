@@ -241,6 +241,19 @@ try {
         for (const rcp of QI.genRecipes(parts, 3, 1)) { const g = await QI.genBuild(rcp, 'wedding'); if (!g.rejected) { made++; const v = QI.validateScene(g.page).issues.filter((i) => i.sev === 'critical' && !/font/i.test(i.msg)); if (v.length) bad.push('generator saved a page with: ' + v[0].msg); } }
         if (!made) bad.push(`generator: no ${look} composition passed`);
       }
+      // cinematic stories: several scenes, each with a transition, and every scene keeps its reading time
+      await QI.STORIES.ready;
+      const sp = QI.genStoryParts('traditional', 'wedding'), sr = QI.genStoryRecipes(sp, 2, 1);
+      if (JSON.stringify(sr) !== JSON.stringify(QI.genStoryRecipes(sp, 2, 1))) bad.push('story generator: recipes not repeatable');
+      let sMade = 0;
+      for (const rcp of sr) {
+        const g = await QI.genStoryBuild(rcp, true); if (g.rejected) continue; sMade++;
+        if (g.pages.length < 4) bad.push('story generator: too few scenes');
+        if (!g.pages.slice(0, -1).every((p) => QI.TRANSITIONS[p.transition?.id])) bad.push('story generator: a scene has no transition');
+        const late = QI.checkPlan(QI.buildProjectPlan(g.pages, 'story', 1)).scenes.flatMap((x) => x.warn).filter((m) => /reading time/.test(m));
+        if (late.length) bad.push('story generator: a scene lacks reading time');
+      }
+      if (!sMade) bad.push('story generator: no story passed');
       return { bad, n: [Object.keys(QI.PARTICLE_KINDS).length, Object.keys(QI.ATMOS).length, Object.keys(QI.CAMERA_PRESETS).length, tr, pr] };
     });
     r.bad.forEach((b) => fail(b)); errs.forEach((e) => fail('page error: ' + e));

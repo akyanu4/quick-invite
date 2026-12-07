@@ -77,3 +77,16 @@ composition rendered by the desktop worker and checked visually (acceptance 12�
   looks and occasions, all passing after the pale-metal rule; `npm test` section 7 checks the generator.
 - Found and fixed: the first version let silver/crystal lettering onto light cards (readable but washed out),
   rotated colour variants instead of designs, and scored down every composition when web fonts were still loading.
+
+### Cinematic story generator (2026-12-06)
+- Playground → Generate → Make: Cinematic stories. A story's scene sequence and painted video footage (59 sequences:
+  57 animated stories + films) gets one treatment across its scenes: typography set, particle family, light, a camera
+  move per scene (push-in, drift, dolly, parallax, rise, zoom, focus pull) and transitions between scenes. Short
+  (Bismillah, invitation, couple, first event, closing; about 55–60 s) or full.
+- Possible stories: about 8.4 million for Nikah, mixed looks.
+- Checks: layout per scene, reading time per scene, readability over the moving picture (rendered-pixel check).
+- Results: 9 test stories (3 per look) built and checked in 2–6 s each; 6 Nikah stories generated in the real
+  Playground in 36 s (1 rejected: a title unreadable over its footage). Rendered MP4 of a generated story:
+  1080×1920 H.264, 56.3 s, 5 scenes all scoring 100, video check passed, no warnings.
+- Found and fixed: scenes with a fixed footage length lost reading time to their transition (now the transition adds
+  its time; stories without transitions unchanged); the generator read the reading-time warnings from the wrong field.

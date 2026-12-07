@@ -8,7 +8,7 @@
 // compositions. No paid AI.
 
 const GEN_EVENTS = ['wedding', 'nikah', 'walima', 'engagement', 'mehndi', 'reception'];
-const GEN = { look: '', ev: 'wedding', n: 12, seed: 1, result: '' }; // the generator's choices survive the page redraw
+const GEN = { kind: 'story', len: 'short', look: '', ev: 'wedding', n: 12, seed: 1, result: '' }; // the generator's choices survive the page redraw
 
 /** The parts the generator can use for a look and occasion. */
 function genParts(look, event) {
@@ -90,8 +90,8 @@ async function genBuild(r, event) {
   const warns = real.filter((i) => i.sev === 'warn');
   if (warns.length > 2) return { rejected: `${warns.length} layout warnings, e.g. ${warns[0].msg}` };
   const plan = buildProjectPlan([s], 'reveal', 1), chk = checkPlan(plan);
-  const late = chk.scenes[0]?.issues?.find((i) => /reading time/i.test(i.msg));
-  if (late) return { rejected: late.msg };
+  const late = (chk.scenes[0]?.warn || []).find((m) => /reading time/i.test(m));
+  if (late) return { rejected: late };
   // the rendered-pixel check (as before an HD render): words readable over the real picture, particles and materials included
   await loadSceneImages(s);
   const ins = await inspectAndFix(() => buildProjectPlan([s], 'reveal', 1));
@@ -116,6 +116,8 @@ function genPanel(box) {
   const det = h(`<details class="pg-new pg-gen" open><summary><b>${icon('wand', 16)} Generate compositions automatically</b></summary>
     <p class="muted">The engine combines backgrounds, typography, entrances, particles, light, camera moves and transitions that suit the look you choose, checks each one like a customer design, and saves the good ones as drafts. Same choices, same results.</p>
     <div class="pg-form">
+      <label class="field"><span>Make</span><select id="gen-kind"><option value="story">Cinematic stories (several scenes)</option><option value="card">Single cards</option></select></label>
+      <label class="field" id="gen-len-f"><span>Story length</span><select id="gen-len"><option value="short">Short: 5 key scenes (about 55 s)</option><option value="full">Full story (all scenes)</option></select></label>
       <label class="field"><span>Look</span><select id="gen-look"><option value="">Mixed</option>${LOOKS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
       <label class="field"><span>Occasion</span><select id="gen-ev">${GEN_EVENTS.map((e) => `<option value="${e}">${esc(EVENTS.find((x) => x.id === e)?.label || e)}</option>`).join('')}</select></label>
       <label class="field"><span>How many</span><select id="gen-n"><option>6</option><option selected>12</option><option>24</option></select></label>
@@ -126,23 +128,45 @@ function genPanel(box) {
   box.prepend(det);
   const count = () => {
     const look = $('#gen-look').value, ev = $('#gen-ev').value;
+    $('#gen-len-f').hidden = $('#gen-kind').value !== 'story';
+    if ($('#gen-kind').value === 'story') {
+      const ps = (look ? [look] : LOOKS.map((l) => l[0])).map((k) => genStoryParts(k, ev)), n = ps.reduce((a, p) => a + p.stories.length, 0);
+      $('#gen-count').textContent = `Possible stories for this choice: ${ps.reduce((a, p) => a + genStoryCount(p), 0).toLocaleString()} (${n} story sequences with painted video scenes, each with its own typography, particles, light, camera moves and transitions).`;
+      return;
+    }
     const parts = look ? genParts(look, ev) : null;
     const all = look ? genCount(parts) : LOOKS.reduce((a, [k]) => a + genCount(genParts(k, ev)), 0);
     const p = parts || genParts('', ev);
     $('#gen-count').textContent = `Possible combinations for this choice: ${all.toLocaleString()} (${p.bgs.length} backgrounds, ${p.treatments.length} typography sets, ${p.styles.length} entrance styles, ${p.particles.length} particle kinds, ${p.cameras.length} camera moves, ${p.transitions.length} transitions).`;
   };
+  $('#gen-kind').value = GEN.kind; $('#gen-len').value = GEN.len;
   $('#gen-look').value = GEN.look; $('#gen-ev').value = GEN.ev; $('#gen-n').value = String(GEN.n); $('#gen-seed').value = GEN.seed;
   if (GEN.result) $('#gen-out').innerHTML = GEN.result;
-  $('#gen-look').onchange = count; $('#gen-ev').onchange = count; count();
+  $('#gen-look').onchange = count; $('#gen-ev').onchange = count; $('#gen-kind').onchange = count; count();
   $('#gen-go').onclick = async (e) => {
     const btn = e.currentTarget, look = $('#gen-look').value, ev = $('#gen-ev').value, n = +$('#gen-n').value, seed = +$('#gen-seed').value || 1;
-    Object.assign(GEN, { look, ev, n, seed: seed + 1, result: '' }); // next time: the next batch, so Generate again makes new ones
+    const kind = $('#gen-kind').value, len = $('#gen-len').value;
+    Object.assign(GEN, { kind, len, look, ev, n, seed: seed + 1, result: '' }); // next time: the next batch, so Generate again makes new ones
     const out = $('#gen-out'); btn.disabled = true;
     const looks = look ? [look] : LOOKS.map((l) => l[0]);
     let made = 0; const rejected = [];
     try {
       out.innerHTML = '<p class="muted">Loading fonts…</p>'; await loadFonts().catch(() => {});
-      for (const [li, lk] of looks.entries()) {
+      if (kind === 'story') {
+        const want = Math.min(n, 12);
+        const per = looks.map((lk) => ({ lk, recipes: genStoryRecipes(genStoryParts(lk, ev), want * 2, seed) }));
+        for (let i = 0; made < want && per.some((p) => p.recipes.length); i++) {
+          const p = per[i % per.length], r = p.recipes.shift(); if (!r) continue;
+          out.innerHTML = `<p class="muted">Building and checking story ${made + rejected.length + 1} (each scene is checked over its moving picture)… ${made} saved, ${rejected.length} rejected</p>`;
+          await new Promise((res) => setTimeout(res, 0));
+          const g = await genStoryBuild(r, len === 'short');
+          if (g.rejected) { rejected.push(`${r.name}: ${g.rejected}`); continue; }
+          let thumb = null; try { thumb = renderToCanvas(g.pages[Math.min(2, g.pages.length - 1)], 200).toDataURL('image/jpeg', 0.7); } catch {}
+          await pgCall('/api/admin?op=comp-save', { name: g.name, description: g.description, thumb, doc: { pages: g.pages.map(clean), mode: 'story' } });
+          made++;
+        }
+      }
+      for (const [li, lk] of (kind === 'story' ? [] : looks).entries()) {
         const parts = genParts(lk, ev); if (!parts.bgs.length) { rejected.push(`${lookName(lk)}: no ${lk} design for this occasion`); continue; }
         const want = Math.ceil(n / looks.length) + (li === 0 ? n - Math.ceil(n / looks.length) * looks.length : 0);
         const recipes = genRecipes(parts, Math.max(1, want) * 3, seed + li * 101); // extra recipes: some are rejected
@@ -158,10 +182,87 @@ function genPanel(box) {
           made++; got++;
         }
       }
-      toast(`${made} compositions made and saved as drafts.`);
+      toast(`${made} ${kind === 'story' ? 'stories' : 'compositions'} made and saved as drafts.`);
       GEN.result = `<p><b>${made} saved as drafts.</b> ${rejected.length ? `${rejected.length} rejected by the checks:` : ''}</p>${rejected.length ? `<details><summary>Why they were rejected</summary><ul class="pg-rej">${rejected.slice(0, 40).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}<p class="note">Batch ${seed} done; Generate again makes batch ${seed + 1}.</p>`;
       PG.filter = 'draft'; await renderPlayground();
     } catch (err) { toast(err.message, 'bad'); out.innerHTML = ''; }
     finally { btn.disabled = false; }
   };
+}
+
+// ── cinematic stories ──
+// A story's scene sequence and painted video footage (Bismillah, invitation, couple, groom, bride, events, save the
+// date, dua, closing), given one cinematic treatment across all its scenes: a typography set, a particle family,
+// light, a camera move per scene and transitions between scenes. The whole story is checked (reading time per scene,
+// layout, words readable over the moving picture) before it is saved.
+const STORY_CAMS = ['push_in', 'drift', 'dolly_in', 'parallax', 'rise', 'zoom_in', 'focus_pull'];
+const SHORT_SCENES = ['bismillah', 'invite', 'couple', 'events', 'closing'];
+
+function genStoryParts(look, event) {
+  const fits = (kind, id) => lookMatch(itemLook({ kind, id }), look);
+  const stories = TEMPLATES.filter((t) => isLive(t) && isStory(t.id) && (!look || templateLook(t) === look) && (!event || !t.events || t.events.includes(event)));
+  return {
+    stories,
+    treatments: Object.keys(TREATMENTS).filter((id) => fits('treatment', id)),
+    particles: Object.keys(PARTICLE_KINDS).filter((id) => fits('particle', id) && !['confetti', 'snow'].includes(id)),
+    atmos: ['vignette', 'glow', 'haze', 'rays', 'dof'],
+    transitions: Object.keys(TRANSITIONS).filter((id) => fits('transition', id) && !['flip3d', 'push'].includes(id)),
+  };
+}
+const genStoryCount = (p) => p.stories.length * (p.treatments.length + 1) * p.particles.length * p.atmos.length * 21 /* camera sequences */ * p.transitions.length * Math.max(1, p.transitions.length - 1);
+
+function genStoryRecipes(parts, n, seed = 1) {
+  const R = rng(seed * 4099 + 29), pick = (l, i, k) => l[(Math.floor(R() * l.length) + i * k) % l.length];
+  const off = Math.floor(R() * Math.max(1, parts.stories.length)), out = [], seen = new Set();
+  for (let i = 0, tries = 0; out.length < n && tries < n * 20 && parts.stories.length; i++, tries++) {
+    const story = parts.stories[(off + i) % parts.stories.length];
+    const t1 = pick(parts.transitions, i, 3); let t2 = pick(parts.transitions, i + 1, 5); if (t2 === t1) t2 = parts.transitions[(parts.transitions.indexOf(t1) + 1) % parts.transitions.length];
+    const c0 = Math.floor(R() * STORY_CAMS.length);
+    const r = {
+      story: story.id, name: story.name,
+      treatment: R() < 0.75 && parts.treatments.length ? pick(parts.treatments, i, 1) : null,
+      particles: [pick(parts.particles, i, 5)], atmos: [pick(parts.atmos, i, 2)],
+      cams: [STORY_CAMS[c0], STORY_CAMS[(c0 + 2) % STORY_CAMS.length], STORY_CAMS[(c0 + 4) % STORY_CAMS.length]],
+      transitions: [t1, t2], intensity: [0.8, 1, 1.15][i % 3],
+    };
+    const key = [r.story, r.treatment, r.particles[0], r.cams[0], t1, t2].join('|');
+    if (seen.has(key)) continue;
+    seen.add(key); out.push(r);
+  }
+  return out;
+}
+
+/** Builds and checks one cinematic story. Returns { pages, name, description, seconds } or { rejected }. */
+async function genStoryBuild(r, short) {
+  let pages = storyPages(r.story);
+  if (short) { const kept = new Set(); pages = pages.filter((p) => { const id = p.story?.id; if (!SHORT_SCENES.includes(id) || kept.has(id)) return false; kept.add(id); return true; }); }
+  if (pages.length < 2) return { rejected: 'too few scenes' };
+  const last = pages.length - 1;
+  pages.forEach((p, i) => {
+    if (r.treatment) applyTreatment(p, r.treatment);
+    p.particles = r.particles.map((kind) => ({ kind, count: Math.round(PARTICLE_KINDS[kind].count * r.intensity * 0.8), opacity: Math.min(1, 0.55 + 0.4 * r.intensity) }));
+    p.atmos = r.atmos.map((kind) => ({ kind, intensity: Math.min(1.2, 0.7 * r.intensity) }));
+    p.camera = { ...(p.camera || {}), preset: { id: r.cams[i % r.cams.length], intensity: 0.7 * r.intensity } };
+    if (i < last) p.transition = { id: r.transitions[i % r.transitions.length], dur: 1.1 }; else delete p.transition;
+  });
+  // layout per scene (font loading aside), then reading time for the whole story
+  for (const p of pages) {
+    const crit = validateScene(p).issues.find((x) => x.sev === 'critical' && !/font/i.test(x.msg));
+    if (crit) return { rejected: `${p.name}: ${crit.msg}` };
+  }
+  const build = () => buildProjectPlan(pages, 'story', 1);
+  const late = checkPlan(build()).scenes.flatMap((s) => (s.warn || []).filter((m) => /reading time/i.test(m)).map((m) => `${s.name}: ${m}`))[0];
+  if (late) return { rejected: late };
+  // words readable over the real moving picture, materials and particles drawn (the check used before HD videos)
+  await Promise.all(pages.flatMap((p) => [loadSceneImages(p), prepareMedia(p)]));
+  const ins = await inspectAndFix(build);
+  const bad = ins.seen.find((x) => x.level === 'critical');
+  if (bad) return { rejected: /^Page \d/.test(bad.msg || '') ? bad.msg : `${bad.page || bad.name || 'a scene'}: ${bad.msg}` };
+  const treat = r.treatment && pages.some((p) => p.elements.some((e) => e.type === 'text' && e.material)) ? r.treatment : null;
+  const nm = (o, id) => o[id]?.name || id, seconds = build().total;
+  const name = `${r.name} · ${treat ? nm(TREATMENTS, treat) : nm(PARTICLE_KINDS, r.particles[0])}${short ? ' · short' : ''}`;
+  const description = [`Story: ${r.name}, ${pages.length} scenes, ${Math.round(seconds)} s`, treat ? `Typography: ${nm(TREATMENTS, treat)}` : r.treatment ? `Typography: the story's own (${nm(TREATMENTS, r.treatment)} was too faint here)` : `Typography: the story's own`,
+    `Particles: ${r.particles.map((k) => nm(PARTICLE_KINDS, k)).join(' + ')}`, `Light: ${r.atmos.map((k) => nm(ATMOS, k)).join(', ')}`, `Camera: ${r.cams.map((k) => nm(CAMERA_PRESETS, k)).join(' → ')}`,
+    `Transitions: ${r.transitions.map((k) => nm(TRANSITIONS, k)).join(' / ')}`, `Checked: reading time, layout and readability over the moving picture${ins.fixed.length ? ' (automatic fixes applied)' : ''}`].join(' · ');
+  return { pages, name, description, seconds };
 }
