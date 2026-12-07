@@ -154,3 +154,16 @@ composition rendered by the desktop worker and checked visually (acceptance 12�
 - Measured on 16 scene changes (8 generated looks × 3-event cards): difference between the last transition frame and
   the next scene's first frame, against ordinary consecutive frames. Before: 16 of 16 jumped (≈3.4 vs 0.5). After: 0
   (≈0.0–0.2).
+
+## Storage management (Cloudinary) (2026-12-07)
+- `api/_lib/cloud.js`: usage, list (HD folder only), delete (studio-made files only), and the clean-up (rules in D17);
+  runs at most every 6 h, from the admin page and after each finished video; "Run the clean-up now" forces it.
+- Admin → Storage tab: plan usage bar, every HD video with what it belongs to (customer, Playground newest/older,
+  not linked, not made by the studio), size, kept-until date, open, select and delete (with a warning for customer
+  videos), "select older Playground renders", run the clean-up now. "Make again" warns that the old video is deleted.
+- Customers: the order page says until when the video is kept, and that it was removed after 30 days.
+- DB: `hd_jobs.video_deleted_at`, `video_deleted_why`; `studio_settings` (last clean-up).
+- Tests: section 12 (15 checks) against a stand-in Cloudinary: usage, kinds, newest render kept, re-make deletes,
+  30-day and leftover clean-up, other files never deleted (refused when asked), customer sees kept-until and removed,
+  admin only.
+- Needs: `CLOUDINARY_URL` in Vercel (same value as the PC's .env). Without it the Storage tab says how to connect.

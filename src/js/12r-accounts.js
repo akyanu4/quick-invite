@@ -92,7 +92,7 @@ async function renderAdmin() {
   // the PC asks for work every few minutes while idle (every 15 by default): quiet for longer with videos waiting = a problem
   const quiet = d.waiting?.n > 0 && seen > 20;
   const pend = d.shops.filter((s) => s.status === 'pending').length;
-  const tabs = [['payments', `Payments to check (${d.payments.length})`], ['orders', 'HD orders'], ['shops', `Shops${pend ? ` (${pend} new)` : ''}`], ['promos', 'Promo codes']];
+  const tabs = [['payments', `Payments to check (${d.payments.length})`], ['orders', 'HD orders'], ['shops', `Shops${pend ? ` (${pend} new)` : ''}`], ['promos', 'Promo codes'], ['storage', 'Storage']];
   box.innerHTML = `<div class="adm-head"><div class="adm-stat"><b>₹${d.money.month}</b><span>paid in the last 30 days (${d.money.month_n} video${d.money.month_n === 1 ? '' : 's'})</span></div>
     <div class="adm-stat"><b class="${seen < 20 ? 'ok' : 'bad'}">${seen < 20 ? 'On' : 'Off'}</b><span>rendering PC${d.worker_seen ? ', last seen ' + when(d.worker_seen) : ''}</span></div>
     <a class="btn primary sm" href="#playground">Effects Playground</a><button class="btn ghost sm" id="adm-out">Sign out</button></div>
@@ -115,7 +115,7 @@ async function renderAdmin() {
       <td>${when(o.created_at)}</td><td>${esc(o.name)}<br><small class="muted">${o.source === 'playground' ? 'Effects Playground' : esc(o.phone) + (o.shop_id ? ' · shop' : '')}</small></td><td>₹${o.price}</td><td>${payTxt(o)}${o.utr ? `<br><small class="mono">${esc(o.utr)}</small>` : ''}</td>
       <td>${stTxt(o)}${o.made_in ? `<br><small class="muted">made in ${o.made_in >= 60 ? Math.floor(o.made_in / 60) + ' min ' : ''}${o.made_in % 60} s${o.attempts > 1 ? ` · ${o.attempts} attempts` : ''}</small>` : ''}${o.error ? `<br><small class="muted">${esc(o.error)}</small>` : ''}</td>
       <td>${o.video_url ? `<a href="${esc(o.video_url)}" target="_blank" rel="noopener">Open</a> ` : ''}${['COMPLETED', 'FAILED'].includes(o.status) ? `<button class="btn ghost sm" data-remake="${esc(o.id)}">Make again</button>` : ''}${o.status === 'PENDING' ? `<button class="btn ghost sm" data-cancel="${esc(o.id)}">Cancel</button>` : ''}${o.pay_status === 'unpaid' && o.status === 'PENDING' ? `<button class="btn ghost sm" data-free="${esc(o.id)}">Mark paid</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
-    $$('[data-remake]', body).forEach((b) => (b.onclick = () => act('order', { id: b.dataset.remake, action: 'remake' }, 'Back in the queue.')));
+    $$('[data-remake]', body).forEach((b) => (b.onclick = () => confirm('Make this video again? The current video (if any) is deleted from storage and a new one is made.') && act('order', { id: b.dataset.remake, action: 'remake' }, 'Back in the queue.')));
     $$('[data-cancel]', body).forEach((b) => (b.onclick = () => confirm('Cancel this order? It will not be made.') && act('order', { id: b.dataset.cancel, action: 'cancel' }, 'Cancelled.')));
     $$('[data-free]', body).forEach((b) => (b.onclick = () => confirm('Mark as paid (cash, or free)? The PC makes it next.') && act('payment', { id: b.dataset.free, approve: true }, 'Marked as paid.')));
   } else if (ADM.tab === 'shops') {
@@ -125,6 +125,8 @@ async function renderAdmin() {
       : '<p class="muted">No shops yet. Shops register on the “For shops” page.</p>';
     $$('[data-sok]', body).forEach((b) => (b.onclick = () => act('shop', { id: b.dataset.sok, approve: true }, 'Approved.')));
     $$('[data-sno]', body).forEach((b) => (b.onclick = () => act('shop', { id: b.dataset.sno, approve: false }, 'Done.')));
+  } else if (ADM.tab === 'storage') {
+    admStorage(body, A);
   } else {
     body.innerHTML = `<div class="adm-promo"><input id="pc-code" placeholder="CODE" maxlength="40" style="text-transform:uppercase"><input id="pc-pct" type="number" min="1" max="100" value="100" title="Discount %"><span>% off</span>
       <input id="pc-max" type="number" min="1" placeholder="Uses (any)"><input id="pc-exp" type="date" title="Expires"><input id="pc-note" placeholder="Note" maxlength="120"><button class="btn primary sm" id="pc-add">Save code</button></div>
@@ -134,4 +136,51 @@ async function renderAdmin() {
     $('#pc-add').onclick = () => act('promo', { code: $('#pc-code').value, discount_pct: +$('#pc-pct').value, max_uses: +$('#pc-max').value || null, expires_at: $('#pc-exp').value, note: $('#pc-note').value }, 'Code saved.');
     $$('[data-pa]', body).forEach((b) => (b.onclick = () => act('promo-active', { code: b.dataset.pa, active: b.dataset.on === '1' })));
   }
+}
+
+// ── Storage: the HD videos in Cloudinary ──
+// Usage of the plan, every stored video with what it belongs to, delete chosen ones, and the automatic rules
+// (customer videos 30 days, Playground keeps the newest render per composition, leftovers removed).
+const mb = (b) => (b >= 1e9 ? (b / 1e9).toFixed(2) + ' GB' : (b / 1e6).toFixed(1) + ' MB');
+async function admStorage(body, A) {
+  body.innerHTML = '<p class="muted">Reading your Cloudinary storage…</p>';
+  let d;
+  try { d = await api('/api/admin?op=storage', null, A); } catch (e) { body.innerHTML = `<p class="gate bad">${esc(e.message)}</p>`; return; }
+  if (!d.configured) {
+    body.innerHTML = `<div class="gate"><b>Connect Cloudinary to see and manage storage.</b><p>In Vercel, open the project → Settings → Environment Variables, add <span class="mono">CLOUDINARY_URL</span> with the same value as in the rendering PC's <span class="mono">.env</span> file (it starts with <span class="mono">cloudinary://</span>), then redeploy. Keep it secret: don't paste it anywhere else.</p></div>`;
+    return;
+  }
+  const u = d.usage || {}, kinds = { customer: 'Customer video', playground: 'Playground render', leftover: 'Not linked to any order', other: 'Not made by the studio' };
+  const sel = new Set(), list = d.videos;
+  const cap = u.storageLimit || (u.credits?.limit ? null : null);
+  const bar = u.credits ? `<div class="stor-bar"><i style="width:${Math.min(100, u.credits.pct || 0)}%"></i></div><p><b>${(u.credits.pct || 0).toFixed(1)}%</b> of your plan's monthly credits used (${u.credits.used?.toFixed?.(2) ?? u.credits.used} of ${u.credits.limit}). Storage counts towards them, as do views and downloads.</p>`
+    : u.storage != null ? `<div class="stor-bar"><i style="width:${cap ? Math.min(100, (100 * u.storage) / cap) : 0}%"></i></div><p><b>${mb(u.storage)}</b> stored${cap ? ` of ${mb(cap)}` : ''}.</p>` : '';
+  const draw = () => {
+    const chosen = list.filter((v) => sel.has(v.id)), free = chosen.reduce((t, v) => t + v.bytes, 0);
+    body.innerHTML = `<div class="stor-head">${u.error ? `<p class="gate bad">Usage could not be read: ${esc(u.error)}</p>` : bar}
+        <p>HD videos: <b>${list.length}</b> files, <b>${mb(d.total)}</b>${u.storage != null ? ` (your whole Cloudinary account stores ${mb(u.storage)})` : ''}.</p>
+        <p class="note">Automatic rules: customer videos are kept ${d.keep_days} days after they are made, then deleted (customers see the date on their order); a composition keeps only its newest Playground render; re-making an order deletes its earlier video; files no order points to are deleted after a day. Last run: ${d.last_cleanup ? when(d.last_cleanup) : 'not yet'}.</p>
+        <div class="adm-btns"><button class="btn ghost sm" id="st-run">Run the clean-up now</button>
+        <button class="btn primary sm" id="st-del" ${chosen.length ? '' : 'disabled'}>Delete ${chosen.length || ''} selected${chosen.length ? ` (${mb(free)})` : ''}</button>
+        <button class="btn ghost sm" id="st-old">Select Playground renders that aren't the newest</button></div></div>
+      ${list.length ? `<div class="acct-table"><table><thead><tr><th></th><th>Made</th><th>What</th><th>Size</th><th>Kept until</th><th></th></tr></thead><tbody>${list.map((v) => `<tr>
+        <td>${v.deletable ? `<input type="checkbox" data-v="${esc(v.id)}" ${sel.has(v.id) ? 'checked' : ''}>` : ''}</td><td>${when(v.created_at)}</td>
+        <td>${v.order ? esc(v.order.name) : ''}<br><small class="muted">${kinds[v.kind]}${v.kind === 'playground' ? (v.order.newest ? ' · newest' : ' · older render') : ''}${v.seconds ? ` · ${Math.round(v.seconds)} s` : ''}</small></td>
+        <td>${mb(v.bytes)}</td><td>${v.order?.expires ? new Date(v.order.expires).toLocaleDateString() : v.kind === 'leftover' ? 'next clean-up' : v.kind === 'playground' ? (v.order.newest ? 'until a newer render' : 'next clean-up') : '—'}</td>
+        <td><a href="${esc(v.url)}" target="_blank" rel="noopener">Open</a></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No HD videos stored.</p>'}`;
+    $$('[data-v]', body).forEach((c) => (c.onchange = () => { c.checked ? sel.add(c.dataset.v) : sel.delete(c.dataset.v); draw(); }));
+    $('#st-old').onclick = () => { list.filter((v) => v.kind === 'playground' && !v.order.newest).forEach((v) => sel.add(v.id)); draw(); };
+    $('#st-del').onclick = async () => {
+      const cust = chosen.filter((v) => v.kind === 'customer').length;
+      if (!confirm(`Delete ${chosen.length} video${chosen.length === 1 ? '' : 's'} (${mb(free)}) from Cloudinary? This cannot be undone.${cust ? `\n\n${cust} of them ${cust === 1 ? 'is a customer video' : 'are customer videos'}: those customers will no longer be able to download ${cust === 1 ? 'it' : 'them'}.` : ''}`)) return;
+      try { const r = await api('/api/admin?op=storage-delete', { ids: [...sel] }, A); toast(`Deleted ${r.deleted} video${r.deleted === 1 ? '' : 's'}.`); admStorage(body, A); } catch (e) { toast(e.message, 'bad'); }
+    };
+    $('#st-run').onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      try { const r = await api('/api/admin?op=storage-cleanup', {}, A); const n = (r.customer || 0) + (r.playground || 0) + (r.leftover || 0);
+        toast(n ? `Clean-up deleted ${n}: ${r.customer} customer video(s) older than ${d.keep_days} days, ${r.playground} older Playground render(s), ${r.leftover} leftover(s).` : 'Nothing to clean up.'); admStorage(body, A); }
+      catch (err) { toast(err.message, 'bad'); }
+    };
+  };
+  draw();
 }

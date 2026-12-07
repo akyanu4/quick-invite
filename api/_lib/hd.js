@@ -75,7 +75,10 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS hd_jobs_phone_idx ON hd_jobs (phone, created_at)`,
   `CREATE TABLE IF NOT EXISTS hd_workers (id TEXT PRIMARY KEY, seen_at TIMESTAMPTZ NOT NULL DEFAULT now(), info JSONB)`,
   // payments (pay first, then it is made). Orders from before payments count as paid; new orders set it themselves.
-  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS pay_status TEXT NOT NULL DEFAULT 'paid'`, // unpaid | submitted | paid | rejected
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS pay_status TEXT NOT NULL DEFAULT 'paid'`,
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS video_deleted_at TIMESTAMPTZ`, // the MP4 was removed from Cloudinary (storage rules)
+  `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS video_deleted_why TEXT`,
+  `CREATE TABLE IF NOT EXISTS studio_settings (key TEXT PRIMARY KEY, value TEXT)`, // unpaid | submitted | paid | rejected
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS price INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS utr TEXT`,
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS promo_code TEXT`,

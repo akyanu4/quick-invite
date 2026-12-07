@@ -110,8 +110,10 @@ function hdRow(o) {
     return `<div class="issue info hd-row" style="grid-template-columns:auto 1fr">${icon('check', 16)}<span>${t} · HD video ready${o.seconds ? ` (${Math.round(o.seconds)} s)` : ''}
       <span class="share-row" style="margin-top:8px"><button class="btn primary sm" data-hd-dl="${esc(o.id)}">${icon('download', 16)}Download</button>
       <button class="btn ghost sm" data-hd-wa="${esc(o.id)}">${icon('whatsapp', 16)}WhatsApp</button>
-      <a class="btn ghost sm" href="${esc(o.video_url)}" target="_blank" rel="noopener">${icon('play', 16)}Open</a></span></span></div>`;
+      <a class="btn ghost sm" href="${esc(o.video_url)}" target="_blank" rel="noopener">${icon('play', 16)}Open</a></span>
+      ${o.keep_until ? `<small class="muted" style="display:block;margin-top:6px">Download it to keep it: the video stays here until ${new Date(o.keep_until).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}.</small>` : ''}</span></div>`;
   }
+  if (o.status === 'COMPLETED' && o.removed) return `<div class="issue info hd-row" style="grid-template-columns:auto 1fr">${icon('clock', 16)}<span>${t} · this HD video was removed ${o.keep_until ? 'after 30 days' : ''} to free space. If you still need it, contact the studio.</span></div>`;
   if (o.status === 'FAILED') return `<div class="issue critical hd-row" style="grid-template-columns:auto 1fr">${icon('alert', 16)}<span>${t} · could not be made.${o.error ? '<br>' + esc(o.error) : ''}</span></div>`;
   if (o.status === 'PROCESSING') {
     return `<div class="issue warn hd-row" style="grid-template-columns:auto 1fr">${icon('video', 16)}<span>${t} · being made… ${o.progress || 0}%
@@ -173,7 +175,7 @@ async function hdPoll(now = false) {
         const j = await r.json();
         const x = list.find((y) => y.id === o.id);
         if (r.status === 404) { x.status = 'FAILED'; x.error = 'This order was not found.'; return; }
-        if (r.ok) Object.assign(x, { status: j.status, progress: j.progress, ahead: j.ahead, video_url: j.video_url, seconds: j.seconds, error: j.error, worker_online: j.worker_online,
+        if (r.ok) Object.assign(x, { status: j.status, progress: j.progress, ahead: j.ahead, video_url: j.video_url, keep_until: j.keep_until, removed: j.removed, seconds: j.seconds, error: j.error, worker_online: j.worker_online,
           price: j.price ?? x.price, pay_status: j.pay_status || 'paid', pay_note: j.pay_note, promo_code: j.promo_code, upi: j.upi });
       } catch {}
     }));

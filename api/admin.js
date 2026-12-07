@@ -21,6 +21,7 @@
 // POST ?op=comp-render { id, mode?, music? }      → { id, token }  an HD job (paid, price 0, source 'playground')
 
 import { HttpError, LIMITS, checkManifest, clientIp, fail, json, loginGuard, loginResult, one, q, randomId, readJson, requireAdmin, safeEqual, sha256, signToken, str } from './_lib/hd.js';
+import { KEEP_DAYS, cleanup, cloudReady, deleteVideoOf, deleteVideos, listVideos, ours, publicId, usage } from './_lib/cloud.js';
 import { randomBytes } from 'node:crypto';
 
 /** A composition document: { pages: [...] } within the HD limits (pages, size). Rendering checks it in full. */
@@ -63,7 +64,25 @@ export async function GET(request) {
           (SELECT count(*)::int FROM hd_jobs p WHERE p.status = 'PENDING' AND p.pay_status = 'paid' AND p.created_at < hd_jobs.created_at) AS ahead
         FROM hd_jobs WHERE comp_id = $1 ORDER BY created_at DESC LIMIT 20`, [cid]) });
     }
+    if (op === 'storage') {
+      // the HD videos stored in Cloudinary, each with what it belongs to, and the account's usage
+      if (!cloudReady()) return json({ configured: false, keep_days: KEEP_DAYS });
+      const [u, files, jobs] = await Promise.all([usage().catch((e) => ({ error: e.message })), listVideos(),
+        q(`SELECT j.id, j.source, j.name, j.comp_id, j.comp_version, j.video_url, j.finished_at, c.name AS comp_name,
+             row_number() OVER (PARTITION BY j.comp_id ORDER BY j.finished_at DESC) AS newest
+           FROM hd_jobs j LEFT JOIN fx_compositions c ON c.id = j.comp_id WHERE j.video_url IS NOT NULL AND j.video_deleted_at IS NULL`)]);
+      const byId = new Map(jobs.map((j) => [publicId(j.video_url), j]));
+      const videos = files.map((f) => {
+        const j = byId.get(f.id), kind = j ? (j.source === 'playground' ? 'playground' : 'customer') : ours(f.id) ? 'leftover' : 'other';
+        return { id: f.id, url: f.url, bytes: f.bytes, seconds: f.seconds, created_at: f.created_at, kind, deletable: ours(f.id),
+          order: j ? { id: j.id, name: j.source === 'playground' ? `${j.comp_name || 'Composition'} · v${j.comp_version}` : j.name, finished_at: j.finished_at, newest: j.source === 'playground' ? +j.newest === 1 : null,
+            expires: j.source === 'playground' ? null : new Date(new Date(j.finished_at).getTime() + KEEP_DAYS * 86400_000).toISOString() } : null };
+      }).sort((a, b) => b.created_at.localeCompare(a.created_at));
+      const last = await one(`SELECT value FROM studio_settings WHERE key = 'last_cleanup'`);
+      return json({ configured: true, keep_days: KEEP_DAYS, usage: u, videos, total: videos.reduce((t, v) => t + (v.bytes || 0), 0), last_cleanup: last?.value || null });
+    }
     if (op !== 'summary') throw new HttpError(400, 'Unknown request.');
+    try { await cleanup(); } catch {} // the storage rules, at most every 6 hours
     const [payments, orders, shops, promos, worker, money] = await Promise.all([
       q(`SELECT ${COLS} FROM hd_jobs WHERE pay_status = 'submitted' ORDER BY created_at`),
       q(`SELECT ${COLS} FROM hd_jobs ORDER BY created_at DESC LIMIT 60`),
@@ -84,7 +103,7 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     const op = new URL(request.url).searchParams.get('op');
-    const x = await readJson(request, op === 'comp-save' ? LIMITS.bodyBytes : 10_000);
+    const x = await readJson(request, op === 'comp-save' ? LIMITS.bodyBytes : op === 'storage-delete' ? 60_000 : 10_000);
     if (op === 'login') {
       const pw = (process.env.ADMIN_PASSWORD || '').trim(); // a value pasted with a space or line break still works
       if (pw.length < 12) throw new HttpError(503, 'The admin screen is not switched on yet (ADMIN_PASSWORD is not set).');
@@ -102,7 +121,8 @@ export async function POST(request) {
     }
     if (op === 'order') {
       const id = str(x.id, 40);
-      if (x.action === 'remake') await q(`UPDATE hd_jobs SET status = 'PENDING', attempts = 0, progress = 0, worker_id = NULL, video_url = NULL, error = NULL, created_at = now() WHERE id = $1 AND status IN ('COMPLETED','FAILED')`, [id]);
+      if (x.action === 'remake') { const o = await one('SELECT video_url FROM hd_jobs WHERE id = $1', [id]); if (o?.video_url) await deleteVideoOf(o.video_url, 'the order was re-made'); }
+      if (x.action === 'remake') await q(`UPDATE hd_jobs SET status = 'PENDING', video_deleted_at = NULL, video_deleted_why = NULL, attempts = 0, progress = 0, worker_id = NULL, video_url = NULL, error = NULL, created_at = now() WHERE id = $1 AND status IN ('COMPLETED','FAILED')`, [id]);
       else if (x.action === 'cancel') await q(`UPDATE hd_jobs SET status = 'FAILED', error = 'Cancelled by the studio.', finished_at = now() WHERE id = $1 AND status = 'PENDING'`, [id]);
       else throw new HttpError(400, 'Unknown action.');
       return json({ ok: true });
@@ -182,6 +202,12 @@ export async function POST(request) {
         [id, sha256(token), ('Playground: ' + c.name).slice(0, 80), JSON.stringify(manifest), sha256(JSON.stringify(manifest)), clientIp(request), c.id, c.version]);
       return json({ id, token }, 201);
     }
+    if (op === 'storage-delete') { // chosen videos (only files this studio made; deleting cannot be undone)
+      const ids = Array.isArray(x.ids) ? x.ids.slice(0, 500).filter(ours) : [];
+      if (!ids.length) throw new HttpError(400, 'Nothing to delete.');
+      return json({ ok: true, deleted: await deleteVideos(ids, 'deleted by the studio') });
+    }
+    if (op === 'storage-cleanup') return json({ ok: true, ...(await cleanup({ force: true })) });
     if (op === 'promo-active') { await q('UPDATE studio_promos SET active = $2 WHERE code = $1', [str(x.code, 40), !!x.active]); return json({ ok: true }); }
     throw new HttpError(400, 'Unknown request.');
   } catch (e) { return fail(e); }

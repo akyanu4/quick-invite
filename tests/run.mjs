@@ -371,6 +371,13 @@ try {
       pbad.forEach((r) => fail(r.slice(5)));
       if (!pbad.length) ok(`${pr.length} Playground checks: admin only, exact round trip, versions kept, conflicts refused, duplicate, states, queue, retry, failure log, recipes, published looks`);
     } finally { srv2.kill(); }
+    // 12 ─ Cloudinary storage rules (a stand-in Cloudinary)
+    console.log('12. Storage (Cloudinary)');
+    const { storageFlow } = await import(join(root, 'tests/storage.mjs'));
+    const sr2 = await storageFlow(root, port + 11, manifest);
+    const sbad = sr2.filter((r) => r.startsWith('FAIL'));
+    sbad.forEach((r) => fail(r.slice(5)));
+    if (!sbad.length) ok(`${sr2.length} storage checks: usage, list by kind, newest Playground render kept, re-make deletes, 30-day and leftover clean-up, other files never touched`);
   }
 } finally {
   await browser.close(); server.kill();

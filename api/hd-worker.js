@@ -9,6 +9,7 @@
 // Only the PC that claimed a job can complete or fail it.
 
 import { HttpError, LIMITS, fail, json, one, q, readJson, requireWorker } from './_lib/hd.js';
+import { cleanup, deleteVideoOf } from './_lib/cloud.js';
 
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -64,6 +65,13 @@ export async function POST(request) {
          WHERE id = $1 AND worker_id = $2 AND status = 'PROCESSING' RETURNING id`,
         [id, worker, url, Number.isFinite(+x.seconds) ? +x.seconds : null]);
       if (!r) throw new HttpError(409, 'This order is no longer assigned to this PC.');
+      // storage rules: a composition keeps only its newest Playground render; the 30-day clean-up (at most every 6 h)
+      try {
+        const old = await q(`SELECT o.video_url FROM hd_jobs o JOIN hd_jobs n ON n.id = $1 AND n.source = 'playground' AND o.comp_id = n.comp_id
+            WHERE o.id <> n.id AND o.source = 'playground' AND o.video_url IS NOT NULL AND o.video_deleted_at IS NULL`, [id]);
+        for (const o of old) await deleteVideoOf(o.video_url, 'a newer render replaced it');
+        await cleanup();
+      } catch {}
       return json({ ok: true });
     }
 
