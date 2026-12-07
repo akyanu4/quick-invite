@@ -12,6 +12,10 @@
 //   node tools/shrink-videos.mjs --dry-run            list what it would do, change nothing
 //   node tools/shrink-videos.mjs --limit 50           shrink up to 50 videos, oldest first
 //   node tools/shrink-videos.mjs --hours 6 --threads 2   stop after 6 hours; leave CPU for the HD worker
+//   node tools/shrink-videos.mjs --restore invites/final/inv_xxx   put one original back (from the PC's copy)
+//   node tools/shrink-videos.mjs --restore all                      put every original back
+// Every original is kept on this PC first (logs/shrink-originals/), so nothing is lost: delete that folder only once
+// you are happy with the smaller videos.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,6 +38,8 @@ const auth = 'Basic ' + Buffer.from(`${KEY}:${SECRET}`).toString('base64');
 const stateFile = join(root, 'logs', 'shrink-state.json'); mkdirSync(dirname(stateFile), { recursive: true });
 const state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : { done: {} };
 const save = () => writeFileSync(stateFile, JSON.stringify(state, null, 1));
+const keepDir = join(root, 'logs', 'shrink-originals'); mkdirSync(keepDir, { recursive: true });
+const keptFile = (id) => join(keepDir, id.replace(/[^A-Za-z0-9_-]+/g, '_') + '.mp4');
 const log = (...a) => { const s = `${new Date().toISOString()} ${a.join(' ')}`; console.log(s); try { writeFileSync(join(root, 'logs', 'shrink.log'), s + '\n', { flag: 'a' }); } catch {} };
 const run = (cmd, args) => new Promise((ok, no) => { const p = spawn(cmd, args, { windowsHide: true }); let out = '', err = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (err += d)); p.on('error', no); p.on('close', (c) => (c === 0 ? ok(out) : no(new Error(err.slice(-400) || `${cmd} ended with ${c}`)))); });
 const probe = async (f) => { const j = JSON.parse(await run(FFPROBE, ['-v', 'error', '-show_entries', 'format=duration,bit_rate', '-of', 'json', f])); return { seconds: +j.format.duration, kbps: Math.round(+j.format.bit_rate / 1000) }; };
@@ -58,6 +64,19 @@ async function upload(file, publicId) {
   const j = await r.json(); if (!r.ok) throw new Error(j.error?.message || `upload: ${r.status}`); return j;
 }
 
+// put originals back from the PC's copies
+const RESTORE = arg('restore', null);
+if (RESTORE) {
+  const ids = RESTORE === 'all' ? Object.keys(state.done).filter((id) => state.done[id].to) : [RESTORE];
+  for (const id of ids) {
+    const f = keptFile(id);
+    if (!existsSync(f)) { log(`no saved original for ${id}`); continue; }
+    try { const up = await upload(f, id); delete state.done[id]; save(); log(`restored ${id} (${(up.bytes / 1048576).toFixed(1)} MB)`); }
+    catch (e) { log(`could not restore ${id}: ${e.message}`); }
+  }
+  process.exit(0);
+}
+
 const started = Date.now(), all = await list(), todo = all.filter((r) => !state.done[r.public_id]);
 log(`${all.length} videos in ${PREFIX}; ${todo.length} not looked at yet${DRY ? ' (dry run: nothing is changed)' : ''}`);
 let shrunk = 0, saved = 0, looked = 0;
@@ -77,6 +96,7 @@ for (const r of todo) {
     const b = await probe(dst), nb = statSync(dst).size;
     if (Math.abs(b.seconds - a.seconds) > 0.25) throw new Error(`length changed (${a.seconds.toFixed(2)} → ${b.seconds.toFixed(2)} s): original kept`);
     if (nb > r.bytes * (1 - MIN_SAVING)) { state.done[r.public_id] = { skipped: 'saving under 30%' }; save(); log(`keep ${r.public_id}: only ${Math.round((1 - nb / r.bytes) * 100)}% smaller`); continue; }
+    writeFileSync(keptFile(r.public_id), readFileSync(src)); // the original stays on this PC: --restore puts it back
     const up = await upload(dst, r.public_id);
     // the app's own link (with the old version number) must now serve the new file
     const head = await fetch(r.secure_url, { method: 'HEAD' }).catch(() => null), served = +head?.headers.get('content-length') || 0;

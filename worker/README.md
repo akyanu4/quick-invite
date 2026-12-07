@@ -117,4 +117,6 @@ videos in `invites/final/` to at most 1,600 kbps (no visible difference, about a
 back under the same name, so the app's links keep working. It skips videos that are already small or wouldn't shrink
 by 30%, checks the length before replacing, remembers what is done (`logs/shrink-state.json`), and stops after 8 hours
 (run again to continue). `--dry-run` lists what it would do; `--limit N` does N videos. Each download counts once as
-Cloudinary bandwidth (about the video's size).
+Cloudinary bandwidth (about the video's size). Every original is kept on the PC first (`logs/shrink-originals/`);
+`--restore <id>` or `--restore all` puts originals back. `Shrink - try 3 videos first.cmd` does the 3 oldest only,
+to compare before doing the rest.
