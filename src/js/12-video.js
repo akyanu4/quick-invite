@@ -80,6 +80,9 @@ function buildProjectPlan(pages, mode, pace) {
     scenes.push(sc);
   });
   let t = 0; for (const s of scenes) { s.start = t; t += s.dur; }
+  // a page's picture (camera, video, particles, light) starts moving when the transition into it begins: `lead` s
+  // before the page; its words keep their own timing (they never appear half-way through an entrance)
+  scenes.forEach((s, i) => { const prev = scenes[i - 1], tr = prev?.sub.transition; s.lead = tr && TRANSITIONS[tr.id] ? clamp(+tr.dur || 1.1, 0.4, 3) : 0; });
   return { scenes, total: t, mode: 'pages', pace, format: pages[0].format };
 }
 
@@ -162,14 +165,14 @@ function drawFrame(c, plan, T, scale) {
   const scs = plan.scenes;
   let i = scs.findIndex((s) => T < s.start + s.dur); if (i < 0) i = scs.length - 1;
   const sc = scs[i]; sc.isLast = i === scs.length - 1;
-  const u = T - sc.start;
+  const u = T - sc.start, pu = u + (sc.lead || 0); // u: the words' clock; pu: the picture's (started with the transition in)
   const { W, H } = FORMATS[plan.format];
   const p = scenePalette(sc.sub);
   const still = sc.sub.motion === 'video'; // story pages (videos and films): the background is the motion
-  const ck = cameraAt(sc.sub, u), cp = cameraPresetAt(sc.sub, u, sc.dur);
+  const ck = cameraAt(sc.sub, pu), cp = cameraPresetAt(sc.sub, pu, sc.dur + (sc.lead || 0));
   const cam = ck || cp ? { z: (ck?.z ?? 1) * (cp?.z ?? 1), x: (ck?.x || 0) + (cp?.x || 0), y: (ck?.y || 0) + (cp?.y || 0), blur: cp?.blur || 0 } : null;
   const zoom = (still ? 1 : 1 + 0.035 * clamp(T / plan.total, 0, 1)) * (cam?.z ?? 1);
-  renderScene(c, sc.sub, { scale, zoom, pan: cam ? [cam.x || 0, cam.y || 0] : null, camBlur: cam?.blur || 0, time: u, dur: sc.dur, only: plan._only, anim: animFor(sc, u), under: still || (sc.sub.objects || []).length ? null : (cx) => particles(cx, plan, T, p.line || p.accent || '#C9A45C', W, H) });
+  renderScene(c, sc.sub, { scale, zoom, pan: cam ? [cam.x || 0, cam.y || 0] : null, camBlur: cam?.blur || 0, time: pu, dur: sc.dur + (sc.lead || 0), only: plan._only, anim: animFor(sc, u), under: still || (sc.sub.objects || []).length ? null : (cx) => particles(cx, plan, T, p.line || p.accent || '#C9A45C', W, H) });
   // a page's own transition into the next (12o); otherwise pages with a different background cross-fade
   const nx = scs[i + 1], XF = FADE_OUT;
   if (nx && drawTransition(c, plan, sc, nx, u, scale)) { if (T < 0.5) { c.save(); c.setTransform(scale, 0, 0, scale, 0, 0); c.globalAlpha = 1 - T / 0.5; c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.restore(); } return; }
@@ -192,7 +195,7 @@ function videoTargets(plan, T) {
   const scs = plan.scenes;
   let i = scs.findIndex((s) => T < s.start + s.dur); if (i < 0) i = scs.length - 1;
   const add = (sc, next = false) => {
-    const u = T - sc.start;
+    const u = T - sc.start + (sc.lead || 0); // the picture's clock: a page's video starts with the transition into it
     for (const m of Object.values(sc.sub.media || {})) {
       if (m.kind !== 'video') continue;
       const key = videoKey(m), v = MEDIA.videos.get(key);

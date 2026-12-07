@@ -69,17 +69,19 @@ function drawTransition(c, plan, sc, nx, u, scale) {
   const p = clamp((u - start) / dur, 0, 1), cv = c.canvas, W = cv.width, H = cv.height;
   const cur = tcanvas('cur', W, H), nxt = tcanvas('nxt', W, H);
   const cx = cur.getContext('2d'); cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, W, H); cx.drawImage(cv, 0, 0);
-  // the next page's picture, before its words; drawn once unless it moves (a video or film background)
-  const moving = nx.sub.bg?.kind === 'video' || nx.sub.bg?.kind === 'film' || hasVideo(nx.sub);
+  // the next page's picture, before its words. With `lead` (set by buildProjectPlan) it already moves: its clock runs
+  // from the start of the transition, so at the hand-over it is exactly where the page itself continues
+  const pt = nx.lead ? clamp(u - start, 0, nx.lead) : 0;
+  const moving = nx.lead || nx.sub.bg?.kind === 'video' || nx.sub.bg?.kind === 'film' || hasVideo(nx.sub);
   if (moving || TCV.nxtFor !== nx || TCV.nxtW !== W) {
     const nxc = nxt.getContext('2d'); nxc.setTransform(1, 0, 0, 1, 0, 0); nxc.clearRect(0, 0, W, H);
     // framed exactly as its own first frame will be (camera move, overall slow zoom, particles), so nothing jumps
     // when the transition hands over: before, the camera and the slow zoom switched on in one frame
-    const still = nx.sub.motion === 'video', ck = cameraAt(nx.sub, 0), cp = cameraPresetAt(nx.sub, 0, nx.dur);
+    const still = nx.sub.motion === 'video', ck = cameraAt(nx.sub, pt), cp = cameraPresetAt(nx.sub, pt, nx.dur + (nx.lead || 0));
     const cam = ck || cp ? { z: (ck?.z ?? 1) * (cp?.z ?? 1), x: (ck?.x || 0) + (cp?.x || 0), y: (ck?.y || 0) + (cp?.y || 0), blur: cp?.blur || 0 } : null;
     const zoom = (still ? 1 : 1 + 0.035 * clamp(nx.start / plan.total, 0, 1)) * (cam?.z ?? 1);
     const { W: FW, H: FH } = FORMATS[plan.format], pal = scenePalette(nx.sub);
-    renderScene(nxc, nx.sub, { scale, zoom, pan: cam ? [cam.x || 0, cam.y || 0] : null, camBlur: cam?.blur || 0, time: 0, dur: nx.dur, only: plan._only, anim: () => ({ a: 0 }), noObjects: false,
+    renderScene(nxc, nx.sub, { scale, zoom, pan: cam ? [cam.x || 0, cam.y || 0] : null, camBlur: cam?.blur || 0, time: pt, dur: nx.dur + (nx.lead || 0), only: plan._only, anim: () => ({ a: 0 }), noObjects: false,
       under: still || (nx.sub.objects || []).length ? null : (cx) => particles(cx, plan, nx.start, pal.line || pal.accent || '#C9A45C', FW, FH) });
     TCV.nxtFor = nx; TCV.nxtW = W;
   }
