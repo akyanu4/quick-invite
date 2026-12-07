@@ -110,3 +110,11 @@ frame; that conversion happens on first use. Expect a home i5 without a graphics
 
 - Uploaded user videos/photos stored only in a visitor's browser (IndexedDB) cannot be rendered on the PC until uploads go to cloud storage (Day 2).
 - The `anim_doves_roses` background: the flying doves cross the text area mid-video. Its text box needs narrowing or it should not be used for long wording.
+
+## Making the Quick Invitations videos smaller (one-off, in place)
+`worker\windows\Shrink Quick Invitations videos.cmd` (or `node tools/shrink-videos.mjs`) re-encodes the app's finished
+videos in `invites/final/` to at most 1,600 kbps (no visible difference, about a quarter of the size) and uploads each
+back under the same name, so the app's links keep working. It skips videos that are already small or wouldn't shrink
+by 30%, checks the length before replacing, remembers what is done (`logs/shrink-state.json`), and stops after 8 hours
+(run again to continue). `--dry-run` lists what it would do; `--limit N` does N videos. Each download counts once as
+Cloudinary bandwidth (about the video's size).
