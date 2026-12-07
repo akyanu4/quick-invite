@@ -106,3 +106,11 @@ composition rendered by the desktop worker and checked visually (acceptance 12�
 - Remaining: run `Install autostart.cmd` once on the PC (after closing the current worker window).
 - Known trade-off: an idle PC checks in every 15 minutes (so the free database can sleep), so a new order can wait
   up to 15 minutes before rendering starts.
+
+## M1 closed on the real PC (2026-12-06)
+- Generated composition "Pearl Crescent · Rose Romance" rendered by the Windows worker on DESKTOP-JBBI8TJ:
+  1080×1920, 16.8 s, 5.2 MB, made in 85 s, passed the worker's video check; frames inspected (names, date and
+  lines sharp and readable). Order hd__Om1jhM44Q-4.
+- Found on the way and fixed: the video check called plain `ffmpeg` (37e3cb3); the worker could not find `git` when
+  started from the Startup folder (04b20ff). A worker window closed during a claim left an order "being made" until
+  the next claim; the existing stale-order recovery handed it back once a worker started.
