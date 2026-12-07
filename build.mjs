@@ -9,7 +9,9 @@ const src = join(here, 'src');
 const html = readFileSync(join(src, 'index.html'), 'utf8');
 const css = readFileSync(join(src, 'styles.css'), 'utf8');
 const files = readdirSync(join(src, 'js')).filter((f) => f.endsWith('.js')).sort();
-const js = files.map((f) => `// ==== ${f} ====\n` + readFileSync(join(src, 'js', f), 'utf8')).join('\n');
+// shared with the server: plain modules from api/_lib, included without their "export" words
+const shared = ['fxrecipe.js'].map((f) => `// ==== api/_lib/${f} (shared) ====\n` + readFileSync(join(here, 'api', '_lib', f), 'utf8').replace(/^export /gm, ''));
+const js = [...shared, ...files.map((f) => `// ==== ${f} ====\n` + readFileSync(join(src, 'js', f), 'utf8'))].join('\n');
 if (/<\/script/i.test(js)) throw new Error('JS must not contain a closing script tag');
 
 const icon = (n) => `<svg class="ic" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${n}"/></svg>`;

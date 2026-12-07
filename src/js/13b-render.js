@@ -35,6 +35,7 @@ async function renderLoad(manifest) {
   RENDER.music = manifest.music === 'none' || manifest.music === 'file' || MUSIC[manifest.music] ? manifest.music : 'pad';
   RENDER.musicUrl = typeof manifest.musicUrl === 'string' ? manifest.musicUrl : '';
   RENDER.musicOpts = { start: +manifest.musicStart || 0, vol: +manifest.musicVol || 1 };
+  registerFx(manifest.effects); // data-defined effects this invitation uses: drawn from its own copy
 
   const fontFailures = await loadLocalFonts();
   await loadFonts();

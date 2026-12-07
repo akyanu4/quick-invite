@@ -1,4 +1,5 @@
 // GET /api/looks          → { looks: [{ id, name, thumb, kind, event, look, scenes, seconds }] }  the published cinematic looks
+// GET /api/looks?effects=1 → { effects: [{ id, recipe }] }  published data-defined text effects
 // GET /api/looks?id=…     → { look: { id, name, recipe, doc } }  one look: its recipe (rebuilt with the customer's details)
 //                           and its sample pages (the moving preview)
 // Only compositions the admin published that carry a generator recipe; drafts and archived ones are never shown.
@@ -9,6 +10,8 @@ const cache = (data) => new Response(JSON.stringify(data), { headers: { 'content
 
 export async function GET(request) {
   try {
+    if (new URL(request.url).searchParams.get('effects')) // published text effects (data-defined), loaded by every page at start
+      return cache({ effects: await q(`SELECT id, recipe FROM fx_effects WHERE status = 'published' ORDER BY name LIMIT 300`) });
     const id = (new URL(request.url).searchParams.get('id') || '').slice(0, 40);
     if (id) {
       const c = await one(`SELECT id, name, doc FROM fx_compositions WHERE id = $1 AND status = 'published' AND doc ? 'recipe'`, [id]);

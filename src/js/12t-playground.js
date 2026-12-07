@@ -63,6 +63,7 @@ async function renderPlayground() {
   }));
   $('#pg-addrec')?.addEventListener('click', (e) => pgAddRecipes(e.currentTarget, comps.filter((c) => !c.has_recipe && c.status !== 'archived')));
   genPanel(box);
+  fxDesigner(box); // M4: text entrances as data
   pgPoll();
 }
 

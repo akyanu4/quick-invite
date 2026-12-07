@@ -65,5 +65,27 @@ export async function playgroundFlow(B, page) {
   await call('/api/admin?op=comp-status', { id: lid, status: 'archived' }, A);
   [s, j] = await call(`/api/looks?id=${lid}`); const [, j2] = await call('/api/looks');
   ok(s === 404 && !j2.looks.some((l) => l.id === lid), 'archived: gone from the customer gallery');
+
+  // M4: data-defined effects
+  const claim = async () => (await worker('claim', {})).job || null, done = async (jb) => { if (jb) await worker('complete', { id: jb.id, video_url: 'https://example.com/x.mp4', seconds: 1 }); };
+  const good = { name: 'Rise by letter', unit: 'char', overlap: 0.3, dur: { base: 0.8, per: 0.04, max: 2.6 }, tracks: [{ prop: 'opacity', from: 0, to: 1 }, { prop: 'y', from: 30, to: 0, ease: 'back' }] };
+  [s, j] = await call('/api/admin?op=fx-save', { recipe: { ...good, tracks: [{ prop: 'y', from: 0, to: 40 }] } }, A); ok(s === 400 && /in place/.test(j.error), 'an effect that leaves the words out of place is refused, with the reason');
+  [s, j] = await call('/api/admin?op=fx-save', { recipe: { ...good, tracks: [{ prop: 'glow', from: 20, to: 0 }, { prop: 'opacity', from: 0, to: 1 }] } }, A); ok(s === 400 && /whole lines/.test(j.error), 'glow by letter is refused (whole lines only)');
+  [s, j] = await call('/api/admin?op=fx-save', { recipe: { ...good, tracks: [{ prop: 'warp', from: 0, to: 1 }] } }, A); ok(s === 400 && /unknown property/i.test(j.error), 'an unknown property is refused');
+  [s, j] = await call('/api/admin?op=fx-save', { recipe: good }, A); const fxid = j.id;
+  ok(s === 200 && /^cx_/.test(fxid) && j.recipe.order === 'forward' && j.recipe.tracks[1].ease === 'back', 'a good effect is saved as a draft');
+  [s, j] = await call('/api/looks?effects=1'); ok(!j.effects.some((e) => e.id === fxid), 'customers do not get draft effects');
+  const usesFx = { ...page, elements: page.elements.map((e, i) => (i === 0 ? { ...e, fx: fxid } : e)) };
+  [s, j] = await call('/api/admin?op=comp-save', { name: 'Uses fx', doc: { pages: [usesFx] } }, A); const fxc = j.id;
+  [s, j] = await call('/api/admin?op=comp-render', { id: fxc }, A); let job2 = null; for (let i = 0; i < 6 && !job2?.manifest?.effects; i++) { job2 = await claim(); if (job2 && !job2.manifest?.effects) await done(job2); }
+  ok(job2?.manifest?.effects?.[fxid]?.name === 'Rise by letter', 'a Playground render carries the draft effect it uses');
+  await done(job2);
+  [s, j] = await call('/api/admin?op=fx-status', { id: fxid, status: 'published' }, A);
+  [s, j] = await call('/api/looks?effects=1'); ok(j.effects.some((e) => e.id === fxid && e.recipe.unit === 'char'), 'published: every page loads it');
+  [s, j] = await call('/api/hd-order', { name: 'Fx', phone: '9876544444', manifest: { pages: [usesFx], mode: 'reveal', effects: { [fxid]: { name: 'tampered', unit: 'line', tracks: [] } } } });
+  if (j.pay_status !== 'paid') await call('/api/admin?op=payment', { id: j.id, approve: true }, A);
+  let job3 = null; for (let i = 0; i < 6 && job3?.id !== j.id; i++) { job3 = await claim(); if (job3 && job3.id !== j.id) await done(job3); }
+  ok(job3?.manifest?.effects?.[fxid]?.name === 'Rise by letter', 'a customer order carries the published recipe, never one sent by the browser');
+  await done(job3);
   return res;
 }

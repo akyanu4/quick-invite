@@ -207,3 +207,20 @@ composition rendered by the desktop worker and checked visually (acceptance 12�
   offset (never before 0 s); custom names shown.
 - Tests: browser run of 15 checks (rename, drag reorder, range/added choice, stagger, later, together, entrance for
   all, hide/show, lock, duplicate, delete, undo, timeline group drag); suite section 7b.
+
+## M4 — Data-driven effects library (2026-12-07)
+- Text entrance effects defined as data: `{ name, unit: line|word|char, order, overlap, dur: {base, per, max},
+  tracks: [{ prop: opacity|y|x|scale|rotate|blur|glow, from, to, ease, start, end }] }`.
+- One validator `api/_lib/fxrecipe.js` for server and page (the build copies it in): refuses with a reason any recipe
+  that leaves the words out of place or unreadable at the end, unknown properties, glow by letter, bad ranges,
+  nothing that makes the words arrive.
+- `src/js/12x-fxlib.js`: compiles a recipe into an ordinary TEXT_FX entry on the same letter/word animator as the
+  built-in effects; published effects load at start (`/api/looks?effects=1`) and join every effect list (editor,
+  Layers "entrance for all", Motion library); the HD render registers the order's own copies (`manifest.effects`).
+- Server: `fx_effects` table; admin `fx-list`, `fx-save` (checked), `fx-status` (draft/published/archived);
+  `attachEffects()` puts the recipes an invitation uses into its manifest: published only for customer orders (what
+  the browser sends is replaced), drafts allowed for Playground renders.
+- Playground → Effect designer: list, new/edit, rows of properties, live preview, save as draft, publish, archive.
+- Tests: section 11 +8 (refusals with reasons, draft not public, Playground render carries the draft, published loads
+  everywhere, customer order carries the published recipe and never the browser's). Preview vs MP4: the same moment
+  mid-animation shows the same letters arrived in both.

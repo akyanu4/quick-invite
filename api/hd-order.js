@@ -2,7 +2,7 @@
 // Body: { name, phone, manifest: { pages, mode, pace, music } }  →  { id, token, status }
 // The token is shown only once; /api/hd-status needs it, so only the person who ordered can see the video link.
 
-import { HttpError, LIMITS, checkManifest, clientIp, currentShop, fail, json, normName, normPhone, one, payConfig, q, randomId, readJson, sha256 } from './_lib/hd.js';
+import { attachEffects, HttpError, LIMITS, checkManifest, clientIp, currentShop, fail, json, normName, normPhone, one, payConfig, q, randomId, readJson, sha256 } from './_lib/hd.js';
 import { cloudReady } from './_lib/cloud.js';
 import { randomBytes } from 'node:crypto';
 
@@ -10,7 +10,7 @@ export async function POST(request) {
   try {
     const body = await readJson(request, LIMITS.bodyBytes);
     const name = normName(body.name), phone = normPhone(body.phone);
-    const manifest = checkManifest(body.manifest);
+    const manifest = await attachEffects(checkManifest(body.manifest));
     const ip = clientIp(request);
     const mhash = sha256(JSON.stringify(manifest));
 

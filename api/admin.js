@@ -20,7 +20,8 @@
 // POST ?op=comp-delete { id }                     only archived compositions can be deleted
 // POST ?op=comp-render { id, mode?, music? }      → { id, token }  an HD job (paid, price 0, source 'playground')
 
-import { HttpError, LIMITS, checkManifest, clientIp, fail, json, loginGuard, loginResult, one, q, randomId, readJson, requireAdmin, safeEqual, sha256, signToken, str } from './_lib/hd.js';
+import { HttpError, LIMITS, attachEffects, checkManifest, clientIp, fail, json, loginGuard, loginResult, one, q, randomId, readJson, requireAdmin, safeEqual, sha256, signToken, str } from './_lib/hd.js';
+import { checkFxRecipe } from './_lib/fxrecipe.js';
 import { KEEP_DAYS, cleanup, cloudReady, deleteVideoOf, deleteVideos, listVideos, ours, publicId, usage } from './_lib/cloud.js';
 import { randomBytes } from 'node:crypto';
 
@@ -64,6 +65,7 @@ export async function GET(request) {
           (SELECT count(*)::int FROM hd_jobs p WHERE p.status = 'PENDING' AND p.pay_status = 'paid' AND p.created_at < hd_jobs.created_at) AS ahead
         FROM hd_jobs WHERE comp_id = $1 ORDER BY created_at DESC LIMIT 20`, [cid]) });
     }
+    if (op === 'fx-list') return json({ effects: await q(`SELECT id, name, recipe, status, updated_at FROM fx_effects ORDER BY CASE status WHEN 'archived' THEN 1 ELSE 0 END, updated_at DESC LIMIT 300`) });
     if (op === 'storage') {
       // the HD videos stored in Cloudinary, each with what it belongs to, and the account's usage
       if (!cloudReady()) return json({ configured: false, keep_days: KEEP_DAYS });
@@ -195,7 +197,7 @@ export async function POST(request) {
     if (op === 'comp-render') {
       const c = await one('SELECT id, name, doc, version FROM fx_compositions WHERE id = $1', [xid]);
       if (!c) throw new HttpError(404, 'Composition not found.');
-      const manifest = checkManifest({ ...c.doc, mode: ['story', 'reveal'].includes(x.mode) ? x.mode : c.doc.mode, music: x.music || c.doc.music, endCard: false });
+      const manifest = await attachEffects(checkManifest({ ...c.doc, mode: ['story', 'reveal'].includes(x.mode) ? x.mode : c.doc.mode, music: x.music || c.doc.music, endCard: false }), { drafts: true });
       const id = randomId('hd'), token = randomBytes(18).toString('base64url');
       // the same composition version already waiting or being made: don't queue it twice
       const busy = await one(`SELECT id FROM hd_jobs WHERE comp_id = $1 AND comp_version = $2 AND status IN ('PENDING','PROCESSING')`, [c.id, c.version]);
@@ -204,6 +206,18 @@ export async function POST(request) {
         VALUES ($1, $2, $3, '0000000000', $4, $5, $6, 0, 'paid', now(), 'playground', $7, $8)`,
         [id, sha256(token), ('Playground: ' + c.name).slice(0, 80), JSON.stringify(manifest), sha256(JSON.stringify(manifest)), clientIp(request), c.id, c.version]);
       return json({ id, token }, 201);
+    }
+    if (op === 'fx-save') { // a new effect, or a new recipe for one (checked: a bad recipe is refused with its reason)
+      const c = checkFxRecipe(x.recipe); if (!c.ok) throw new HttpError(400, c.reason);
+      const id = /^cx_[A-Za-z0-9_-]{6,20}$/.test(x.id || '') ? x.id : 'cx_' + randomBytes(6).toString('base64url');
+      await q(`INSERT INTO fx_effects (id, name, recipe) VALUES ($1, $2, $3) ON CONFLICT (id) DO UPDATE SET name = $2, recipe = $3, updated_at = now()`, [id, c.recipe.name, JSON.stringify(c.recipe)]);
+      return json({ ok: true, id, recipe: c.recipe });
+    }
+    if (op === 'fx-status') {
+      if (!['draft', 'published', 'archived'].includes(x.status)) throw new HttpError(400, 'Unknown state.');
+      const r = await one(`UPDATE fx_effects SET status = $2, updated_at = now() WHERE id = $1 RETURNING id`, [str(x.id, 40), x.status]);
+      if (!r) throw new HttpError(404, 'Effect not found.');
+      return json({ ok: true });
     }
     if (op === 'storage-delete') { // chosen videos (only files this studio made; deleting cannot be undone)
       const ids = Array.isArray(x.ids) ? x.ids.slice(0, 500).filter(ours) : [];

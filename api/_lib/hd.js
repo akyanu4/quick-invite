@@ -81,7 +81,10 @@ const SCHEMA = [
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS audio_id TEXT`, // where the song may be uploaded (Cloudinary id)
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS music_url TEXT`, // the MP4 was removed from Cloudinary (storage rules)
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS video_deleted_why TEXT`,
-  `CREATE TABLE IF NOT EXISTS studio_settings (key TEXT PRIMARY KEY, value TEXT)`, // unpaid | submitted | paid | rejected
+  `CREATE TABLE IF NOT EXISTS studio_settings (key TEXT PRIMARY KEY, value TEXT)`,
+  // text entrance effects defined as data (M4): draft → published (offered everywhere) → archived
+  `CREATE TABLE IF NOT EXISTS fx_effects (id TEXT PRIMARY KEY, name TEXT NOT NULL, recipe JSONB NOT NULL, status TEXT NOT NULL DEFAULT 'draft',
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`, // unpaid | submitted | paid | rejected
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS price INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS utr TEXT`,
   `ALTER TABLE hd_jobs ADD COLUMN IF NOT EXISTS promo_code TEXT`,
@@ -281,3 +284,18 @@ export async function loginResult(key, ok) {
 }
 export const publicShop = (u) => u && ({ id: u.id, phone: u.phone, name: u.name, shop_name: u.shop_name, city: u.city, status: u.status, card: u.card || null, created_at: u.created_at });
 export { STR as str, shopCardOf };
+
+/** The data-defined effects (ids "cx_…") an invitation uses, attached to its manifest so the PC draws exactly what was
+ *  previewed. Customers' orders get published ones only; Playground renders may use drafts. */
+export async function attachEffects(manifest, { drafts = false } = {}) {
+  const ids = new Set();
+  for (const p of manifest.pages || []) {
+    for (const v of [p.fx, p.fxOut]) if (typeof v === 'string' && v.startsWith('cx_')) ids.add(v);
+    for (const e of p.elements || []) for (const v of [e.fx, e.fxOut]) if (typeof v === 'string' && v.startsWith('cx_')) ids.add(v);
+  }
+  delete manifest.effects;
+  if (!ids.size) return manifest;
+  const rows = await q(`SELECT id, recipe FROM fx_effects WHERE id = ANY($1) AND status ${drafts ? "<> 'archived'" : "= 'published'"}`, [[...ids].slice(0, 40)]);
+  if (rows.length) manifest.effects = Object.fromEntries(rows.map((r) => [r.id, r.recipe]));
+  return manifest;
+}
