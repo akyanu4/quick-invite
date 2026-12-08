@@ -16,7 +16,8 @@ function storyTemplate(s) {
   return {
     id: s.id, name: s.name, collection: 'Animated Stories', style: 'Animated story', status: STORY_REVIEW.has(s.source) ? 'review' : 'live', premium: true,
     layout: `${s.scenes.length - 1 + (s.events ? 1 : 0)}+ animated scenes, one per event`, story: s, formats: ['story'],
-    events: ['wedding', 'nikah', 'walima', 'engagement'], colors: ['ivory', 'gold'], blurb: s.description,
+    // painted frame designs (tools/painted_frames.py) carry their own occasions, colours and look
+    events: s.occasions || ['wedding', 'nikah', 'walima', 'engagement'], colors: s.colors || ['ivory', 'gold'], blurb: s.description, ...(s.look ? { look: s.look } : {}),
     fonts: s.fonts, art: 'media/' + s.poster, tags: s.tags || [],
     variants: [{ name: 'Original', p: {} }],
     p: { bg: '#1C1712', bg2: '#120E0B', panel: '#EDE3D9', light: '#FFFFFF', dark: '#151510', ...s.palette },

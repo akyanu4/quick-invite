@@ -48,6 +48,9 @@ async function seekableCopies(dist, srcs, ffmpeg, cacheDir, hdDir) {
       const orig = join(hdDir, m[1], 'background.mp4');
       if (existsSync(orig)) { file = orig; cut = trims[m[1]]; hd = true; }
     }
+    // our own painted designs ship their full-size copy with the site (media/qi/bg-hd), same timeline as the preview
+    const own = m && normalize(join(dist, 'media', 'qi', 'bg-hd', m[1] + '.mp4'));
+    if (!hd && own && existsSync(own)) { file = own; hd = true; }
     const st = statSync(file);
     const key = createHash('sha1').update(`${rel}|${file}|${st.size}|${st.mtimeMs}|${cut}`).digest('hex').slice(0, 16);
     const out = join(cacheDir, `${key}.mp4`);

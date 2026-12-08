@@ -1,0 +1,39 @@
+{
+  "note": "Painted frame designs (tools/painted_frames.py build). Paintings: AI-generated for Quick Invite from our own prompts. sway_zones: the only per-painting choice, which parts are soft (garlands, drapes); everything else is measured.",
+  "designs": [
+    {
+      "id": "pf_blush_ribbons", "image": "pf_blush_ribbons.png", "name": "Blush Rose Ribbons",
+      "description": "Blush roses, jasmine and pearls with satin ribbon bows around a soft ivory-pink panel.",
+      "look": "classic", "occasions": ["engagement", "wedding", "nikah", "walima", "anniversary"], "colors": ["blush", "gold", "ivory"],
+      "fonts": {"display": "Cinzel", "script": "Pinyon Script", "body": "Cormorant Garamond", "serifBody": "Cormorant Garamond"},
+      "palette": {"accent": "#9A4A5E", "ink": "#5B3B3B", "muted": "#7D5A55", "line": "#B8935A"}, "art": "#A9824A",
+      "glint_bgr": [215, 235, 255], "seed": 11
+    },
+    {
+      "id": "pf_blush_arch", "image": "pf_blush_arch.png", "name": "Blush Peony Arch",
+      "description": "An arch of blush peonies and eucalyptus with flowing organza drapes and a hanging flower garland.",
+      "look": "classic", "occasions": ["engagement", "wedding", "nikah", "walima"], "colors": ["blush", "gold", "ivory"],
+      "fonts": {"display": "Cinzel", "script": "Pinyon Script", "body": "Cormorant Garamond", "serifBody": "Cormorant Garamond"},
+      "palette": {"accent": "#9A4A5E", "ink": "#5B3B3B", "muted": "#7D5A55", "line": "#B8935A"}, "art": "#A9824A",
+      "glint_bgr": [215, 235, 255], "seed": 12,
+      "sway_zones": [{"box": [0.0, 0.0, 1.0, 0.2], "hang": true}, {"box": [0.0, 0.15, 0.2, 0.97]}, {"box": [0.8, 0.15, 1.0, 0.97]}]
+    },
+    {
+      "id": "pf_blue_ribbons", "image": "pf_blue_ribbons.png", "name": "Royal Blue Crescent",
+      "description": "Silver filigree, crystals, jasmine and crescent moons with royal-blue satin bows around a pale blue panel.",
+      "look": "traditional", "occasions": ["nikah", "wedding", "walima", "engagement"], "colors": ["blue", "silver", "white"],
+      "fonts": {"display": "Cinzel", "script": "Great Vibes", "body": "EB Garamond", "serifBody": "EB Garamond"},
+      "palette": {"accent": "#1F3F7A", "ink": "#22314F", "muted": "#4B5B7C", "line": "#8E9BB5"}, "art": "#24447F",
+      "glint_bgr": [255, 248, 240], "seed": 13
+    },
+    {
+      "id": "pf_nizami_moon", "image": "pf_nizami_moon.png", "name": "Nizami Moonlit Arch",
+      "description": "A royal-blue Nizami arch in silver jali under the moon, jasmine strings, lanterns and a lit palace across the water.",
+      "look": "traditional", "occasions": ["nikah", "wedding", "walima", "engagement"], "colors": ["blue", "silver", "navy"],
+      "fonts": {"display": "Cinzel", "script": "Great Vibes", "body": "EB Garamond", "serifBody": "EB Garamond"},
+      "palette": {"accent": "#F1E3BC", "ink": "#F6F3EC", "muted": "#DCE3EE", "line": "#C8D2E0"}, "art": "#EADDB4",
+      "glint_bgr": [255, 245, 235], "seed": 14, "sway": 1.6,
+      "sway_zones": [{"box": [0.0, 0.0, 0.11, 0.42], "hang": true}, {"box": [0.88, 0.0, 1.0, 0.42], "hang": true}]
+    }
+  ]
+}

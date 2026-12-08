@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Painted frame designs: a still painting (a decorated frame with a plain panel in the middle) becomes an animated
+video design for the Studio.
+
+Rules, so a new painting needs no hand-set numbers:
+  * the words' area is MEASURED: the largest calm rectangle (low local detail, no edges) near the middle of the
+    painting, pulled in a little so words keep clear of the frame line;
+  * the motion lives only on the decoration: the border sways gently (wind), highlights on pearls, crystals and
+    metal twinkle, a soft light sweep crosses the border, warm light sources (lanterns, candles) flicker and cool
+    ones (the moon) glow; the plain panel stays still, so the words sit on a quiet surface.
+
+  python3 tools/painted_frames.py measure IMAGE [OUT.png]       draws what it measured
+  python3 tools/painted_frames.py build CONFIG.json             videos, posters and the story entries
+"""
+import json, math, os, subprocess, sys
+from pathlib import Path
+import cv2
+import numpy as np
+
+W, H, FPS = 1080, 1920, 30
+
+
+def load(path):
+    im = cv2.imread(str(path), cv2.IMREAD_COLOR)
+    if im is None:
+        raise SystemExit(f"can't read {path}")
+    return cv2.resize(im, (W, H), interpolation=cv2.INTER_LANCZOS4)
+
+
+def detail_map(im, scale=3):
+    """Local detail at 1/scale size: luminance spread in a small window plus edge strength (0..255)."""
+    small = cv2.resize(im, (W // scale, H // scale), interpolation=cv2.INTER_AREA)
+    g = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    mu = cv2.blur(g, (9, 9)); sd = np.sqrt(np.maximum(0, cv2.blur(g * g, (9, 9)) - mu * mu))
+    ed = cv2.blur(cv2.Canny(small, 40, 110).astype(np.float32), (9, 9))
+    return sd * 2.2 + ed * 0.35
+
+
+def max_rect(mask):
+    """Largest all-true axis-aligned rectangle in a boolean matrix (histogram method): x0, y0, x1, y1."""
+    h, w = mask.shape; heights = np.zeros(w, int); best = (0, 0, 0, 0, 0)
+    for y in range(h):
+        heights = np.where(mask[y], heights + 1, 0); st = []
+        for x in range(w + 1):
+            cur = heights[x] if x < w else 0
+            while st and heights[st[-1]] >= cur:
+                top = st.pop(); hh = heights[top]; left = st[-1] + 1 if st else 0; area = hh * (x - left)
+                if area > best[0]: best = (area, left, y - hh + 1, x, y + 1)
+            st.append(x)
+    return best[1:]
+
+
+def measure(im):
+    """The plain panel: its rectangle (fractions of the frame), the words' area inside it, and its tone."""
+    scale = 3; d = detail_map(im, scale)
+    calm = d < 9.0
+    # only the middle can be the panel: borders that happen to be plain (a wall, the sky) are not the words' place
+    hh, ww = calm.shape; edge = np.zeros_like(calm); edge[int(hh * .06):int(hh * .94), int(ww * .08):int(ww * .92)] = True
+    calm &= edge
+    calm = cv2.morphologyEx(calm.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)).astype(bool)
+    x0, y0, x1, y1 = max_rect(calm)
+    px = [x0 * scale / W, y0 * scale / H, x1 * scale / W, y1 * scale / H]
+    # the words keep clear of the frame line: 7% of the panel's width at the sides, 5% of its height top and bottom
+    mx, my = (px[2] - px[0]) * 0.07, (px[3] - px[1]) * 0.05
+    area = [round(px[0] + mx, 4), round(px[1] + my, 4), round(px[2] - mx, 4), round(px[3] - my, 4)]
+    roi = im[int(px[1] * H):int(px[3] * H), int(px[0] * W):int(px[2] * W)]
+    lum = float(cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY).mean()) / 255
+    return {"panel": [round(v, 4) for v in px], "area": area, "tone": "light" if lum > 0.5 else "dark", "lum": round(lum, 3), "detail": d, "scale": scale}
+
+
+def draw_measure(im, m, out):
+    v = im.copy()
+    P = m["panel"]; A = m["area"]
+    cv2.rectangle(v, (int(P[0] * W), int(P[1] * H)), (int(P[2] * W), int(P[3] * H)), (0, 200, 0), 6)
+    cv2.rectangle(v, (int(A[0] * W), int(A[1] * H)), (int(A[2] * W), int(A[3] * H)), (0, 0, 255), 4)
+    cv2.imwrite(str(out), cv2.resize(v, (W // 2, H // 2)))
+
+
+
+# ── motion ──
+def border_weight(m, grow=0.02, soft=70):
+    """1 on the decoration, 0 on the plain panel (and a margin around it, so the frame line stays straight)."""
+    P = m["panel"]; w = np.ones((H, W), np.float32)
+    x0, y0, x1, y1 = int((P[0] - grow) * W), int((P[1] - grow) * H), int((P[2] + grow) * W), int((P[3] + grow) * H)
+    w[max(0, y0):y1, max(0, x0):x1] = 0
+    return cv2.GaussianBlur(w, (0, 0), soft)
+
+
+def smooth_field(seed, cell=220):
+    rng = np.random.default_rng(seed)
+    f = rng.random((H // cell + 3, W // cell + 3)).astype(np.float32)
+    return cv2.resize(f, (W, H), interpolation=cv2.INTER_CUBIC)
+
+
+def find_glints(im, wb, n=110, seed=1):
+    """Highlights on pearls, crystals and metal: small, very bright local peaks on the decoration."""
+    g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    top = cv2.GaussianBlur(g, (0, 0), 2) - cv2.GaussianBlur(g, (0, 0), 9)  # small bright spots, not bright areas
+    top[wb < 0.6] = 0
+    peaks = (top == cv2.dilate(top, np.ones((25, 25), np.uint8))) & (top > np.percentile(top[wb >= 0.6], 99.3)) & (g > 200)
+    ys, xs = np.nonzero(peaks)
+    order = np.argsort(-top[ys, xs])[: n]
+    rng = np.random.default_rng(seed)
+    return [(int(xs[i]), int(ys[i]), rng.uniform(0, 6.283), rng.uniform(2.2, 4.8), rng.uniform(16, 34)) for i in order]
+
+
+def star(size):
+    s = int(size * 2) | 1; c = s // 2; y, x = np.mgrid[:s, :s].astype(np.float32) - c
+    r = np.hypot(x, y)
+    core = np.exp(-(r / (size * 0.12)) ** 2)
+    rays = np.exp(-(np.abs(x) / 1.4) ** 2) * np.exp(-(np.abs(y) / (size * 0.55)) ** 2) + np.exp(-(np.abs(y) / 1.4) ** 2) * np.exp(-(np.abs(x) / (size * 0.55)) ** 2)
+    diag = (np.exp(-((x - y) / 1.6) ** 2) + np.exp(-((x + y) / 1.6) ** 2)) * np.exp(-(r / (size * 0.28)) ** 2) * 0.45
+    return np.clip(core + rays * 0.85 + diag, 0, 1)
+
+
+def light_sources(im, wb):
+    """Warm lights (lanterns, candles) that flicker and cool round lights (the moon) that glow, on the decoration."""
+    hsv = cv2.cvtColor(im, cv2.COLOR_BGR2HSV)
+    hgt = hsv[..., 2] > 235
+    warm = (hgt & (hsv[..., 0] >= 8) & (hsv[..., 0] <= 32) & (hsv[..., 1] > 60) & (wb > 0.5)).astype(np.uint8)
+    cool = (hgt & (hsv[..., 1] < 40) & (wb > 0.5)).astype(np.uint8)
+    val = hsv[..., 2].astype(np.float32)
+    def blobs(mask, amin, amax, round_only=False):
+        n, lab, st, _ = cv2.connectedComponentsWithStats(mask, 8); out = np.zeros(mask.shape, np.float32)
+        for i in range(1, n):
+            a = st[i, cv2.CC_STAT_AREA]; w, h = st[i, cv2.CC_STAT_WIDTH], st[i, cv2.CC_STAT_HEIGHT]
+            if not (amin <= a <= amax and (not round_only or (0.7 < w / max(1, h) < 1.4 and a > 0.55 * w * h))): continue
+            # a light glows against darker surroundings (a flower's yellow centre on white petals does not)
+            blob = (lab == i).astype(np.uint8); ring = cv2.dilate(blob, np.ones((41, 41), np.uint8)) - cv2.dilate(blob, np.ones((9, 9), np.uint8))
+            if val[ring > 0].mean() < val[blob > 0].mean() - 70: out[blob > 0] = 1
+        return out
+    warmm = cv2.GaussianBlur(blobs(warm, 30, 9000), (0, 0), 18)
+    coolm = cv2.GaussianBlur(blobs(cool, 1500, 60000, True), (0, 0), 28)
+    # lamps read as lamps only in a night or dark scene; in a bright pastel painting a warm bright spot is a highlight
+    # on a flower or on gold, and the twinkles already cover it
+    if val[wb > 0.5].mean() > 150: warmm = warmm * 0
+    return warmm, coolm
+
+
+def render(im, m, cfg, out_hd, out_small, seconds=16.0):
+    rng = np.random.default_rng(cfg.get("seed", 7))
+    wb = border_weight(m)
+    # what the wind moves: the whole decoration (flowers and ribbons all round), or only the soft zones the design
+    # names (garlands, drapes) so stone and metal stay still; a hanging strand swings more toward its free end
+    zw = wb.copy()
+    if cfg.get("sway_zones"):
+        zw = np.zeros((H, W), np.float32)
+        for z in cfg["sway_zones"]:
+            x0, y0, x1, y1 = [int(v * (W if i % 2 == 0 else H)) for i, v in enumerate(z["box"])]
+            k = np.ones((y1 - y0, x1 - x0), np.float32)
+            if z.get("hang"): k *= np.linspace(0.15, 1.0, y1 - y0, dtype=np.float32)[:, None]
+            zw[y0:y1, x0:x1] = np.maximum(zw[y0:y1, x0:x1], k)
+        zw = cv2.GaussianBlur(zw, (0, 0), 25) * wb
+    sway = cfg.get("sway", 1.0) * 4.0  # pixels at 1080 wide: enough to feel alive, too little to bend the frame
+    f1, f2 = smooth_field(cfg.get("seed", 7)) * 6.283, smooth_field(cfg.get("seed", 7) + 1) * 6.283
+    gx, gy = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32))
+    glints = find_glints(im, wb, n=cfg.get("glints", 110), seed=cfg.get("seed", 7))
+    tint = np.array(cfg.get("glint_bgr", [235, 245, 255]), np.float32) / 255
+    stars = {}
+    warmm, coolm = light_sources(im, wb)
+    diag = (gx * 0.55 + gy * 0.85) / (W * 0.55 + H * 0.85)
+    base = im.astype(np.float32)
+    # a dark-toned panel that is only mid-dark (light words reach under 4.5:1 on it) is deepened, the panel alone,
+    # until light words read well; the decoration keeps its own colours
+    if m["tone"] == "dark" and m["lum"] > 0.38:
+        k = 0.38 / m["lum"]; panel = (1 - wb)[..., None]
+        base = base * (1 - panel * (1 - k))
+    frames = int(seconds * FPS)
+    enc = lambda out, size, crf: subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+        "-vf", f"scale={size[0]}:{size[1]}:flags=lanczos", "-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart", out + ".part.mp4"], stdin=subprocess.PIPE)
+    ph, ps = enc(out_hd, (W, H), 21), enc(out_small, (540, 960), 24)
+    still = None
+    for k in range(frames):
+        t = k / FPS
+        # wind: a slow wave through the decoration (two periods that both divide the loop: it plays seamlessly)
+        a = 2 * math.pi * t / (seconds / 2); b = 2 * math.pi * t / (seconds / 3)
+        dx = sway * zw * (np.sin(a + f1) * 0.7 + np.sin(b + f2) * 0.3)
+        dy = sway * 0.55 * zw * np.cos(a * 1.0 + f2)
+        fr = cv2.remap(base, gx + dx, gy + dy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        # light sweep across the decoration, once per loop
+        c = -0.25 + 1.5 * ((t / seconds) % 1.0)
+        band = np.exp(-((diag - c) / 0.07) ** 2) * wb * cfg.get("sweep", 0.16)
+        fr = fr + (255 - fr) * band[..., None]
+        # lanterns flicker, the moon breathes
+        if warmm.any():
+            fl = 0.10 * (math.sin(t * 7.1) * 0.5 + math.sin(t * 12.7 + 1) * 0.3 + math.sin(t * 3.3) * 0.2)
+            fr = fr + (255 - fr) * (warmm * (0.18 + fl))[..., None] * np.array([0.55, 0.8, 1.0], np.float32)
+        if coolm.any():
+            fr = fr + (255 - fr) * (coolm * (0.10 + 0.08 * math.sin(2 * math.pi * t / (seconds / 2))))[..., None]
+        # twinkles on the highlights
+        for (x, y, ph0, per, size) in glints:
+            v = max(0.0, math.sin(2 * math.pi * t / (seconds / round(seconds / per)) + ph0)) ** 8
+            if v < 0.02: continue
+            sz = int(size); st = stars.get(sz)
+            if st is None: st = stars[sz] = star(sz)
+            sh = st.shape[0] // 2; x0, y0 = int(x + dx[y, x]) - sh, int(y + dy[y, x]) - sh
+            x1, y1 = x0 + st.shape[1], y0 + st.shape[0]
+            if x0 < 0 or y0 < 0 or x1 > W or y1 > H: continue
+            reg = fr[y0:y1, x0:x1]; al = (st * v)[..., None]
+            fr[y0:y1, x0:x1] = reg + (255 * tint - reg) * al
+        out = np.clip(fr, 0, 255).astype(np.uint8)
+        if k == int(FPS * 2): still = out
+        ph.stdin.write(out.tobytes()); ps.stdin.write(out.tobytes())
+    for p, o in ((ph, out_hd), (ps, out_small)):
+        p.stdin.close(); p.wait()
+        if p.returncode: raise SystemExit(f"ffmpeg failed for {o}")
+        os.replace(o + ".part.mp4", o)
+    return still, len(glints), bool(warmm.any()), bool(coolm.any())
+
+
+# ── the Studio's story entries ──
+ROOT = Path(__file__).resolve().parent.parent
+QI = ROOT / "media" / "qi"
+SECONDS = 16.0
+# scene order and lengths (each fits inside the 16 s video); the words' layout per scene comes from a story already
+# in the Studio (its flows: lines, roles, fonts and sizes), so every story reads the same way
+SCENES = [("bismillah", 8.0), ("invite", 9.0), ("couple", 8.0), ("groom", 8.0), ("bride", 8.0), ("events", 10.0), ("save", 8.0), ("closing", 9.0)]
+FLOWS_FROM = "qs_mg_emerald_doors"
+ART_WIDTH = {"allah_medallion": 230, "bismillah": 520, "azwaja": 420, "barakallah": 400}
+
+
+def recolour_art(name, hexcol):
+    """A gold calligraphy picture in the design's own colour: same shape (its alpha), new ink."""
+    src = QI / "art" / name
+    tag = hexcol.lstrip("#").lower(); parts = name.rsplit("_", 2)
+    out = QI / "art" / f"{parts[0]}_{tag}_{parts[2]}"
+    if not out.exists():
+        a = cv2.imread(str(src), cv2.IMREAD_UNCHANGED)
+        r, g, b = int(tag[0:2], 16), int(tag[2:4], 16), int(tag[4:6], 16)
+        col = np.zeros_like(a); col[..., 0], col[..., 1], col[..., 2], col[..., 3] = b, g, r, a[..., 3]
+        cv2.imwrite(str(out), col)
+    return "qi/art/" + out.name
+
+
+def scene_entry(d, m, sid, dur, i, src_scene):
+    pal = d["palette"]; area = list(m["area"])
+    P = m["panel"]; full = [round(P[0] + 0.03 * (P[2] - P[0]), 4), round(P[1] + 0.02 * (P[3] - P[1]), 4), round(P[2] - 0.03 * (P[2] - P[0]), 4), round(P[3] - 0.02 * (P[3] - P[1]), 4)]
+    start = round(((i * 3.0) % max(0.01, SECONDS - dur)), 3)
+    pics = []
+    for pic in src_scene.get("pictures", []):
+        f = Path(pic["file"]).name
+        if pic.get("kind") != "art": continue
+        # calligraphy at a size that reads on a phone, by its width on the 1080 px frame
+        want = next((v for pre, v in ART_WIDTH.items() if f.startswith(pre)), pic["w"])
+        k = want / pic["w"]; w = round(pic["w"] * k, 1); h = round(pic["h"] * k, 1)
+        # inside the words' area, so it joins the words (right above them) instead of sitting on the decoration
+        pics.append({"file": recolour_art(f, d["art"]), "kind": "art", "x": round(W / 2 - w / 2, 1), "y": round(area[1] * H, 1), "w": w, "h": h})
+    return {"id": sid if sid != "events" else "event", "dur": dur, "bg": {"file": f"qi/bg/{d['id']}.mp4", "hd": d["id"], "from": start, "until": round(start + dur, 3)},
+            "area": area, "areaFull": full, "delay": 0.6, "reveal": "rise", "palette": pal, "flow": src_scene["flow"], "pictures": pics, "cut": False}
+
+
+def build(cfg_path):
+    cfg = json.loads(Path(cfg_path).read_text(encoding="utf-8")); base_dir = Path(cfg_path).parent
+    data = json.loads((QI / "stories.json").read_text(encoding="utf-8"))
+    ref = next(s for s in data["stories"] if s["id"] == FLOWS_FROM)
+    ref_sc = {s["id"]: s for s in ref["scenes"]}; ref_sc["events"] = ref["events"]["base"]
+    (QI / "bg-hd").mkdir(exist_ok=True)
+    only = set(sys.argv[3:])
+    for d in cfg["designs"]:
+        if only and d["id"] not in only: continue
+        im = load(base_dir / d["image"]); m = measure(im)
+        still, n, warm, cool = render(im, m, d, str(QI / "bg-hd" / f"{d['id']}.mp4"), str(QI / "bg" / f"{d['id']}.mp4"), SECONDS)
+        cv2.imwrite(str(QI / "posters" / f"{d['id']}.jpg"), cv2.resize(still, (540, 960), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 86])
+        scenes = []
+        for i, (sid, dur) in enumerate(SCENES):
+            e = scene_entry(d, m, sid, dur, i, ref_sc[sid])
+            scenes.append({"id": "events"} if sid == "events" else e)
+            if sid == "events": events = {"base": e, "variants": []}
+        story = {"id": "qs_" + d["id"], "source": d["id"], "name": d["name"], "description": d["description"], "tags": ["painted", *d.get("colors", [])],
+                 "fonts": d["fonts"], "palette": d["palette"], "poster": f"qi/posters/{d['id']}.jpg", "posterArea": m["area"], "defaults": ref.get("defaults", {}),
+                 "scenes": scenes, "events": events, "look": d.get("look"), "occasions": d.get("occasions"), "colors": d.get("colors"), "painted": True}
+        data["stories"] = [s for s in data["stories"] if s["id"] != story["id"]] + [story]
+        print(f"ok {d['id']}: panel {m['panel']} area {m['area']} ({m['tone']}), {n} sparkles, lanterns {warm}, moon {cool}")
+    (QI / "stories.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+if __name__ == "__main__":
+    if sys.argv[1] == "measure":
+        im = load(sys.argv[2]); m = measure(im)
+        print(json.dumps({k: v for k, v in m.items() if k not in ("detail", "scale")}))
+        if len(sys.argv) > 3: draw_measure(im, m, sys.argv[3])
+    elif sys.argv[1] == "build":
+        build(sys.argv[2])
