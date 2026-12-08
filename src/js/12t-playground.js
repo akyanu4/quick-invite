@@ -222,13 +222,22 @@ function pgPlayer(cv, doc, opts = {}) {
     pause() { st.playing = false; cancelAnimationFrame(st.raf); },
     seek(T) { st.T = Math.max(0, Math.min(st.plan?.total || 0, T)); if (st.playing) st.t0 = performance.now() - st.T * 1000; draw(); },
     total: () => st.plan?.total || 0,
+    starts: () => (st.plan?.scenes || []).map((s) => s.start),
   };
   return api_;
 }
-function pgControls(onPlay, onSeek) {
-  const c = h(`<div class="pg-ctl"><button class="btn primary sm" data-pp>${icon('play', 14)}Play</button><input type="range" min="0" max="1000" value="0" aria-label="Time"><span class="pg-time">0.0 s</span></div>`);
+/** Play, a time slider and, given a player (nav: now(), total(), starts()), previous / next page and 5 s back / forward. */
+function pgControls(onPlay, onSeek, nav) {
+  const c = h(`<div class="pg-ctl"><button class="btn primary sm" data-pp>${icon('play', 14)}Play</button><input type="range" min="0" max="1000" value="0" aria-label="Time"><span class="pg-time">0.0 s</span>
+    ${nav ? '<span class="pg-jump"><button class="btn ghost sm" data-j="prev" title="Previous page">⏮</button><button class="btn ghost sm" data-j="-5" title="Back 5 seconds">↺ 5s</button><button class="btn ghost sm" data-j="5" title="Forward 5 seconds">5s ↻</button><button class="btn ghost sm" data-j="next" title="Next page">⏭</button></span>' : ''}</div>`);
   const btn = $('[data-pp]', c), r = $('input', c), t = $('.pg-time', c);
   btn.onclick = () => onPlay(btn); r.oninput = () => onSeek(+r.value / 1000);
+  if (nav) $$('[data-j]', c).forEach((b) => (b.onclick = () => {
+    const tot = nav.total(); if (!tot) return;
+    const T = nav.now(), st = nav.starts(), j = b.dataset.j;
+    let to = j === 'prev' ? (st.filter((s) => s < T - 1).pop() ?? 0) : j === 'next' ? (st.find((s) => s > T + 0.05) ?? tot) : T + +j;
+    onSeek(clamp(to, 0, tot - 0.01) / tot);
+  }));
   return { el: c, set(T, total) { r.value = total ? Math.round((T / total) * 1000) : 0; t.textContent = `${T.toFixed(1)} / ${total.toFixed(1)} s`; }, label(playing) { btn.innerHTML = playing ? `${icon('pause', 14)}Pause` : `${icon('play', 14)}Play`; } };
 }
 function pgPreview(doc, name) {
@@ -237,7 +246,7 @@ function pgPreview(doc, name) {
   const cv = $('canvas', m); cv.width = Math.round((640 * W) / H); cv.height = 640; cv.style.width = Math.round((360 * W) / H) + 'px'; cv.style.height = '360px';
   let ctl;
   const pl = pgPlayer(cv, doc, { onTime: (T, tot) => ctl.set(T, tot), onEnd: () => ctl.label(false) });
-  ctl = pgControls(() => { if (pl.st.playing) { pl.pause(); ctl.label(false); } else { pl.play(); ctl.label(true); } }, (k) => pl.seek(k * pl.total()));
+  ctl = pgControls(() => { if (pl.st.playing) { pl.pause(); ctl.label(false); } else { pl.play(); ctl.label(true); } }, (k) => pl.seek(k * pl.total()), { now: () => pl.st.T, total: pl.total, starts: pl.starts });
   $('.pg-sheet', m).appendChild(ctl.el);
   m.addEventListener('closing', () => pl.pause());
   pl.ready.then(() => { pl.play(); ctl.label(true); });
@@ -258,7 +267,7 @@ function pgCompare(comp, url, ver) {
   ctl = pgControls(() => {
     if (pl.st.playing) { pl.pause(); v.pause(); ctl.label(false); return; }
     v.currentTime = pl.st.T; pl.play(); v.play().catch(() => {}); ctl.label(true);
-  }, (k) => { const T = k * Math.max(pl.total(), v.duration || 0); pl.seek(T); v.currentTime = T; });
+  }, (k) => { const T = k * Math.max(pl.total(), v.duration || 0); pl.seek(T); v.currentTime = T; }, { now: () => pl.st.T, total: () => Math.max(pl.total(), v.duration || 0), starts: pl.starts });
   // keep the two in step: the video's clock leads while playing
   v.addEventListener('timeupdate', () => { if (pl.st.playing && Math.abs(v.currentTime - pl.st.T) > 0.25) pl.seek(v.currentTime); });
   v.addEventListener('ended', () => { pl.pause(); ctl.label(false); });

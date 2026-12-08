@@ -761,3 +761,15 @@ body.editing .site-foot { display: none }
 .nav a { white-space: nowrap; flex: none; }
 .top .brand, .top .btn { flex: none; }
 @media (max-width: 1100px) { .top { gap: 10px } .nav a { padding-left: 8px; padding-right: 8px } }
+/* the preview's timeline: tap or drag to jump; marks where pages start */
+.vseek { flex: 1; position: relative; padding: 10px 0; cursor: pointer; touch-action: none; }
+.vseek:focus-visible { outline: 2px solid #E2C27E; outline-offset: 2px; border-radius: 4px; }
+.vseek .vprog { height: 5px; }
+.vmarks { position: absolute; inset: 0; pointer-events: none; }
+.vmarks b { position: absolute; top: 50%; width: 2px; height: 11px; margin: -5.5px 0 0 -1px; background: rgba(255,255,255,.55); border-radius: 1px; }
+.vprog i { position: relative; }
+.vjump { display: flex; justify-content: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.vjump .btn { min-width: 64px; }
+.vseek.off { pointer-events: none; opacity: .5; }
+.pg-jump { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.pg-ctl { flex-wrap: wrap; }

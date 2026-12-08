@@ -45,7 +45,7 @@ async function openLook(id, ev, siblings = null) {
   const cv = $('canvas', m); cv.width = Math.round((640 * W) / H); cv.height = 640; cv.style.width = Math.round((360 * W) / H) + 'px'; cv.style.height = '360px';
   let ctl;
   const pl = pgPlayer(cv, look.doc, { onTime: (T, tot) => ctl.set(T, tot), onEnd: () => ctl.label(false) });
-  ctl = pgControls(() => { if (pl.st.playing) { pl.pause(); ctl.label(false); } else { pl.play(); ctl.label(true); } }, (k) => pl.seek(k * pl.total()));
+  ctl = pgControls(() => { if (pl.st.playing) { pl.pause(); ctl.label(false); } else { pl.play(); ctl.label(true); } }, (k) => pl.seek(k * pl.total()), { now: () => pl.st.T, total: pl.total, starts: pl.starts });
   $('.pg-stage', m).after(ctl.el);
   m.addEventListener('closing', () => pl.pause());
   pl.ready.then(() => { pl.play(); ctl.label(true); });

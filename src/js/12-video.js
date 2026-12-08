@@ -236,6 +236,17 @@ async function syncVideos(targets, exact) {
  * opened late). Returns false while a background the viewer sees is still loading or catching up: the caller then
  * holds its clock, so words never run ahead of the picture (a door opening, a couple walking in).
  */
+/** Paused at T: every background video shows its frame for T and stays still (after a jump on the timeline). */
+function holdVideosAt(targets) {
+  for (const [key, v] of MEDIA.videos) if (key.includes('|') && !v.paused) v.pause();
+  for (const [key, { t, exact }] of targets) {
+    if (!exact) continue;
+    const v = MEDIA.videos.get(key); if (!v) continue;
+    if (!v.paused) v.pause();
+    if (Math.abs(t - v.currentTime) > 0.02) { try { v.currentTime = t; } catch {} }
+  }
+}
+
 function nudgeVideos(targets) {
   let ready = true;
   for (const [key, v] of MEDIA.videos) if (key.includes('|') && !targets.has(key) && !v.paused) v.pause();
@@ -383,6 +394,24 @@ function openVideo() {
   };
   fill();
   $('#v-play').onclick = () => (V.playing ? pauseVideo() : playVideo());
+  // jumping: tap or drag the bar; previous / next page; 5 seconds back / forward; ← → and space on a keyboard
+  const bar = $('#v-seek');
+  const at = (e) => { const r = bar.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * V.plan.total; };
+  bar.onpointerdown = (e) => {
+    if (!V.plan) return; e.preventDefault(); bar.setPointerCapture(e.pointerId);
+    const was = V.playing; if (was) pauseVideo(); vSeek(at(e));
+    bar.onpointermove = (ev) => vSeek(at(ev));
+    bar.onpointerup = bar.onpointercancel = () => { bar.onpointermove = bar.onpointerup = bar.onpointercancel = null; if (was) playVideo(); };
+  };
+  bar.onkeydown = (e) => { if (e.key === 'Home') { e.preventDefault(); vSeek(0); } if (e.key === 'End') { e.preventDefault(); vSeek(V.plan.total); } };
+  $('#v-prev').onclick = () => vPage(-1); $('#v-next').onclick = () => vPage(1);
+  $('#v-back5').onclick = () => vSeek(V.t - 5); $('#v-fwd5').onclick = () => vSeek(V.t + 5);
+  if (!V.keys) { V.keys = true; document.addEventListener('keydown', (e) => {
+    const m = $('#m-video'); if (!m || m.hidden || !V.plan || e.target.closest('input, textarea, select, [contenteditable]')) return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); vSeek(V.t - 5); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); vSeek(V.t + 5); }
+    else if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); V.playing ? pauseVideo() : playVideo(); }
+  }); }
   const ec = $('#v-end'); ec.checked = V.endCard !== false; ec.onchange = () => { V.endCard = ec.checked; rebuildVideo(); };
   imageReady(shopCard().logo); shopCardUI();
   $('#v-record').onclick = recordVideo;
@@ -399,7 +428,7 @@ function rebuildVideo() {
   const k = Math.min(1, (420 * Math.min(2, devicePixelRatio || 1)) / W);
   cv.width = Math.round(W * k); cv.height = Math.round(H * k); V.k = k;
   V.t = Math.min(V.plan.total - 0.01, V.plan.scenes[0].lastIn + 0.2);
-  drawFrame(cv.getContext('2d'), V.plan, V.t, k); updateVBar();
+  drawFrame(cv.getContext('2d'), V.plan, V.t, k); updateVBar(); vMarks();
   const q = checkPlan(V.plan);
   V.check = q;
   const score = Math.round(q.scenes.reduce((s, x) => s + x.score, 0) / q.scenes.length);
@@ -410,9 +439,10 @@ function rebuildVideo() {
 }
 
 function fmtTime(s) { s = Math.max(0, s); return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
-function updateVBar() { $('#v-prog').style.width = (V.t / V.plan.total) * 100 + '%'; $('#v-time').textContent = `${fmtTime(V.t)} / ${fmtTime(V.plan.total)}`; $('#v-play').innerHTML = icon(V.playing ? 'pause' : 'play'); }
+function updateVBar() { $('#v-prog').style.width = (V.t / V.plan.total) * 100 + '%'; const sk = $('#v-seek'); if (sk) { sk.setAttribute('aria-valuenow', Math.round(V.t)); sk.setAttribute('aria-valuemax', Math.round(V.plan.total)); sk.setAttribute('aria-valuetext', `${fmtTime(V.t)} of ${fmtTime(V.plan.total)}`); } $('#v-time').textContent = `${fmtTime(V.t)} / ${fmtTime(V.plan.total)}`; $('#v-play').innerHTML = icon(V.playing ? 'pause' : 'play'); }
 
 function playVideo() {
+  if (V.recording) return;
   if (V.t >= V.plan.total - 0.05) V.t = 0;
   V.playing = true;
   try {
@@ -433,6 +463,31 @@ function playVideo() {
   };
   tick(); updateVBar();
 }
+/** Jump the preview to T (seconds). While playing it carries on from there (music too); while paused it shows that
+ *  moment, redrawn a few times as the background videos land on their frame. */
+function vSeek(T) {
+  if (!V.plan || V.recording) return;
+  const was = V.playing; if (was) pauseVideo();
+  V.t = clamp(T, 0, V.plan.total - 0.01);
+  const ctx = $('#vcv').getContext('2d');
+  clearTimeout(V.seekRedraw);
+  if (was) { nudgeVideos(videoTargets(V.plan, V.t)); return playVideo(); }
+  holdVideosAt(videoTargets(V.plan, V.t)); drawFrame(ctx, V.plan, V.t, V.k); updateVBar();
+  let n = 0; const again = () => { if (V.playing || !V.plan) return; drawFrame(ctx, V.plan, V.t, V.k); if (++n < 8) V.seekRedraw = setTimeout(again, 120); };
+  V.seekRedraw = setTimeout(again, 120);
+}
+/** Where each page starts (for previous / next page and the marks on the bar). */
+const vPageStarts = () => (V.plan?.scenes || []).map((s) => s.start);
+function vPage(dir) {
+  const st = vPageStarts(); if (!st.length) return;
+  if (dir < 0) { const i = st.findLastIndex((s) => s < V.t - 1); vSeek(i >= 0 ? st[i] : 0); } // within the first second of a page: the page before
+  else { const n = st.find((s) => s > V.t + 0.05); vSeek(n ?? V.plan.total - 0.01); }
+}
+function vMarks() {
+  const m = $('#v-marks'); if (!m || !V.plan) return;
+  m.innerHTML = vPageStarts().slice(1).map((s) => `<b style="left:${(s / V.plan.total) * 100}%"></b>`).join('');
+}
+
 function pauseVideo() { V.playing = false; cancelAnimationFrame(V.raf); if (V.stopMusic) { V.stopMusic(); V.stopMusic = null; } if (V.plan && $('#v-play')) updateVBar(); }
 
 function pickMime() {
@@ -489,6 +544,9 @@ async function recordVideo() {
   if (!V.check?.ok) return;
   pauseVideo();
   const btn = $('#v-record'); btn.disabled = true;
+  // recording shares the background videos with the preview: no playing or jumping until it's done
+  const lock = (on) => { V.recording = on; ['#v-play', '#v-prev', '#v-back5', '#v-fwd5', '#v-next'].forEach((q) => { const b = $(q); if (b) b.disabled = on; }); $('#v-seek')?.classList.toggle('off', on); };
+  lock(true);
   const out = $('#v-result'); out.innerHTML = `<p class="note">Recording ${fmtTime(V.plan.total)} of video in real time. Keep this tab open… <b id="v-pct">0%</b></p>`;
   try {
     const { blob, ext } = await renderVideoBlob(V.plan, V.music, V.buffer, (p) => { const e = $('#v-pct'); if (e) e.textContent = Math.min(100, Math.round(p * 100)) + '%'; });
@@ -497,7 +555,7 @@ async function recordVideo() {
   } catch (e) {
     console.error(e); out.innerHTML = `<p class="gate bad">${esc(e.message || 'The video could not be recorded.')}</p>`;
   }
-  btn.disabled = false;
+  btn.disabled = false; lock(false);
 }
 
 /** Short reveal used by Preview. */

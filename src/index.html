@@ -321,7 +321,8 @@
   <div class="sheet wide">
     <button class="icon-btn close" data-close aria-label="Close">${'close'}</button>
     <div class="video-view">
-      <div class="video-stage"><canvas id="vcv"></canvas><div class="vbar"><button class="icon-btn light" id="v-play" aria-label="Play">${'play'}</button><div class="vprog"><i id="v-prog"></i></div><span id="v-time">0:00</span></div></div>
+      <div class="video-stage"><canvas id="vcv"></canvas><div class="vbar"><button class="icon-btn light" id="v-play" aria-label="Play">${'play'}</button><div class="vseek" id="v-seek" role="slider" tabindex="0" aria-label="Video position" aria-valuemin="0"><div class="vprog"><i id="v-prog"></i></div><div class="vmarks" id="v-marks" aria-hidden="true"></div></div><span id="v-time">0:00</span></div>
+      <div class="vjump"><button class="btn ghost sm" id="v-prev" title="Previous page">⏮ Page</button><button class="btn ghost sm" id="v-back5" title="Back 5 seconds (←)">↺ 5s</button><button class="btn ghost sm" id="v-fwd5" title="Forward 5 seconds (→)">5s ↻</button><button class="btn ghost sm" id="v-next" title="Next page">Page ⏭</button></div></div>
       <div class="video-info">
         <h2 id="m-video-title">Video invitation</h2>
         <label class="field"><span>Style</span>
