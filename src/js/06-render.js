@@ -145,7 +145,8 @@ const measureCanvas = document.createElement('canvas').getContext('2d');
  * when they don't fit, fonts and gaps shrink together (never below each role's readable minimum).
  */
 /** How much a picture in the text block shrinks when the words must: calligraphy gives way before the words do. */
-const picK = (el, f) => (el.type === 'media' ? Math.max(0.45, Math.pow(Math.min(f, 1), 1.8)) : Math.min(f, 1));
+// pictures in the words' block shrink faster than the words when space is short; calligraphy the frame check moved into the block keeps at least 75% (it is read)
+const picK = (el, f) => (el.type === 'media' ? Math.max(el.story === 'art' && el.joined ? 0.75 : 0.45, Math.pow(Math.min(f, 1), 1.8)) : Math.min(f, 1));
 /** A soft rounded panel behind the page's words: dark under light text, light under dark text, edges blurred. */
 function drawTextPanel(c, scene) {
   const ts = scene.elements.filter((e) => e.type === 'text' && !e.hidden && e._ink && e.text.trim());
@@ -186,8 +187,11 @@ function layoutIn(scene, area) {
   colR = { x: x0, y: y0, w: Math.min(colR.x + colR.w, safe.x + safe.w) - x0, h: Math.min(colR.y + colR.h, sb) - y0 };
   // set by the frame check (13b inspectAndFix): calligraphy landed on a border, so the block keeps clear of that edge
   if (scene.clearTop || scene.clearBottom) {
-    const top = Math.min(scene.clearTop || 0, colR.h * 0.3), bot = Math.min(scene.clearBottom || 0, colR.h * 0.3 - top);
-    colR = { ...colR, y: colR.y + top, h: colR.h - top - Math.max(0, bot) };
+    // each side at most 35%, the words keep at least 40% of the area; when both press, the bottom limit holds
+    // (it keeps the words off the picture below them) and the top step gives way
+    const bot = Math.min(Math.max(0, scene.clearBottom || 0), colR.h * 0.35);
+    const top = Math.max(0, Math.min(scene.clearTop || 0, colR.h * 0.35, colR.h * 0.6 - bot));
+    colR = { ...colR, y: colR.y + top, h: colR.h - top - bot };
   }
   // a fixed picture at the top or bottom of the text area (calligraphy, a monogram) shortens it, so words start clear of it
   for (const e of scene.elements) {

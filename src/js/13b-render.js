@@ -95,6 +95,29 @@ async function inspectAndFix(build) {
     for (const r of mats) { r.elRef.material = null; r.elRef.matFixed = true; if (!fixed.includes(r.pageRef)) fixed.push(r.pageRef); }
     plan = build(); seen = await inspectPlan(plan);
   }
+  // calligraphy with its own place, on a drawing or a border: it joins the words, right above the first line (or below
+  // the last when it sat under them), with the same gap as between lines. The block then stays inside the design's
+  // text area (never higher) and the step below moves it, calligraphy included, into clear space.
+  const lone = seen.filter((r) => r.level === 'critical' && r.elRef && isArt(r.elRef) && !r.elRef.inFlow && r.pageRef && /busy/.test(r.msg || ''));
+  if (lone.length) {
+    for (const r of lone) {
+      const e = r.elRef, pg = r.pageRef, { col, ink } = r.where || {};
+      const above = !col || !ink || ink.y + ink.h / 2 < col.y + col.h / 2;
+      e._preJoin = { auto: e.auto, inFlow: e.inFlow, x: e.x, y: e.y, at: pg.elements.indexOf(e) };
+      pg.elements.splice(pg.elements.indexOf(e), 1);
+      const texts = pg.elements.map((x, i) => [x, i]).filter(([x]) => x.type === 'text' && !x.hidden && x.auto);
+      pg.elements.splice(above ? (texts[0]?.[1] ?? 0) : (texts.length ? texts[texts.length - 1][1] + 1 : pg.elements.length), 0, e);
+      Object.assign(e, { auto: true, inFlow: true, joined: true });
+      // the words make room for it; the block never spreads past where they ended (or began), onto the picture
+      const { words } = r.where || {};
+      if (col && words) {
+        if (above) pg.clearBottom = Math.max(pg.clearBottom || 0, col.y + col.h - words.bottom - 8);
+        else pg.clearTop = Math.max(pg.clearTop || 0, words.top - col.y - 8);
+      }
+      if (!fixed.includes(pg)) fixed.push(pg);
+    }
+    plan = build(); seen = await inspectPlan(plan);
+  }
   // calligraphy on a border: the words' block keeps clear of that edge (one step = 3.5% of the height, three at most),
   // so the whole block moves into the clear space and fits itself there; a panel is only the last resort
   for (let round = 0; round < 3; round++) {
@@ -111,10 +134,32 @@ async function inspectAndFix(build) {
     }
     plan = build(); seen = await inspectPlan(plan);
   }
+  // a fix must never squeeze the words past the room they have (they can't shrink below a readable size, so they
+  // would spill onto the picture): take back the steps one at a time, then the join
+  const unjoin = (pg) => {
+    for (const e of pg.elements.filter((x) => x.joined && x._preJoin)) { // back to its own place
+      const o = e._preJoin; pg.elements.splice(pg.elements.indexOf(e), 1); pg.elements.splice(Math.min(o.at, pg.elements.length), 0, e);
+      Object.assign(e, { auto: o.auto, inFlow: o.inFlow, x: o.x, y: o.y }); delete e.joined; delete e._preJoin;
+    }
+  };
+  for (let round = 0; round < 5; round++) {
+    const over = fixed.filter((pg) => (pg.clearSteps || pg.elements.some((x) => x.joined)) && plan.scenes.some((sc) => sc.page === pg && sc.sub._fit?.overflow));
+    if (!over.length) break;
+    const step = FORMATS[plan.format].H * 0.035;
+    for (const pg of over) {
+      if (pg.clearSteps) { pg.clearSteps--; if (pg.clearTop) pg.clearTop = Math.max(0, pg.clearTop - step); else pg.clearBottom = Math.max(0, (pg.clearBottom || 0) - step); }
+      else { unjoin(pg); delete pg.clearTop; delete pg.clearBottom; }
+    }
+    plan = build(); seen = await inspectPlan(plan);
+  }
   // moving the words did not clear it (the calligraphy has its own place, it does not move with them): undo the move
-  const stuck = [...new Set(seen.filter((r) => r.level === 'critical' && r.elRef && isArt(r.elRef) && r.pageRef?.clearSteps).map((r) => r.pageRef))];
+  const stuck = [...new Set(seen.filter((r) => r.level === 'critical' && r.elRef && isArt(r.elRef) && (r.pageRef?.clearSteps || r.elRef.joined)).map((r) => r.pageRef))];
   if (stuck.length) {
-    for (const pg of stuck) { delete pg.clearTop; delete pg.clearBottom; delete pg.clearSteps; fixed.splice(fixed.indexOf(pg), 1); }
+    for (const pg of stuck) {
+      delete pg.clearTop; delete pg.clearBottom; delete pg.clearSteps; // (also the room the words made for joined calligraphy)
+      unjoin(pg);
+      if (fixed.includes(pg)) fixed.splice(fixed.indexOf(pg), 1);
+    }
     plan = build(); seen = await inspectPlan(plan);
   }
   for (let round = 0; round < 2; round++) { // a soft panel, then a firmer one
@@ -210,7 +255,9 @@ async function inspectPlan(plan) {
         if (!prev || rank[r.level] > rank[prev.level] || (rank[r.level] === rank[prev.level] && (r.busy - prev.busy) > 2)) {
           Object.defineProperty(r, 'pageRef', { value: sc.page, enumerable: false }); // not sent back, used to fix the page
           Object.defineProperty(r, 'elRef', { value: (sc.page.elements || []).find((e) => e.id === el.id) || null, enumerable: false });
-          Object.defineProperty(r, 'where', { value: { col: sc.sub._fit?.col || null, ink: { ...el._ink } }, enumerable: false });
+          const tx = sc.sub.elements.filter((x) => x.type === 'text' && !x.hidden && x._ink && x.text.trim());
+          const words = tx.length ? { top: Math.min(...tx.map((x) => x._ink.y)), bottom: Math.max(...tx.map((x) => x._ink.y + x._ink.h)) } : null;
+          Object.defineProperty(r, 'where', { value: { col: sc.sub._fit?.col || null, ink: { ...el._ink }, words }, enumerable: false });
           worst.set(el.id, r);
         }
       }
