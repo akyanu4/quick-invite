@@ -63,7 +63,7 @@ async function crGoogleButton(el) {
       const j = res ? await res.json().catch(() => ({})) : {};
       if (!res || !res.ok) return toast(!res ? 'No connection. Try again.' : j.error || 'Sign-in failed. Try again.', 'bad');
       try { localStorage.setItem(CUST_KEY, JSON.stringify({ token: j.token, email: j.email, name: j.name })); } catch {}
-      toast(`Signed in as ${j.email}.`); crRefreshFree();
+      toast(`Signed in as ${j.email}.`); crRefreshFree(); if (window.acctRender) acctRender(); if (CR.afterSignin) { const f = CR.afterSignin; CR.afterSignin = null; f(); }
     } });
     el.innerHTML = ''; google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', width: Math.min(320, el.clientWidth || 300) });
   } catch (e) { el.innerHTML = `<p class="cr-err">${esc(e.message)}</p>`; }
@@ -126,7 +126,7 @@ function cardPick(body) {
     if (!sign.hidden && !sign.dataset.ready) { sign.dataset.ready = '1'; crGoogleButton($('.cr-gbtn', sign)); }
     acct.hidden = CR.ai !== true || (!CR.account && !CR.free?.unlimited);
     if (CR.free?.unlimited && !CR.account) acct.textContent = typeof adminToken === 'function' && adminToken() ? 'Signed in as the studio: AI readings have no limit.' : 'Signed in as a shop: AI readings have no limit.';
-    if (CR.account) { acct.innerHTML = `Signed in as ${esc(CR.account.email)} · <button class="link">Sign out</button>`; $('button', acct).onclick = () => { try { localStorage.removeItem(CUST_KEY); } catch {} try { google.accounts.id.disableAutoSelect(); } catch {} CR.account = null; crRefreshFree(); }; }
+    if (CR.account) { acct.innerHTML = `Signed in as ${esc(CR.account.email)} · <button class="link">Sign out</button>`; $('button', acct).onclick = () => { try { localStorage.removeItem(CUST_KEY); } catch {} try { google.accounts.id.disableAutoSelect(); } catch {} CR.account = null; crRefreshFree(); if (window.acctRender) acctRender(); }; }
     speed.hidden = !aiOn() || !crCanAI();
     go.disabled = !CR.photos.length || (aiOn() && !crCanAI());
     $$('button', speed).forEach((b) => b.classList.toggle('on', b.dataset.q === CR.quality));

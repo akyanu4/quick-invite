@@ -742,3 +742,16 @@ body.editing .site-foot { display: none }
 .cloud-body button.link { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; font: inherit; font-size: 13px; }
 .cr-signin { margin: 8px 0 4px; min-height: 44px; }
 .cr-account .link { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; font: inherit; }
+/* Sign in (top right) */
+.acct-btn { margin-left: auto; gap: 6px; }
+.nav ~ .acct-btn { margin-left: 0; }
+.acct-dot { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--brand, #0F4A3A); color: #fff; font-size: 12px; font-weight: 600; }
+.acct-sheet { max-width: 400px; position: relative; display: grid; gap: 10px; }
+.acct-sheet h2 { margin: 0 32px 0 0; }
+.acct-x { position: absolute; top: 10px; right: 10px; }
+.acct-gbtn { min-height: 44px; }
+.acct-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 640px) { .top .nav-sm { margin-left: auto } .acct-btn { margin-left: 0 } }
+@media (max-width: 430px) { .top .nav-sm { display: none } .acct-btn { margin-left: auto } }
+.acct-dot { flex: none; min-width: 24px; }
+.acct-btn:has(.acct-dot) { padding-left: 6px; padding-right: 10px; }
