@@ -126,7 +126,7 @@ function withEndCard(plan, on = true, card = null) {
 
 /** The shop card settings in the Video window: upload a logo (its backdrop is removed), name, phone, first line. */
 function shopCardUI() {
-  const box = $('#v-shop'); if (!box) return;
+  const box = $('#v-shopcard'); if (!box) return;
   let mine = null; try { mine = JSON.parse(localStorage.getItem(SHOP_KEY) || 'null'); } catch {}
   const card = shopCard();
   $('#v-end-name').textContent = mine ? `(${mine.name || 'your logo'})` : '(MS Video World)';

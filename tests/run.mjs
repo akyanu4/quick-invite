@@ -26,6 +26,11 @@ const ok = (msg) => console.log('  ok   ' + msg);
 
 try {
   // 1 ─ regular designs
+  { // the page's ids are unique (a repeated id made one window write into another page)
+    const html = readFileSync(join(root, 'src/index.html'), 'utf8'), ids = [...html.matchAll(/\bid="([^"$]+)"/g)].map((m) => m[1]);
+    const dup = [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))];
+    if (dup.length) fail('repeated ids in index.html: ' + dup.join(', ')); else ok(`${ids.length} ids in index.html, none repeated`);
+  }
   console.log('1. Regular designs: layout check');
   {
     const pg = await browser.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
