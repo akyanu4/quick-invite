@@ -151,34 +151,23 @@
   </section>
 
   <!-- VIDEO INVITATIONS: the full Quick Invitations app inside this page -->
-  <section class="view maker" id="v-videos" hidden>
-    <div class="maker-bar">
-      <a class="icon-btn" href="#home" aria-label="Back to Quick Invite home">${'back'}</a>
-      <div><b>Video invitations</b><span>Browse animated designs, type your details or upload a photo of your printed card, and download your video here.</span></div>
+  <section class="view band" id="v-videos" hidden>
+    <div class="vid-head">
+      <h1>Video invitations</h1>
+      <p class="muted">Animated invitations and cinematic films for WhatsApp. Pick a design, type your details once (or let us read your printed card) and watch your video before you order it in HD.</p>
+      <div class="chips" id="vid-events" role="group" aria-label="Occasion"></div>
     </div>
-    <div class="maker-wrap">
-      <aside class="maker-side left" aria-label="How video invitations work">
-        <h2>Your invitation as a video</h2>
-        <p class="muted">Animated invitations made for WhatsApp, with music and elegant lettering.</p>
-        <ol class="how">
-          <li><b>Pick a design</b><span>Watch any design before you choose. Story designs show your day as scenes.</span></li>
-          <li><b>Add your details</b><span>Type them in, or upload a photo of your printed card and AI reads the wording for you.</span></li>
-          <li><b>Watch the preview</b><span>See your own video before you pay.</span></li>
-          <li><b>Download and share</b><span>Save it to your phone and send it on WhatsApp.</span></li>
-        </ol>
-      </aside>
-      <div class="maker-body">
-        <p class="empty" id="maker-loading">Opening video invitations…</p>
-        <iframe id="maker-frame" title="Video invitations" allow="clipboard-write; autoplay; fullscreen; web-share; camera" allowfullscreen></iframe>
-      </div>
-      <aside class="maker-side right" aria-label="Design a card yourself">
-        <h2>Prefer a printed-style card?</h2>
-        <p class="muted">Design a card yourself, with live layout checks, and download it as a picture or PDF.</p>
-        <div class="side-cards"><canvas id="side-a"></canvas><canvas id="side-b"></canvas></div>
-        <a class="btn ghost lg block" href="#templates">${'grid'}Browse card designs</a>
-        <button class="btn primary lg block" data-act="create">${'plus'}Design a card</button>
-      </aside>
-    </div>
+    <section class="cine" id="vid-cine" hidden></section>
+    <h2 class="vid-sub">Animated designs</h2>
+    <div class="tgrid" id="vid-grid"></div>
+    <p class="empty" id="vid-empty" hidden>No animated designs for this occasion yet. Try another one.</p>
+    <ol class="vid-how">
+      <li><b>Pick a design</b><span>Every design plays right in its card.</span></li>
+      <li><b>Add your details</b><span>Type them once, or upload a photo of your printed card.</span></li>
+      <li><b>Watch your video</b><span>Jump to any page; every page is checked for you.</span></li>
+      <li><b>Get the HD video</b><span>Made on our studio computer; keep the order link.</span></li>
+    </ol>
+    <p class="vid-more muted">Looking for more classic designs? <a href="https://quickinvitations.vercel.app/" target="_blank" rel="noopener">Open Quick Invitations</a> (opens in a new tab).</p>
   </section>
 
   <!-- MY PROJECTS -->

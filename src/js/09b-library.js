@@ -1,14 +1,24 @@
-// ───────────────────────────── video invitations (inside the app) ─────────────────────────────
-// The Video invitations page runs the whole Quick Invitations app in a frame, so designs, sorting,
-// story designs, filters, card upload, ordering, payment and "Your videos" are exactly the same,
-// and visitors never leave Quick Invite. The frame is created once and kept, so switching to the
-// studio and back does not lose an order in progress.
-const QI_APP = 'https://quickinvitations.vercel.app/';
+// ───────────────────────────── video invitations ─────────────────────────────
+// The Studio's own animated designs and cinematic films, by occasion. (Until Dec 2026 this page ran the
+// Quick Invitations app in a frame; that app is now only a link at the bottom, opening in its own tab, until its
+// designs are brought into the Studio.)
+const VID = { event: '' };
 
 function showVideoApp() {
-  const f = $('#maker-frame');
-  if (!f.dataset.src) { f.dataset.src = QI_APP; f.src = QI_APP; }
-  const a = $('#side-a'), b = $('#side-b');
-  if (!a.dataset.done) { a.dataset.done = b.dataset.done = '1'; queueThumb(a, 'nikah_arch', 'nikah', 0, 220); queueThumb(b, 'royal_nizami', 'wedding', 0, 220); }
+  const chips = $('#vid-events');
+  if (!chips.dataset.done) {
+    chips.dataset.done = '1';
+    for (const e of [{ id: '', label: 'All', icon: 'grid' }, ...EVENTS]) {
+      const b = document.createElement('button'); b.className = 'chip'; b.dataset.ev = e.id; b.innerHTML = icon(e.icon, 18) + esc(e.label);
+      b.onclick = () => { VID.event = e.id; showVideoApp(); };
+      chips.appendChild(b);
+    }
+  }
+  $$('#vid-events .chip').forEach((b) => { b.classList.toggle('on', b.dataset.ev === VID.event); b.setAttribute('aria-pressed', b.dataset.ev === VID.event); });
+  const ev = VID.event;
+  cineLooksRow($('#vid-cine'), ev);
+  const grid = $('#vid-grid'); grid.innerHTML = '';
+  const list = TEMPLATES.filter((t) => isLive(t) && isStory(t.id) && (!ev || t.events.includes(ev)));
+  for (const t of list) grid.appendChild(tplCard(t, ev));
+  $('#vid-empty').hidden = !!list.length;
 }
-$('#maker-frame').addEventListener('load', () => { if ($('#maker-frame').dataset.src) $('#maker-loading').hidden = true; });
