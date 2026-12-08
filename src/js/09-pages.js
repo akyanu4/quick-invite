@@ -133,7 +133,7 @@ function renderEvents() {
 function renderGallery() {
   const ev = S.gal.event;
   $('#gal-step').hidden = !ev;
-  $('#gal-title').textContent = ev ? `${eventById(ev).label} designs` : 'All designs';
+  $('#gal-title').textContent = ev ? `${eventById(ev).label} card designs` : 'All card designs';
   const chips = $('#gal-events'); chips.innerHTML = '';
   for (const e of [{ id: '', label: 'All', icon: 'grid' }, ...EVENTS]) {
     const b = document.createElement('button'); b.className = 'chip' + (S.gal.event === e.id ? ' on' : '');
