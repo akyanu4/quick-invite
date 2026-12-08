@@ -3,6 +3,7 @@
 // POST /api/account?op=google { credential } → { token, email, name }     Google's ID token, checked here
 // GET  /api/account?op=me (Bearer)          → { email, name, free: { left, limit } }
 //
+// Google Cloud project: quick-invite-517101 (published, email + name only). GOOGLE_CLIENT_ID is set in Vercel.
 // The ID token is verified with Google's published keys (RS256), and its audience, issuer, expiry and verified
 // email are checked. Only the email, name and Google account number are kept.
 
