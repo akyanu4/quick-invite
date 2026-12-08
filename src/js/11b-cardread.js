@@ -121,9 +121,11 @@ function cardPick(body) {
     promo.hidden = !aiOn() || !!CR.promo; promoOkRow.hidden = !aiOn() || !CR.promo;
     if (aiOn() && !CR.promo && !crCanAI() && !crNeedsSignin()) promo.open = true;
     const sign = $('.cr-signin', aiBox), acct = $('.cr-account', aiBox);
-    sign.hidden = !aiOn() || !crNeedsSignin();
+    // shown whether or not "Read with AI" is ticked: signing in is how people get the free readings
+    sign.hidden = CR.ai !== true || !crNeedsSignin();
     if (!sign.hidden && !sign.dataset.ready) { sign.dataset.ready = '1'; crGoogleButton($('.cr-gbtn', sign)); }
-    acct.hidden = !aiOn() || !CR.account;
+    acct.hidden = CR.ai !== true || (!CR.account && !CR.free?.unlimited);
+    if (CR.free?.unlimited && !CR.account) acct.textContent = typeof adminToken === 'function' && adminToken() ? 'Signed in as the studio: AI readings have no limit.' : 'Signed in as a shop: AI readings have no limit.';
     if (CR.account) { acct.innerHTML = `Signed in as ${esc(CR.account.email)} · <button class="link">Sign out</button>`; $('button', acct).onclick = () => { try { localStorage.removeItem(CUST_KEY); } catch {} try { google.accounts.id.disableAutoSelect(); } catch {} CR.account = null; crRefreshFree(); }; }
     speed.hidden = !aiOn() || !crCanAI();
     go.disabled = !CR.photos.length || (aiOn() && !crCanAI());
