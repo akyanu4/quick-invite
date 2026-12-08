@@ -22,13 +22,12 @@ async function acctOpen() {
   const body = $('.acct-body', m);
   if (!c) {
     body.innerHTML = `<h2>Sign in</h2><p class="muted">Sign in with your Google account to get <b>10 free AI card readings</b> every month. We keep only your email and name.</p><div class="acct-gbtn"></div><p class="muted cr-small">By signing in you agree to our <a href="#legal/terms">terms</a> and <a href="#legal/privacy">privacy policy</a>.</p>`;
-    CR.afterSignin = () => { m.remove(); acctOpen(); };
+    CR.afterSignin = () => m.remove(); // signed in: stay on this page (the toast says who)
     crGoogleButton($('.acct-gbtn', body));
     return;
   }
   body.innerHTML = `<h2>${esc(c.name || 'Your account')}</h2><p class="muted">${esc(c.email)}</p><p class="acct-free muted">Checking your free AI readings…</p>
-    <div class="acct-actions"><button class="btn primary" data-read>${icon('wand', 16)}Read my card</button><button class="btn ghost" data-out>Sign out</button></div>`;
-  $('[data-read]', body).onclick = () => { close(); openCardReader('new'); };
+    <div class="acct-actions"><button class="btn ghost" data-out>Sign out</button></div>`;
   $('[data-out]', body).onclick = () => { try { localStorage.removeItem(CUST_KEY); } catch {} try { google.accounts.id.disableAutoSelect(); } catch {} CR.account = null; close(); acctRender(); crRefreshFree(); toast('Signed out.'); };
   try {
     const r = await fetch('/api/account?op=me', { headers: { authorization: 'Bearer ' + c.token } });
