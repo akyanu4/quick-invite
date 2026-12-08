@@ -141,7 +141,8 @@ function renderGallery() {
     b.onclick = () => { S.gal.event = e.id; S.event = e.id || S.event; renderGallery(); };
     chips.appendChild(b);
   }
-  const live = TEMPLATES.filter(isLive);
+  // card designs only: animated designs and cinematic films have their own page, Video invitations
+  const live = TEMPLATES.filter((t) => isLive(t) && !isStory(t.id));
   const styles = [...new Set(live.map((t) => t.style))];
   const sel = $('#gal-style');
   sel.innerHTML = '<option value="">All styles</option>' + styles.map((s) => `<option ${s === S.gal.style ? 'selected' : ''}>${esc(s)}</option>`).join('');
@@ -157,7 +158,9 @@ function renderGallery() {
   const list = live.filter((t) => (!ev || t.events.includes(ev)) && (!S.gal.look || templateLook(t) === S.gal.look) && (!S.gal.style || t.style === S.gal.style) && (!S.gal.price || (S.gal.price === 'premium') === !!t.premium)
     && (!S.gal.col || t.collection === S.gal.col) && (!S.gal.colour || (t.colors || []).includes(S.gal.colour))
     && (!q || [t.name, t.style, t.blurb, t.collection, lookName(templateLook(t)), ...(t.colors || []), ...t.events, ...t.variants.map((v) => v.name)].join(' ').toLowerCase().includes(q)));
-  cineLooksRow($('#gal-cine'), ev, S.gal.look);
+  const vb = $('#gal-cine'); vb.hidden = false;
+  vb.innerHTML = `<a class="vid-banner" href="#videos">${icon('video', 22)}<span><b>Want a video invitation?</b> Animated designs and cinematic films, with your details on every page, are in Video invitations.</span><span class="vid-go">See video invitations ›</span></a>`;
+  $('a', vb).onclick = () => { VID.event = ev || ''; };
   const g = $('#gal-grid'); g.innerHTML = '';
   list.forEach((t) => g.appendChild(tplCard(t, ev)));
   $('#gal-empty').hidden = !!list.length;

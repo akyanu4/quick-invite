@@ -790,3 +790,8 @@ body.editing .site-foot { display: none }
 .vid-more { margin: 18px 0 8px; font-size: 14px }
 /* the two buttons sit side by side only when the card has room for both (narrow cards stack them) */
 .tcard .acts { grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)) }
+/* Card designs: the way to video invitations */
+.vid-banner { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin: 6px 0 18px; border-radius: 14px; border: 1px solid var(--line); background: color-mix(in srgb, var(--emerald, #0F4A3A) 8%, var(--paper2, #fff)); color: inherit; text-decoration: none; flex-wrap: wrap }
+.vid-banner > svg { flex: none; color: var(--emerald, #0F4A3A) }
+.vid-banner span:not(.vid-go) { flex: 1 1 240px; font-size: 14.5px }
+.vid-go { font-weight: 600; color: var(--emerald, #0F4A3A); white-space: nowrap }
