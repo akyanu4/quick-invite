@@ -775,3 +775,6 @@ body.editing .site-foot { display: none }
 .pg-ctl { flex-wrap: wrap; }
 /* narrow design cards (two per row on a phone): the two buttons stack instead of cutting off "Quick video" */
 @media (max-width: 520px) { .tcard .acts { grid-template-columns: 1fr; gap: 6px; padding: 8px 10px 10px } .tcard .acts .btn { min-height: 38px; font-size: 13.5px } }
+/* the video preview fits the screen height, so Play and the jump buttons are visible with it (on a phone it was
+   taller than the screen) */
+.video-stage canvas { width: auto; height: auto; max-width: 100%; max-height: calc(100dvh - 230px); margin: 0 auto }
