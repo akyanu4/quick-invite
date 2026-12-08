@@ -17,7 +17,7 @@ from PIL import Image
 
 QI = Path(sys.argv[1] if len(sys.argv) > 1 else "../invite-app-worker/worker").resolve()
 ONLY = set(sys.argv[2:])
-OUT = Path(__file__).resolve().parent.parent / "media" / "qi"
+OUT = Path(os.environ.get("QI_OUT") or Path(__file__).resolve().parent.parent / "media" / "qi")  # QI_OUT: import into another folder (to merge one design)
 FPS = 30000 / 1001
 W, H = 1080, 1920
 
@@ -396,6 +396,39 @@ def scene_def(tpl, own, sc, look_over=None, bg_over=None, extra_slots=(), ev_fit
     }
 
 
+# Hand adjustments, checked against rendered frames, kept here so a re-import keeps them.
+# Emerald Mughal Doors: the card unfolds into a wide screen, so the design's own text box and the
+# Arabic blessings sat on the gold border; the words and calligraphy now stay inside the green panel.
+FIXES = {
+    "mg_emerald_doors": {
+        "bismillah": {"area": [0.325, 0.455, 0.675, 0.6773], "areaFull": [0.325, 0.40, 0.675, 0.735], "art_scale": {"bismillah": 0.82}},
+        "closing": {"area": [0.325, 0.455, 0.675, 0.725], "areaFull": [0.325, 0.40, 0.675, 0.735], "art_scale": {"barakallah": 0.82},
+                    "art_to_area": ["barakallah"], "sizes": {"compliments": 84, "compliments_label": 34}},
+    },
+}
+
+
+def apply_fixes(own, sc):
+    f = FIXES.get(own, {}).get(sc.get("id"))
+    if not f:
+        return sc
+    for k in ("area", "areaFull"):
+        if k in f:
+            sc[k] = list(f[k])
+    for pic in sc.get("pictures", []):
+        for name, k in f.get("art_scale", {}).items():
+            if name in pic["file"]:
+                cx = pic["x"] + pic["w"] / 2
+                pic["w"], pic["h"] = round(pic["w"] * k, 1), round(pic["h"] * k, 1)
+                pic["x"] = round(cx - pic["w"] / 2, 1)
+        if any(n in pic["file"] for n in f.get("art_to_area", ())):
+            pic["y"] = round(sc["area"][1] * H, 1)  # inside the words' area: it joins the text block
+    for it in sc.get("flow", []):
+        if it.get("keys") and len(it["keys"]) == 1 and it["keys"][0] in f.get("sizes", {}):
+            it["size"] = f["sizes"][it["keys"][0]]
+    return sc
+
+
 def convert(tdir):
     tpl = json.loads((tdir / "template.json").read_text(encoding="utf-8"))
     own = tdir.name
@@ -417,7 +450,7 @@ def convert(tdir):
             continue
         d = scene_def(tpl, own, sc)
         if d:
-            scenes.append(d)
+            scenes.append(apply_fixes(own, d))
     if not events or len([s for s in scenes if s.get("id") != "events"]) < 5:
         return None
     pal = palette(tpl.get("ink_colors")) or {"accent": "#7A2E34", "ink": "#3A2A20", "muted": "#68482A", "line": "#A57E36"}
