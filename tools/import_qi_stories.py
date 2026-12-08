@@ -404,11 +404,16 @@ FIXES = {
         "bismillah": {"area": [0.325, 0.455, 0.675, 0.6773], "areaFull": [0.325, 0.40, 0.675, 0.735], "art_scale": {"bismillah": 0.82}},
         "closing": {"area": [0.325, 0.455, 0.675, 0.725], "areaFull": [0.325, 0.40, 0.675, 0.735], "art_scale": {"barakallah": 0.82},
                     "art_to_area": ["barakallah"], "sizes": {"compliments": 84, "compliments_label": 34}},
+        # every page on the arch card: long text may grow only to the bottom of the green panel, not onto the border
+        "bg:mg_frame_emerald": {"areaFull_bottom": 0.765},
     },
 }
 
 
 def apply_fixes(own, sc):
+    by_bg = FIXES.get(own, {}).get("bg:" + str((sc.get("bg") or {}).get("hd")))
+    if by_bg and sc.get("areaFull"):
+        sc["areaFull"][3] = min(sc["areaFull"][3], by_bg["areaFull_bottom"])
     f = FIXES.get(own, {}).get(sc.get("id"))
     if not f:
         return sc
@@ -437,14 +442,14 @@ def convert(tdir):
     scenes, events = [], None
     for sc in tpl["scenes"]:
         if sc.get("repeat") == "events":
-            base = scene_def(tpl, own, sc)
+            base = apply_fixes(own, scene_def(tpl, own, sc) or {}) or None
             if not base:
                 continue
             variants = []
             for kw, ev in (sc.get("event_backgrounds") or {}).items():
                 v = scene_def(tpl, own, sc, look_over=ev.get("look"), bg_over=ev.get("background"), extra_slots=ev.get("slots", ()), ev_fit=ev.get("fit_box"))
                 if v:
-                    variants.append({"match": kw, **v})
+                    variants.append({"match": kw, **apply_fixes(own, v)})
             events = {"base": base, "variants": variants}
             scenes.append({"id": "events"})
             continue
