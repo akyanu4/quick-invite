@@ -550,7 +550,7 @@ async function recordVideo() {
   const out = $('#v-result'); out.innerHTML = `<p class="note">Recording ${fmtTime(V.plan.total)} of video in real time. Keep this tab open… <b id="v-pct">0%</b></p>`;
   try {
     const { blob, ext } = await renderVideoBlob(V.plan, V.music, V.buffer, (p) => { const e = $('#v-pct'); if (e) e.textContent = Math.min(100, Math.round(p * 100)) + '%'; });
-    const name = `${slug(sceneTitle(S.pages[0]))}-invitation.${ext}`;
+    const name = `${slug(projectTitle(S.pages))}-invitation.${ext}`;
     showResult(out, blob, name, 'video', ext === 'webm' ? 'This browser records WebM, not MP4. WhatsApp on Android and most computers play it; for iPhone, open the studio in Safari to get an MP4.' : '');
   } catch (e) {
     console.error(e); out.innerHTML = `<p class="gate bad">${esc(e.message || 'The video could not be recorded.')}</p>`;

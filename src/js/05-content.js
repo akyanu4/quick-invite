@@ -170,6 +170,16 @@ function applyTemplate(scene, templateId, variant = 0) {
   if (scene.motionAuto) autoMotion(scene); // a style picked for the old design follows the new one
 }
 
+/** An invitation's name in My invitations: the couple when a page has their names (a story opens with Bismillah). */
+function projectTitle(pages) {
+  const first = pages[0];
+  if (first.name || first.elements.some((e) => e.role === 'names')) return sceneTitle(first);
+  for (const p of pages) {
+    const names = p.elements.filter((e) => e.type === 'text' && e.role === 'names').map((e) => e.text.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+    if (names.length) return names.slice(0, 2).join(' & ');
+  }
+  return sceneTitle(first);
+}
 function sceneTitle(scene) {
   const n = scene.elements.find((e) => e.role === 'names');
   const h = scene.elements.find((e) => e.role === 'heading');

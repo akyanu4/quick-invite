@@ -23,7 +23,7 @@ function saveProject(pages) {
   first.updated = Date.now();
   let thumb = '';
   try { thumb = renderToCanvas(first, 240).toDataURL('image/jpeg', 0.72); } catch {}
-  const rec = { id: first.id, title: sceneTitle(first), event: first.event, template: first.template, updated: first.updated, thumb, pageCount: pages.length, scene: clean(first), pages: pages.map(clean) };
+  const rec = { id: first.id, title: projectTitle(pages), event: first.event, template: first.template, updated: first.updated, thumb, pageCount: pages.length, scene: clean(first), pages: pages.map(clean) };
   const i = list.findIndex((p) => p.id === first.id);
   if (i >= 0 && list[i].cloud) rec.cloud = list[i].cloud; // still linked to its online copy
   if (i >= 0) list[i] = rec; else list.unshift(rec);

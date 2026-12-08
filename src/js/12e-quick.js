@@ -42,6 +42,7 @@ async function quickCheck() {
 }
 
 function quickResults(pages, plan) {
+  let thumbPlan = null; try { thumbPlan = buildProjectPlan(S.pages, 'story', 1); } catch {} // the finished pages, for the thumbnails
   const body = $('#m-quick-body');
   const left = pages.filter((x) => x.problems.length);
   const fixed = pages.filter((x) => x.fixed && !x.problems.length);
@@ -53,7 +54,10 @@ function quickResults(pages, plan) {
   for (const x of pages) {
     const cell = h(`<div class="quick-page ${x.problems.length ? 'bad' : ''}"><canvas></canvas><span>${x.problems.length ? icon('alert', 14) : icon('check', 14)} Page ${x.i + 1}</span></div>`);
     const cv = $('canvas', cell); const { W, H } = FORMATS[x.p.format]; const k = 96 / W; cv.width = 96; cv.height = Math.round(H * k);
-    try { paint(cv.getContext('2d'), x.p, { scale: k }); } catch {}
+    // the moment this page's words are all on screen (a still drawing would leave out words that animate in)
+    const sc = thumbPlan?.scenes.find((s) => s.page === x.p);
+    const thumb = () => { try { if (sc) drawFrame(cv.getContext('2d'), thumbPlan, Math.min(sc.start + sc.dur - 0.8, sc.start + sc.lastIn + 0.4), k); else paint(cv.getContext('2d'), x.p, { scale: k }); } catch {} };
+    thumb(); [300, 800, 1600].forEach((ms) => setTimeout(() => cv.isConnected && thumb(), ms)); // again once backgrounds settle
     if (x.problems.length) {
       cell.title = x.problems.join('\n');
       cell.onclick = () => { closeModal('m-quick'); switchPage(x.i); setTab('check'); toast(`Page ${x.i + 1}: ${x.problems[0]}`); };

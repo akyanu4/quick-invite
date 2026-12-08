@@ -773,3 +773,5 @@ body.editing .site-foot { display: none }
 .vseek.off { pointer-events: none; opacity: .5; }
 .pg-jump { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .pg-ctl { flex-wrap: wrap; }
+/* narrow design cards (two per row on a phone): the two buttons stack instead of cutting off "Quick video" */
+@media (max-width: 520px) { .tcard .acts { grid-template-columns: 1fr; gap: 6px; padding: 8px 10px 10px } .tcard .acts .btn { min-height: 38px; font-size: 13.5px } }

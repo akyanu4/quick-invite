@@ -160,10 +160,10 @@ function cardPick(body) {
   typeInstead.onclick = () => {
     closeModal('m-card');
     if (CR.mode === 'new') { S.gal.event = ''; go_('events'); }
-    if (CR.mode === 'quick') { startProject(Q.ev, Q.tid, 0); setTimeout(() => toast('Type your details in the Details tab, then press "Check & make video".'), 400); }
-    if (CR.mode === 'use') { // an empty form, filled in by hand
+    if (CR.mode === 'quick' || CR.mode === 'use') { // an empty form, filled in by hand: the same form a read card gives,
+      // so names, dates and venues go onto every page of an animated design at once
       openModal('m-card');
-      CR.card = { typed: true, event: CR.useEvent || 'wedding', groom_name: '', bride_name: '', groom_parents: '', bride_parents: '', hosts: '', message: '', note: '', functions: [] };
+      CR.card = { typed: true, event: (CR.mode === 'quick' ? Q.ev : CR.useEvent) || 'wedding', groom_name: '', bride_name: '', groom_parents: '', bride_parents: '', hosts: '', message: '', note: '', functions: [] };
       cardStep('review');
     }
   };
@@ -305,7 +305,7 @@ function cardReview(body) {
     people, fnBox, crField(c, 'note', 'Closing line', { hint: 'e.g. With best compliments from…' }));
 
   const actions = h(`<div class="cr-actions"></div>`);
-  const back = h(`<button class="btn ghost">${icon('back', 18)}Photos</button>`);
+  const back = h(`<button class="btn ghost">${icon('back', 18)}${CR.card?.typed ? 'Back' : 'Photos'}</button>`);
   back.onclick = () => cardStep('pick');
   const make = h(`<button class="btn primary lg">${icon('wand', 18)}${CR.mode === 'fill' ? 'Use these details' : CR.mode === 'quick' ? 'Place my text and check' : CR.mode === 'use' ? esc(CR.useLabel || 'Use these details') : 'Create my invitation'}</button>`);
   make.onclick = () => {
@@ -378,6 +378,8 @@ function applyCard(c, base, designId = null) {
     p.elements = base ? [...txt, ...p.elements.filter((e) => e.type !== 'text' && !(e.type === 'decor' && e.inFlow))] : txt;
     return p;
   });
+  // a story: the pages other than the functions take the card's occasion (they default to wedding)
+  if (sc && c.event) for (const pg of pages) if (pg.story?.id !== 'events') pg.event = c.event;
   if (!base) pages.forEach(autoMotion);
   S.pages = pages; S.page = 0; S.scene = pages[0]; S.sel = null; S.tab = 'details'; S.dirty = true;
   for (const p of [...pages]) { try { autoFix(p, 3); } catch {} }

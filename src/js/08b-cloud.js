@@ -17,7 +17,7 @@ function setCloud(id, cloud) {
 async function cloudSave(pages) {
   const first = pages[0], c = cloudOf(first.id);
   const res = await fetch('/api/drafts?op=save', { method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ ...(c ? { id: c.id, key: c.key } : {}), title: sceneTitle(first), pages: pages.map(clean) }) }).catch(() => null);
+    body: JSON.stringify({ ...(c ? { id: c.id, key: c.key } : {}), title: projectTitle(pages), pages: pages.map(clean) }) }).catch(() => null);
   const j = res ? await res.json().catch(() => ({})) : {};
   if (!res || !res.ok) {
     if (res && res.status === 404 && c) setCloud(first.id, null); // deleted or expired on the server: no longer linked
