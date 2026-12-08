@@ -33,21 +33,51 @@ function openCardReader(mode = 'new', onUse = null, event = 'wedding', label = '
 function crDevice() {
   try { let d = localStorage.getItem('qi.device'); if (!/^[a-f0-9]{24}$/.test(d || '')) { d = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('qi.device', d); } return d; } catch { return null; }
 }
-/** Signed in as a shop or the studio: AI reading has no monthly limit. */
-const crAuth = () => { const a = typeof adminToken === 'function' && adminToken(); return a ? { authorization: 'Bearer ' + a } : typeof shopAuth === 'function' ? shopAuth() : {}; };
+/** A customer signed in with Google (for the free AI readings), kept on this phone. */
+const CUST_KEY = 'quickinvite.customer.v1';
+const custSession = () => { try { return JSON.parse(localStorage.getItem(CUST_KEY) || 'null'); } catch { return null; } };
+/** Signed in as the studio or a shop (no monthly limit), or as a customer (free readings counted on the account). */
+const crAuth = () => {
+  const a = typeof adminToken === 'function' && adminToken(); if (a) return { authorization: 'Bearer ' + a };
+  const sh = typeof shopAuth === 'function' ? shopAuth() : {}; if (sh.authorization) return sh;
+  const c = custSession(); return c?.token ? { authorization: 'Bearer ' + c.token } : {};
+};
 function crRefreshFree() {
   const d = crDevice();
   fetch('/api/read-card' + (d ? '?device=' + d : ''), { headers: crAuth() }).then((r) => (r.ok ? r.json() : { ai: false })).catch(() => ({ ai: false }))
-    .then((x) => { CR.ai = !!x.ai; CR.free = x.unlimited ? { unlimited: true } : x.free || null; if (CR.redrawAI) CR.redrawAI(); });
+    .then((x) => {
+      CR.ai = !!x.ai; CR.signin = !!x.signin; CR.account = x.account || null;
+      CR.free = x.unlimited ? { unlimited: true } : x.free || null;
+      if (CR.signin && !x.account && custSession()) { try { localStorage.removeItem(CUST_KEY); } catch {} } // expired: sign in again
+      if (CR.redrawAI) CR.redrawAI();
+    });
 }
+/** Google's own sign-in button, in el. On success the free readings are counted on the customer's account. */
+async function crGoogleButton(el) {
+  try {
+    if (!CR.googleId) CR.googleId = (await (await fetch('/api/account')).json()).google;
+    if (!CR.googleId) { el.innerHTML = '<p class="muted cr-small">Sign-in is being set up. Please use a promo code for now.</p>'; return; }
+    if (!window.google?.accounts?.id) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = ok; sc.onerror = () => no(new Error('Google sign-in could not load. Check your connection.')); document.head.appendChild(sc); });
+    google.accounts.id.initialize({ client_id: CR.googleId, callback: async (r) => {
+      const res = await fetch('/api/account?op=google', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ credential: r.credential }) }).catch(() => null);
+      const j = res ? await res.json().catch(() => ({})) : {};
+      if (!res || !res.ok) return toast(!res ? 'No connection. Try again.' : j.error || 'Sign-in failed. Try again.', 'bad');
+      try { localStorage.setItem(CUST_KEY, JSON.stringify({ token: j.token, email: j.email, name: j.name })); } catch {}
+      toast(`Signed in as ${j.email}.`); crRefreshFree();
+    } });
+    el.innerHTML = ''; google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', width: Math.min(320, el.clientWidth || 300) });
+  } catch (e) { el.innerHTML = `<p class="cr-err">${esc(e.message)}</p>`; }
+}
+const crNeedsSignin = () => CR.signin && !CR.account && !CR.promo && !CR.free?.unlimited;
 /** What the AI line says under "Read with AI". */
 function crFreeText() {
   if (CR.promo || CR.free?.unlimited) return 'Better for names in fancy script lettering. Takes 10–20 seconds.';
+  if (crNeedsSignin()) return `Sign in with Google to get ${CR.free?.limit || 10} free AI readings a month. Better for names in script lettering.`;
   if (!CR.free) return 'Better for names in fancy script lettering. Takes 10–20 seconds.';
   return CR.free.left > 0 ? `${CR.free.left} of ${CR.free.limit} free AI readings left this month. Better for names in script lettering.`
     : `You've used this month's ${CR.free.limit} free AI readings. Enter a promo code, or untick to read on this device.`;
 }
-const crCanAI = () => !!CR.promo || CR.free?.unlimited || !CR.free || CR.free.left > 0;
+const crCanAI = () => !!CR.promo || CR.free?.unlimited || (!crNeedsSignin() && (!CR.free || CR.free.left > 0));
 
 function cardStep(step) {
   const body = $('#m-card-body');
@@ -67,6 +97,7 @@ function cardPick(body) {
   const thumbs = h(`<div class="cr-thumbs"></div>`);
   const err = h(`<p class="cr-err" role="alert" hidden></p>`);
   const aiBox = h(`<div class="cr-ai"><label class="check-row"><input type="checkbox"><span><b>Read with AI</b><small></small></span></label>
+    <div class="cr-signin"><div class="cr-gbtn"></div></div><p class="cr-account muted cr-small"></p>
     <details class="cr-promo"><summary>Have a promo code?</summary><label class="field"><span>Promo code</span><div class="cr-promo-row"><input type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter your code"><button class="btn ghost">Apply</button></div></label><p class="cr-promo-msg" role="status"></p></details>
     <div class="cr-promo-ok">${icon('check', 16)}<span>Promo code applied</span><button class="link">Change</button></div>
     <div class="seg cr-speed" role="group" aria-label="AI reading"><button data-q="accurate">Most accurate</button><button data-q="approximate">Faster</button></div></div>`);
@@ -88,7 +119,12 @@ function cardPick(body) {
     aiIn.checked = aiOn(); aiIn.disabled = CR.ai === false;
     $('small', aiBox).textContent = CR.ai === false ? "AI reading isn't switched on for this site yet." : crFreeText();
     promo.hidden = !aiOn() || !!CR.promo; promoOkRow.hidden = !aiOn() || !CR.promo;
-    if (aiOn() && !CR.promo && !crCanAI()) promo.open = true;
+    if (aiOn() && !CR.promo && !crCanAI() && !crNeedsSignin()) promo.open = true;
+    const sign = $('.cr-signin', aiBox), acct = $('.cr-account', aiBox);
+    sign.hidden = !aiOn() || !crNeedsSignin();
+    if (!sign.hidden && !sign.dataset.ready) { sign.dataset.ready = '1'; crGoogleButton($('.cr-gbtn', sign)); }
+    acct.hidden = !aiOn() || !CR.account;
+    if (CR.account) { acct.innerHTML = `Signed in as ${esc(CR.account.email)} · <button class="link">Sign out</button>`; $('button', acct).onclick = () => { try { localStorage.removeItem(CUST_KEY); } catch {} try { google.accounts.id.disableAutoSelect(); } catch {} CR.account = null; crRefreshFree(); }; }
     speed.hidden = !aiOn() || !crCanAI();
     go.disabled = !CR.photos.length || (aiOn() && !crCanAI());
     $$('button', speed).forEach((b) => b.classList.toggle('on', b.dataset.q === CR.quality));
@@ -157,6 +193,7 @@ async function runRead(useAI, from) {
       if (data.free) CR.free = data.free;
       if (res.ok && data.card) card = data.card;
       else if (data.code === 'free_used') return fail(data.error);
+      else if (data.code === 'signin') { CR.account = null; try { localStorage.removeItem(CUST_KEY); } catch {} crRefreshFree(); return fail(data.error); }
       else if (data.code === 'bad_promo') { CR.promo = ''; try { localStorage.removeItem('qi.promo'); } catch {} return fail(`${data.error || "That promo code isn't valid."} Enter a valid code, or untick “Read with AI”.`); }
       else if (data.code === 'no_key') { CR.ai = false; return fail("AI reading isn't switched on for this site yet. Untick “Read with AI” to read on this device."); }
       else return fail(data.error || "We couldn't read this card. Try a clearer photo, or type your details instead.");

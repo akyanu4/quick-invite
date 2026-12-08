@@ -740,3 +740,5 @@ body.editing .site-foot { display: none }
 .prob-new { color: var(--danger, #b3261e); font-size: 12px; }
 .prob-detail { white-space: pre-wrap; font-size: 12px; max-height: 220px; overflow: auto; background: rgba(0,0,0,.04); padding: 8px; border-radius: 6px; }
 .cloud-body button.link { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; font: inherit; font-size: 13px; }
+.cr-signin { margin: 8px 0 4px; min-height: 44px; }
+.cr-account .link { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; font: inherit; }

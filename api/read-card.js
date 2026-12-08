@@ -101,21 +101,25 @@ const FREE = () => ({ device: Math.max(0, +(process.env.AI_FREE_PER_MONTH ?? 10)
 const monthKey = () => new Date().toISOString().slice(0, 7);
 const ipOf = (request) => (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
 const deviceOf = (v) => (typeof v === 'string' && /^[a-f0-9]{16,40}$/.test(v) ? v : null);
-/** The keys this reader is counted under: the phone (or, without one, the connection) and the connection. */
-function freeKeys(request, device) {
+// With Google sign-in switched on (GOOGLE_CLIENT_ID), free readings need a signed-in customer and are counted per
+// account; until then they are counted per phone.
+const signinOn = () => !!(process.env.GOOGLE_CLIENT_ID || '').trim();
+/** The keys this reader is counted under: the account (or phone, or connection) and the connection. */
+function freeKeys(request, device, customer) {
   const ip = 'ip:' + sha256('qi-ai|' + ipOf(request)).slice(0, 32);
-  return { dev: device ? 'dev:' + sha256('qi-ai|' + device).slice(0, 32) : ip + ':nodev', ip };
+  return { dev: customer ? 'acct:' + customer.id : device ? 'dev:' + sha256('qi-ai|' + device).slice(0, 32) : ip + ':nodev', ip };
 }
 export function unlimited(request) { const t = readToken(request); return !!t && (t.role === 'admin' || t.role === 'shop'); }
-/** How many free readings are left this month (the smaller of the phone's and the connection's). */
-export async function freeLeft(request, device) {
-  const lim = FREE(), k = freeKeys(request, device), m = monthKey();
+async function customerOf(request) { const { currentCustomer } = await import('./account.js'); return currentCustomer(request); }
+/** How many free readings are left this month (the smaller of the account's or phone's and the connection's). */
+export async function freeLeftFor(request, device, customer) {
+  const lim = FREE(), k = freeKeys(request, device, customer), m = monthKey();
   const rows = await q('SELECT key, n FROM studio_ai_uses WHERE month = $1 AND key = ANY($2)', [m, [k.dev, k.ip]]);
   const used = (key) => rows.find((r) => r.key === key)?.n || 0;
   return { left: Math.max(0, Math.min(lim.device - used(k.dev), lim.ip - used(k.ip))), limit: lim.device };
 }
-async function freeTake(request, device, by) {
-  const k = freeKeys(request, device), m = monthKey();
+async function freeTake(request, device, customer, by) {
+  const k = freeKeys(request, device, customer), m = monthKey();
   if (Math.random() < 0.02) await q('DELETE FROM studio_ai_uses WHERE month < $1', [m]); // earlier months are not kept
   for (const key of [k.dev, k.ip]) await q(`INSERT INTO studio_ai_uses (month, key, n) VALUES ($1, $2, GREATEST($3, 0)) ON CONFLICT (month, key) DO UPDATE SET n = GREATEST(studio_ai_uses.n + $3, 0)`, [m, key, by]);
 }
@@ -126,7 +130,11 @@ export async function GET(request) {
   const ai = !!process.env.ANTHROPIC_API_KEY, device = deviceOf(new URL(request.url).searchParams.get('device'));
   if (!ai) return json({ ai, promo: true });
   if (unlimited(request)) return json({ ai, promo: true, unlimited: true });
-  try { return json({ ai, promo: true, free: await freeLeft(request, device) }); } catch (e) { console.error('read-card free', e.message); return json({ ai, promo: true }); }
+  try {
+    const cust = signinOn() ? await customerOf(request) : null;
+    if (signinOn() && !cust) return json({ ai, promo: true, signin: true, free: { left: null, limit: FREE().device } });
+    return json({ ai, promo: true, signin: signinOn(), ...(cust ? { account: { email: cust.email, name: cust.name } } : {}), free: await freeLeftFor(request, device, cust) });
+  } catch (e) { console.error('read-card free', e.message); return json({ ai, promo: true }); }
 }
 
 /** AI reading needs a promo code. Codes live only in the AI_PROMO_CODES setting (comma separated), never in this public code. */
@@ -159,14 +167,19 @@ export async function POST(request) {
     return json({ error: "That promo code isn't valid.", code: 'bad_promo' }, 403);
   }
   if (x.check) return x.code ? json({ ok: true }) : json({ error: 'Enter your promo code.', code: 'bad_promo' }, 403); // the studio checking a code
+  let cust = null;
   if (!x.code && !unlimited(request)) {
+    if (signinOn()) {
+      cust = await customerOf(request).catch(() => null);
+      if (!cust) return json({ error: `Sign in with Google to get ${FREE().device} free AI readings a month, or enter a promo code.`, code: 'signin' }, 401);
+    }
     try {
-      const f = await freeLeft(request, device);
+      const f = await freeLeftFor(request, device, cust);
       if (f.left <= 0) return json({ error: `You've used this month's ${f.limit} free AI readings. Read on this device instead (untick “Read with AI”), enter a promo code, or type your details.`, code: 'free_used', free: f }, 403);
-      await freeTake(request, device, 1); free = true;
+      await freeTake(request, device, cust, 1); free = true;
     } catch (e) { console.error('read-card free count', e.message); } // the count is unavailable: the burst limit still applies
   }
-  const giveBack = async () => { if (free) await freeTake(request, device, -1).catch(() => {}); };
+  const giveBack = async () => { if (free) await freeTake(request, device, cust, -1).catch(() => {}); };
   const images = (Array.isArray(x.images) ? x.images : []).slice(0, 4)
     .map((u) => (typeof u === 'string' ? u.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/) : null))
     .filter((m) => m && m[2].length < 3_000_000);
@@ -205,7 +218,7 @@ export async function POST(request) {
     let got = null;
     for (const b of data.content || []) if (b.type === 'tool_use' && b.name === 'save_card') got = cleanCard(b.input);
     if (!got) got = cleanCard(jsonFromText((data.content || []).map((b) => (b.type === 'text' ? b.text : '')).join('')));
-    if (got) return json({ card: got, model, ...(free ? { free: await freeLeft(request, device).catch(() => null) } : {}) });
+    if (got) return json({ card: got, model, ...(free ? { free: await freeLeftFor(request, device, cust).catch(() => null) } : {}) });
     last = 'nothing could be read';
   }
   console.error('read-card failed', last);

@@ -132,6 +132,8 @@ const SCHEMA = [
   // problems for the admin (server errors, errors on customers' phones, AI reading failures), counted by kind
   `CREATE TABLE IF NOT EXISTS studio_problems (key TEXT PRIMARY KEY, source TEXT NOT NULL, place TEXT, message TEXT, detail TEXT, n INTEGER NOT NULL DEFAULT 1, first_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_at TIMESTAMPTZ NOT NULL DEFAULT now(), seen BOOLEAN NOT NULL DEFAULT false)`,
   `CREATE TABLE IF NOT EXISTS studio_problem_posts (ip TEXT NOT NULL, at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+  // customers who signed in with Google (for the free AI readings): only email, name and Google's account number
+  `CREATE TABLE IF NOT EXISTS studio_customers (id TEXT PRIMARY KEY, google_sub TEXT UNIQUE NOT NULL, email TEXT, name TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), seen_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS studio_ai_uses (month TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (month, key))`,
   // Effects Playground (admin): saved compositions; a composition is a project ({ pages }), rendered like an order
   `CREATE TABLE IF NOT EXISTS fx_compositions (

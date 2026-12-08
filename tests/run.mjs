@@ -417,6 +417,11 @@ try {
     const ar = await aiReadsFlow(root, port + 15);
     const abad = ar.filter((r) => r.startsWith('FAIL')); abad.forEach((r) => fail(r.slice(5)));
     if (!abad.length) ok(`${ar.length} checks: 10 free a month per phone, per-connection limit, failures given back, promo code, admin unlimited`);
+    console.log('14b. Google sign-in for free AI readings');
+    const { googleFlow } = await import(join(root, 'tests/google.mjs'));
+    const gr = await googleFlow(root, port + 21);
+    const gbad = gr.filter((r) => r.startsWith('FAIL')); gbad.forEach((r) => fail(r.slice(5)));
+    if (!gbad.length) ok(`${gr.length} checks: sign-in required, forged/expired/other-site tokens refused, 10 free per account`);
     // 15 ─ continue on another phone (two browsers)
     console.log('15. Continue on another phone');
     const { draftsFlow } = await import(join(root, 'tests/drafts.mjs'));
