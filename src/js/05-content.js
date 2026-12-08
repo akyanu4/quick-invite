@@ -173,7 +173,7 @@ function applyTemplate(scene, templateId, variant = 0) {
 /** An invitation's name in My invitations: the couple when a page has their names (a story opens with Bismillah). */
 function projectTitle(pages) {
   const first = pages[0];
-  if (first.name || first.elements.some((e) => e.role === 'names')) return sceneTitle(first);
+  if (!first.story && (first.name || first.elements.some((e) => e.role === 'names'))) return sceneTitle(first); // a story's pages are named Bismillah, Invitation…
   for (const p of pages) {
     const names = p.elements.filter((e) => e.type === 'text' && e.role === 'names').map((e) => e.text.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
     if (names.length) return names.slice(0, 2).join(' & ');
