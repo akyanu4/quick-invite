@@ -32,7 +32,9 @@ function buildPlan(scene, mode = 'story', pace = 1) {
     // a page can hold its words back while its background plays (doors opening, a couple walking in)
     const delay = Math.max(0, +scene.textDelay || 0) + objectsHold(scene);
     const t0 = new Map();
-    free.forEach((e) => t0.set(e.id, 0.2));
+    // calligraphy waits with the words (it is part of them): on a page that holds its words back while the
+    // background plays (a card unfolding), it would otherwise float over the moving picture from the start
+    free.forEach((e) => t0.set(e.id, e.inFlow || e.story === 'art' ? 0.2 + delay : 0.2));
     order.forEach((e, i) => { const o = optOf(e); t0.set(e.id, o.start != null ? Math.max(0, +o.start) : 0.45 + delay + i * step + Math.max(0, +o.delay || 0)); });
     // the last entrance to finish (each at its own start, length and speed)
     const lastIn = Math.max(0.45 + delay + FADE_IN, ...order.map((e) => t0.get(e.id) + (e.type === 'text' ? fxDur(fxOf(scene, e), e) : FADE_IN) / Math.max(0.2, optOf(e).speed)));

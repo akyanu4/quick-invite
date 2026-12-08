@@ -401,8 +401,8 @@ def scene_def(tpl, own, sc, look_over=None, bg_over=None, extra_slots=(), ev_fit
 # Arabic blessings sat on the gold border; the words and calligraphy now stay inside the green panel.
 FIXES = {
     "mg_emerald_doors": {
-        "bismillah": {"area": [0.325, 0.455, 0.675, 0.6773], "areaFull": [0.325, 0.40, 0.675, 0.735], "art_scale": {"bismillah": 0.82}},
-        "closing": {"area": [0.325, 0.455, 0.675, 0.725], "areaFull": [0.325, 0.40, 0.675, 0.735], "art_scale": {"barakallah": 0.82},
+        "bismillah": {"delay": 2.9, "area": [0.325, 0.455, 0.675, 0.6773], "areaFull": [0.325, 0.40, 0.675, 0.735], "art_scale": {"bismillah": 0.82}},
+        "closing": {"delay": 2.9, "area": [0.325, 0.455, 0.675, 0.725], "areaFull": [0.325, 0.40, 0.675, 0.735], "art_scale": {"barakallah": 0.82},
                     "art_to_area": ["barakallah"], "sizes": {"compliments": 84, "compliments_label": 34}},
         # every page on the arch card: long text may grow only to the bottom of the green panel, not onto the border
         "bg:mg_frame_emerald": {"areaFull_bottom": 0.765},
@@ -417,6 +417,8 @@ def apply_fixes(own, sc):
     f = FIXES.get(own, {}).get(sc.get("id"))
     if not f:
         return sc
+    if "delay" in f:  # words and calligraphy wait until the card has finished unfolding
+        sc["delay"] = max(sc.get("delay", 0), f["delay"])
     for k in ("area", "areaFull"):
         if k in f:
             sc[k] = list(f[k])
