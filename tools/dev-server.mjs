@@ -31,7 +31,7 @@ createServer(async (req, res) => {
     if (!fn) { res.writeHead(405); return res.end('{}'); }
     const chunks = []; for await (const c of req) chunks.push(c);
     const headers = new Headers(); for (const [k, v] of Object.entries(req.headers)) headers.set(k, Array.isArray(v) ? v.join(',') : v);
-    headers.set('x-forwarded-for', req.socket.remoteAddress || '');
+    if (!process.env.DEV_TRUST_FORWARDED || !headers.get('x-forwarded-for')) headers.set('x-forwarded-for', req.socket.remoteAddress || ''); // tests may pretend to be other connections
     const r = await fn(new Request(u, { method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) }));
     res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(Buffer.from(await r.arrayBuffer()));
   }

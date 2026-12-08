@@ -411,6 +411,24 @@ try {
     const sbad = sr2.filter((r) => r.startsWith('FAIL'));
     sbad.forEach((r) => fail(r.slice(5)));
     if (!sbad.length) ok(`${sr2.length} storage checks: usage, list by kind, newest Playground render kept, re-make deletes, 30-day and leftover clean-up, other files never touched, customer songs`);
+    // 14 ─ free AI card readings (a stand-in AI service)
+    console.log('14. Free AI card readings');
+    const { aiReadsFlow } = await import(join(root, 'tests/aireads.mjs'));
+    const ar = await aiReadsFlow(root, port + 15);
+    const abad = ar.filter((r) => r.startsWith('FAIL')); abad.forEach((r) => fail(r.slice(5)));
+    if (!abad.length) ok(`${ar.length} checks: 10 free a month per phone, per-connection limit, failures given back, promo code, admin unlimited`);
+    // 15 ─ continue on another phone (two browsers)
+    console.log('15. Continue on another phone');
+    const { draftsFlow } = await import(join(root, 'tests/drafts.mjs'));
+    const dr = await draftsFlow(root, port + 17, chromium, chrome);
+    const dbad = dr.filter((r) => r.startsWith('FAIL')); dbad.forEach((r) => fail(r.slice(5)));
+    if (!dbad.length) ok(`${dr.length} checks: private link, opens on the other phone, changes kept in step, wrong key refused, delete stops the link`);
+    // 16 ─ the admin's Problems tab
+    console.log('16. Problems (error log)');
+    const { problemsFlow } = await import(join(root, 'tests/problems.mjs'));
+    const pr = await problemsFlow(root, port + 19, chromium, chrome);
+    const pbad = pr.filter((r) => r.startsWith('FAIL')); pbad.forEach((r) => fail(r.slice(5)));
+    if (!pbad.length) ok(`${pr.length} checks: page errors reported once, repeats counted, noise skipped, 30/hour cap, admin alert, seen and clear`);
     // 13 ─ Razorpay (a stand-in Razorpay)
     console.log('13. Online payment (Razorpay)');
     const { razorpayFlow } = await import(join(root, 'tests/razorpay.mjs'));

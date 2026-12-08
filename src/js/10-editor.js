@@ -52,6 +52,7 @@ function saveNow(quiet) {
   if (S.comp) return saveComposition(quiet); // a Playground composition saves to the server, never to My invitations
   const r = saveProject(S.pages);
   S.dirty = false;
+  if (r) cloudAfterSave(S.pages);
   if (!quiet) toast(r === 'partial' ? 'Saved, but photos were too large to keep in this browser.' : r ? 'Saved to My invitations.' : 'Could not save: this browser\'s storage is full.', r === true ? '' : 'bad');
 }
 function updateUndo() {
@@ -730,6 +731,7 @@ function editorAction(act) {
   if (act === 'undo') restore(S.hist.undo());
   if (act === 'redo') restore(S.hist.redo());
   if (act === 'save') saveNow(false);
+  if (act === 'cloud') cloudShareOpen();
   if (act === 'check') setTab('check');
   if (act === 'preview') openPreview();
   if (act === 'export') { closeModal('m-preview'); openExport(); }

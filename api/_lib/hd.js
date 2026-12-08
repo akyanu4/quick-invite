@@ -11,10 +11,19 @@ export class HttpError extends Error {
 export const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
-export function fail(e) {
+export async function fail(e) {
   if (e instanceof HttpError) return json({ error: e.message }, e.status);
   console.error(e);
+  await logProblem('server', String(e?.stack || '').split('\n').find((l) => /\/api\//.test(l))?.trim().slice(0, 160) || 'api', String(e?.message || e)).catch(() => {});
   return json({ error: 'Something went wrong on the server. Please try again.' }, 500);
+}
+
+/** The problem log for the admin's Problems tab: the same problem is counted, not repeated. source: server | page | ai */
+export async function logProblem(source, where, message, detail = '') {
+  const msg = String(message || '').slice(0, 300), at = String(where || '').slice(0, 200);
+  const key = sha256(`${source}|${at}|${msg.replace(/\d{3,}/g, '#')}`).slice(0, 32);
+  await q(`INSERT INTO studio_problems (key, source, place, message, detail) VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (key) DO UPDATE SET n = studio_problems.n + 1, last_at = now(), detail = EXCLUDED.detail, seen = false`, [key, source, at, msg, String(detail || '').slice(0, 1500)]);
 }
 
 export async function readJson(request, maxBytes) {
@@ -115,6 +124,15 @@ const SCHEMA = [
      note TEXT NOT NULL DEFAULT '',
      created_at TIMESTAMPTZ NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS studio_logins (key TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, until TIMESTAMPTZ)`,
+  // free AI card readings counted per month, per phone and per connection (keys are hashes, not the IP itself)
+  // drafts a customer sent to carry on from another phone (api/drafts.js); the key is kept only as a hash
+  `CREATE TABLE IF NOT EXISTS studio_drafts (id TEXT PRIMARY KEY, key_hash TEXT NOT NULL, title TEXT, pages JSONB NOT NULL, bytes INTEGER, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), opened_at TIMESTAMPTZ)`,
+  `CREATE TABLE IF NOT EXISTS studio_draft_saves (ip TEXT NOT NULL, at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+  `CREATE INDEX IF NOT EXISTS studio_draft_saves_idx ON studio_draft_saves (ip, at)`,
+  // problems for the admin (server errors, errors on customers' phones, AI reading failures), counted by kind
+  `CREATE TABLE IF NOT EXISTS studio_problems (key TEXT PRIMARY KEY, source TEXT NOT NULL, place TEXT, message TEXT, detail TEXT, n INTEGER NOT NULL DEFAULT 1, first_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_at TIMESTAMPTZ NOT NULL DEFAULT now(), seen BOOLEAN NOT NULL DEFAULT false)`,
+  `CREATE TABLE IF NOT EXISTS studio_problem_posts (ip TEXT NOT NULL, at TIMESTAMPTZ NOT NULL DEFAULT now())`,
+  `CREATE TABLE IF NOT EXISTS studio_ai_uses (month TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (month, key))`,
   // Effects Playground (admin): saved compositions; a composition is a project ({ pages }), rendered like an order
   `CREATE TABLE IF NOT EXISTS fx_compositions (
      id TEXT PRIMARY KEY,

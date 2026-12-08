@@ -726,3 +726,17 @@ body.editing .site-foot { display: none }
 .tl-snap { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed #E0A93B; pointer-events: none; z-index: 5 }
 .pg-price { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; font-size: 13px } .pg-price input { width: 90px; padding: 5px 8px } .pg-rupee { margin-left: 4px }
 .cine-price { color: var(--emerald) }
+
+/* Continue on another phone */
+.cloud-sheet { max-width: 460px; display: grid; gap: 12px; }
+.cloud-sheet h2 { margin: 0; }
+.cloud-body { display: grid; gap: 10px; }
+.cloud-body input[readonly] { font-size: 13px; }
+.cloud-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.cloud-actions { display: flex; justify-content: flex-end; }
+.cloud-body .link { justify-self: start; color: var(--muted, #666); font-size: 13px; }
+.prob summary { cursor: pointer; list-style: none; }
+.prob.new { border-left: 3px solid var(--danger, #b3261e); padding-left: 8px; }
+.prob-new { color: var(--danger, #b3261e); font-size: 12px; }
+.prob-detail { white-space: pre-wrap; font-size: 12px; max-height: 220px; overflow: auto; background: rgba(0,0,0,.04); padding: 8px; border-radius: 6px; }
+.cloud-body button.link { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; font: inherit; font-size: 13px; }

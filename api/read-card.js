@@ -3,6 +3,8 @@
 // so the answer always comes back as data the studio can show for review.
 // Body: { images: ["data:image/jpeg;base64,…", …up to 4], quality: "accurate" | "approximate" }
 
+import { logProblem, q, readToken, sha256 } from './_lib/hd.js';
+
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
@@ -12,7 +14,7 @@ const hits = new Map();
 function limited(ip) {
   const now = Date.now(), list = (hits.get(ip) || []).filter((t) => now - t < 60_000);
   list.push(now); hits.set(ip, list);
-  return list.length > 6;
+  return list.length > (+process.env.AI_BURST || 6);
 }
 
 const s = (d) => ({ type: 'string', description: d });
@@ -92,9 +94,39 @@ function jsonFromText(text) {
 
 const noForce = new Set(); // models that refuse a forced tool_choice
 
-/** Lets the studio know whether Claude reading is switched on (otherwise it reads on the device). */
-export function GET() {
-  return json({ ai: !!process.env.ANTHROPIC_API_KEY, promo: true });
+// ── free AI readings: AI_FREE_PER_MONTH per phone (10) and AI_FREE_PER_IP per connection (30, a family's Wi-Fi), counted
+// per calendar month (UTC). A promo code, a signed-in shop and the admin read without limit. Only readings that
+// succeed count: a failed one is given back.
+const FREE = () => ({ device: Math.max(0, +(process.env.AI_FREE_PER_MONTH ?? 10) || 0), ip: Math.max(0, +(process.env.AI_FREE_PER_IP ?? 30) || 0) });
+const monthKey = () => new Date().toISOString().slice(0, 7);
+const ipOf = (request) => (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
+const deviceOf = (v) => (typeof v === 'string' && /^[a-f0-9]{16,40}$/.test(v) ? v : null);
+/** The keys this reader is counted under: the phone (or, without one, the connection) and the connection. */
+function freeKeys(request, device) {
+  const ip = 'ip:' + sha256('qi-ai|' + ipOf(request)).slice(0, 32);
+  return { dev: device ? 'dev:' + sha256('qi-ai|' + device).slice(0, 32) : ip + ':nodev', ip };
+}
+export function unlimited(request) { const t = readToken(request); return !!t && (t.role === 'admin' || t.role === 'shop'); }
+/** How many free readings are left this month (the smaller of the phone's and the connection's). */
+export async function freeLeft(request, device) {
+  const lim = FREE(), k = freeKeys(request, device), m = monthKey();
+  const rows = await q('SELECT key, n FROM studio_ai_uses WHERE month = $1 AND key = ANY($2)', [m, [k.dev, k.ip]]);
+  const used = (key) => rows.find((r) => r.key === key)?.n || 0;
+  return { left: Math.max(0, Math.min(lim.device - used(k.dev), lim.ip - used(k.ip))), limit: lim.device };
+}
+async function freeTake(request, device, by) {
+  const k = freeKeys(request, device), m = monthKey();
+  if (Math.random() < 0.02) await q('DELETE FROM studio_ai_uses WHERE month < $1', [m]); // earlier months are not kept
+  for (const key of [k.dev, k.ip]) await q(`INSERT INTO studio_ai_uses (month, key, n) VALUES ($1, $2, GREATEST($3, 0)) ON CONFLICT (month, key) DO UPDATE SET n = GREATEST(studio_ai_uses.n + $3, 0)`, [m, key, by]);
+}
+
+/** Lets the studio know whether Claude reading is switched on (otherwise it reads on the device), and how many free
+ *  readings this phone has left this month. */
+export async function GET(request) {
+  const ai = !!process.env.ANTHROPIC_API_KEY, device = deviceOf(new URL(request.url).searchParams.get('device'));
+  if (!ai) return json({ ai, promo: true });
+  if (unlimited(request)) return json({ ai, promo: true, unlimited: true });
+  try { return json({ ai, promo: true, free: await freeLeft(request, device) }); } catch (e) { console.error('read-card free', e.message); return json({ ai, promo: true }); }
 }
 
 /** AI reading needs a promo code. Codes live only in the AI_PROMO_CODES setting (comma separated), never in this public code. */
@@ -120,11 +152,21 @@ export async function POST(request) {
 
   let x;
   try { x = await request.json(); } catch { return json({ error: 'The request was not valid.' }, 400); }
-  if (!promoOk(x.code)) {
+  const device = deviceOf(x.device);
+  let free = false; // this reading uses one of the month's free readings
+  if (x.code && !promoOk(x.code)) {
     if (promoLimited(ip)) return json({ error: 'Too many tries. Please wait a few minutes.', code: 'bad_promo' }, 429);
-    return json({ error: x.code ? "That promo code isn't valid." : 'Enter a promo code to use AI reading.', code: 'bad_promo' }, 403);
+    return json({ error: "That promo code isn't valid.", code: 'bad_promo' }, 403);
   }
-  if (x.check) return json({ ok: true }); // the studio checking a code before reading
+  if (x.check) return x.code ? json({ ok: true }) : json({ error: 'Enter your promo code.', code: 'bad_promo' }, 403); // the studio checking a code
+  if (!x.code && !unlimited(request)) {
+    try {
+      const f = await freeLeft(request, device);
+      if (f.left <= 0) return json({ error: `You've used this month's ${f.limit} free AI readings. Read on this device instead (untick “Read with AI”), enter a promo code, or type your details.`, code: 'free_used', free: f }, 403);
+      await freeTake(request, device, 1); free = true;
+    } catch (e) { console.error('read-card free count', e.message); } // the count is unavailable: the burst limit still applies
+  }
+  const giveBack = async () => { if (free) await freeTake(request, device, -1).catch(() => {}); };
   const images = (Array.isArray(x.images) ? x.images : []).slice(0, 4)
     .map((u) => (typeof u === 'string' ? u.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/) : null))
     .filter((m) => m && m[2].length < 3_000_000);
@@ -141,7 +183,7 @@ export async function POST(request) {
 
   let forced = !noForce.has(model), last = '';
   for (let attempt = 1; attempt <= 3; attempt++) {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
+    const res = await fetch((process.env.ANTHROPIC_API_BASE || 'https://api.anthropic.com') + '/v1/messages', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
@@ -154,8 +196,8 @@ export async function POST(request) {
       const body = (await res.text()).slice(0, 400);
       console.error('read-card', model, res.status, body);
       if (res.status === 400 && forced && body.includes('tool_choice')) { noForce.add(model); forced = false; continue; }
-      if (/credit/i.test(body)) return json({ error: 'Card reading is paused right now. Please type your details instead.' }, 503);
-      if (res.status === 401) return json({ error: 'Card reading is not set up correctly. Please type your details instead.', code: 'no_key' }, 503);
+      if (/credit/i.test(body)) { await giveBack(); await logProblem('ai', 'card reading', 'The AI account is out of credit: card reading is paused.').catch(() => {}); return json({ error: 'Card reading is paused right now. Please type your details instead.' }, 503); }
+      if (res.status === 401) { await giveBack(); await logProblem('ai', 'card reading', 'The AI key was refused (ANTHROPIC_API_KEY).').catch(() => {}); return json({ error: 'Card reading is not set up correctly. Please type your details instead.', code: 'no_key' }, 503); }
       last = `status ${res.status}`;
       continue;
     }
@@ -163,9 +205,11 @@ export async function POST(request) {
     let got = null;
     for (const b of data.content || []) if (b.type === 'tool_use' && b.name === 'save_card') got = cleanCard(b.input);
     if (!got) got = cleanCard(jsonFromText((data.content || []).map((b) => (b.type === 'text' ? b.text : '')).join('')));
-    if (got) return json({ card: got, model });
+    if (got) return json({ card: got, model, ...(free ? { free: await freeLeft(request, device).catch(() => null) } : {}) });
     last = 'nothing could be read';
   }
   console.error('read-card failed', last);
+  await logProblem('ai', 'card reading (' + model + ')', 'A card could not be read: ' + last).catch(() => {});
+  await giveBack();
   return json({ error: "We couldn't read this card. Try a clearer, straight photo in good light, or type your details instead." }, 422);
 }

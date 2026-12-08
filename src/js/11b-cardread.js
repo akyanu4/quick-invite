@@ -8,7 +8,7 @@ const CARD_TPL = {
   housewarming: 'house_sage', corporate: 'corporate_navy', custom: 'minimal_ivory',
 };
 const COUPLE_EVENTS = ['wedding', 'nikah', 'walima', 'engagement'];
-const CR = { photos: [], card: null, mode: 'new', ai: null, useAI: (() => { try { return localStorage.getItem('qi.cardAI') === '1'; } catch { return false; } })(), quality: 'accurate', promo: (() => { try { return localStorage.getItem('qi.promo') || ''; } catch { return ''; } })() }; // ai: Claude reading available on this site? // mode: 'new' project, or 'fill' the open one
+const CR = { photos: [], card: null, mode: 'new', ai: null, useAI: (() => { try { return localStorage.getItem('qi.cardAI') !== '0'; } catch { return false; } })(), quality: 'accurate', promo: (() => { try { return localStorage.getItem('qi.promo') || ''; } catch { return ''; } })() }; // ai: Claude reading available on this site? // mode: 'new' project, or 'fill' the open one
 
 /** A phone photo shrunk to a sensible size for reading (long side 1600px, JPEG). */
 async function cardPhotoData(file) {
@@ -25,12 +25,29 @@ async function cardPhotoData(file) {
 function openCardReader(mode = 'new', onUse = null, event = 'wedding', label = '') {
   CR.mode = mode; CR.card = null; CR.onUse = onUse; CR.useEvent = event; CR.useLabel = label;
   cardStep('pick');
-  if (CR.ai === null) {
-    fetch('/api/read-card').then((r) => (r.ok ? r.json() : { ai: false })).catch(() => ({ ai: false }))
-      .then((x) => { CR.ai = !!x.ai; if (CR.redrawAI) CR.redrawAI(); });
-  }
+  crRefreshFree();
   openModal('m-card');
 }
+
+/** A random id for this phone (kept on it), so free AI readings are counted per phone and not per Wi-Fi. */
+function crDevice() {
+  try { let d = localStorage.getItem('qi.device'); if (!/^[a-f0-9]{24}$/.test(d || '')) { d = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('qi.device', d); } return d; } catch { return null; }
+}
+/** Signed in as a shop or the studio: AI reading has no monthly limit. */
+const crAuth = () => { const a = typeof adminToken === 'function' && adminToken(); return a ? { authorization: 'Bearer ' + a } : typeof shopAuth === 'function' ? shopAuth() : {}; };
+function crRefreshFree() {
+  const d = crDevice();
+  fetch('/api/read-card' + (d ? '?device=' + d : ''), { headers: crAuth() }).then((r) => (r.ok ? r.json() : { ai: false })).catch(() => ({ ai: false }))
+    .then((x) => { CR.ai = !!x.ai; CR.free = x.unlimited ? { unlimited: true } : x.free || null; if (CR.redrawAI) CR.redrawAI(); });
+}
+/** What the AI line says under "Read with AI". */
+function crFreeText() {
+  if (CR.promo || CR.free?.unlimited) return 'Better for names in fancy script lettering. Takes 10–20 seconds.';
+  if (!CR.free) return 'Better for names in fancy script lettering. Takes 10–20 seconds.';
+  return CR.free.left > 0 ? `${CR.free.left} of ${CR.free.limit} free AI readings left this month. Better for names in script lettering.`
+    : `You've used this month's ${CR.free.limit} free AI readings. Enter a promo code, or untick to read on this device.`;
+}
+const crCanAI = () => !!CR.promo || CR.free?.unlimited || !CR.free || CR.free.left > 0;
 
 function cardStep(step) {
   const body = $('#m-card-body');
@@ -50,7 +67,7 @@ function cardPick(body) {
   const thumbs = h(`<div class="cr-thumbs"></div>`);
   const err = h(`<p class="cr-err" role="alert" hidden></p>`);
   const aiBox = h(`<div class="cr-ai"><label class="check-row"><input type="checkbox"><span><b>Read with AI</b><small></small></span></label>
-    <div class="cr-promo"><label class="field"><span>Promo code</span><div class="cr-promo-row"><input type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter your code"><button class="btn ghost">Apply</button></div></label><p class="cr-promo-msg" role="status"></p></div>
+    <details class="cr-promo"><summary>Have a promo code?</summary><label class="field"><span>Promo code</span><div class="cr-promo-row"><input type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter your code"><button class="btn ghost">Apply</button></div></label><p class="cr-promo-msg" role="status"></p></details>
     <div class="cr-promo-ok">${icon('check', 16)}<span>Promo code applied</span><button class="link">Change</button></div>
     <div class="seg cr-speed" role="group" aria-label="AI reading"><button data-q="accurate">Most accurate</button><button data-q="approximate">Faster</button></div></div>`);
   const aiIn = $('.check-row input', aiBox), speed = $('.cr-speed', aiBox);
@@ -69,17 +86,17 @@ function cardPick(body) {
   $('.cr-promo-ok button', aiBox).onclick = () => { CR.promo = ''; try { localStorage.removeItem('qi.promo'); } catch {} drawAI(); promoIn.focus(); };
   const drawAI = () => {
     aiIn.checked = aiOn(); aiIn.disabled = CR.ai === false;
-    $('small', aiBox).textContent = CR.ai === false ? "AI reading isn't switched on for this site yet."
-      : 'Better for names in fancy script lettering. Takes 10–20 seconds.';
+    $('small', aiBox).textContent = CR.ai === false ? "AI reading isn't switched on for this site yet." : crFreeText();
     promo.hidden = !aiOn() || !!CR.promo; promoOkRow.hidden = !aiOn() || !CR.promo;
-    speed.hidden = !aiOn() || !CR.promo;
-    go.disabled = !CR.photos.length || (aiOn() && !CR.promo);
+    if (aiOn() && !CR.promo && !crCanAI()) promo.open = true;
+    speed.hidden = !aiOn() || !crCanAI();
+    go.disabled = !CR.photos.length || (aiOn() && !crCanAI());
     $$('button', speed).forEach((b) => b.classList.toggle('on', b.dataset.q === CR.quality));
     const n = $('.cr-how', body); if (n) n.textContent = howText();
   };
   CR.redrawAI = () => { if (aiBox.isConnected) drawAI(); };
-  aiIn.onchange = () => { CR.useAI = aiIn.checked; try { localStorage.setItem('qi.cardAI', CR.useAI ? '1' : '0'); } catch {} drawAI(); if (aiOn() && !CR.promo) promoIn.focus(); };
-  CR.focusPromo = () => { if (!CR.promo) promoIn.focus(); };
+  aiIn.onchange = () => { CR.useAI = aiIn.checked; try { localStorage.setItem('qi.cardAI', CR.useAI ? '1' : '0'); } catch {} drawAI(); if (aiOn() && !crCanAI()) promoIn.focus(); };
+  CR.focusPromo = () => { if (!CR.promo) { promo.open = true; promoIn.focus(); } };
   $$('button', speed).forEach((b) => (b.onclick = () => { CR.quality = b.dataset.q; drawAI(); }));
   const go = h(`<button class="btn primary lg block">${icon('wand', 18)}Read my card</button>`);
   const typeInstead = h(`<button class="btn ghost block">Type the details myself</button>`);
@@ -91,7 +108,7 @@ function cardPick(body) {
       $('button', t).onclick = () => { CR.photos.splice(i, 1); show(); };
       thumbs.appendChild(t);
     });
-    go.disabled = !CR.photos.length || (aiOn() && !CR.promo);
+    go.disabled = !CR.photos.length || (aiOn() && !crCanAI());
     drop.hidden = CR.photos.length >= 4;
   };
   inp.onchange = async () => {
@@ -134,10 +151,12 @@ async function runRead(useAI, from) {
     let card = null;
     if (useAI) {
       status('Reading your card with AI…');
-      const res = await fetch('/api/read-card', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ images: CR.photos, quality: CR.quality, code: CR.promo }) }).catch(() => null);
+      const res = await fetch('/api/read-card', { method: 'POST', headers: { 'content-type': 'application/json', ...crAuth() }, body: JSON.stringify({ images: CR.photos, quality: CR.quality, code: CR.promo || undefined, device: crDevice() }) }).catch(() => null);
       if (!res) return fail('No connection. Check your internet and try again.');
       const data = await res.json().catch(() => ({}));
+      if (data.free) CR.free = data.free;
       if (res.ok && data.card) card = data.card;
+      else if (data.code === 'free_used') return fail(data.error);
       else if (data.code === 'bad_promo') { CR.promo = ''; try { localStorage.removeItem('qi.promo'); } catch {} return fail(`${data.error || "That promo code isn't valid."} Enter a valid code, or untick “Read with AI”.`); }
       else if (data.code === 'no_key') { CR.ai = false; return fail("AI reading isn't switched on for this site yet. Untick “Read with AI” to read on this device."); }
       else return fail(data.error || "We couldn't read this card. Try a clearer photo, or type your details instead.");

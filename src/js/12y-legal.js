@@ -20,7 +20,8 @@ async function renderLegal(page) {
       <h3>Changes</h3><p>We may update these terms; the version on this page applies. Questions: see Contact.</p>`,
     privacy: `<h1>Privacy</h1>
       <h3>What we collect</h3><p>When you order an HD video: your name, mobile number, the invitation's content (wording, photos, music you add) and payment details needed to confirm payment. If you read a printed card with the AI reader, the card's photo is processed to read its wording.</p>
-      <h3>What we don't collect</h3><p>Designs you only edit and preview stay in your browser. We don't sell your information and don't use it for advertising.</p>
+      <h3>Drafts on another phone</h3><p>If you choose “Continue on another phone”, that invitation draft is kept on our server so you can open it from your private link. Anyone with the link can open it. You can delete the online copy at any time from the same window; drafts not changed or opened for 90 days are deleted.</p>
+      <h3>What we don't collect</h3><p>Designs you only edit and preview, without choosing to continue on another phone, stay in your browser. To count free AI card readings we keep a random number for your phone and a scrambled form of your connection's address, for the current month only. We don't sell your information and don't use it for advertising.</p>
       <h3>How it is used</h3><p>To make and deliver your video, confirm your payment and help you if something goes wrong. Payments are handled by our payment provider; we never see or store card numbers.</p>
       <h3>Storage and deletion</h3><p>Finished videos and their music are deleted 30 days after they are made (music sooner). Order records are kept for our accounts. To have your details removed, contact us.</p>
       <h3>Services we use</h3><p>Hosting (Vercel), a database (Neon), video storage (Cloudinary) and payments (Razorpay or UPI).</p>`,

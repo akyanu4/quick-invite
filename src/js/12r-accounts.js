@@ -92,11 +92,13 @@ async function renderAdmin() {
   // the PC asks for work every few minutes while idle (every 15 by default): quiet for longer with videos waiting = a problem
   const quiet = d.waiting?.n > 0 && seen > 20;
   const pend = d.shops.filter((s) => s.status === 'pending').length;
-  const tabs = [['payments', `Payments to check (${d.payments.length})`], ['orders', 'HD orders'], ['shops', `Shops${pend ? ` (${pend} new)` : ''}`], ['promos', 'Promo codes'], ['storage', 'Storage']];
+  const tabs = [['payments', `Payments to check (${d.payments.length})`], ['orders', 'HD orders'], ['shops', `Shops${pend ? ` (${pend} new)` : ''}`], ['promos', 'Promo codes'], ['storage', 'Storage'], ['problems', `Problems${d.problems?.new || d.problems?.failed ? ` (${(d.problems.new || 0) + (d.problems.failed || 0)})` : ''}`]];
+  const probAlert = (d.problems?.new || 0) + (d.problems?.failed || 0);
   box.innerHTML = `<div class="adm-head"><div class="adm-stat"><b>₹${d.money.month}</b><span>paid in the last 30 days (${d.money.month_n} video${d.money.month_n === 1 ? '' : 's'})</span></div>
     <div class="adm-stat"><b class="${seen < 20 ? 'ok' : 'bad'}">${seen < 20 ? 'On' : 'Off'}</b><span>rendering PC${d.worker_seen ? ', last seen ' + when(d.worker_seen) : ''}</span></div>
     <a class="btn primary sm" href="#playground">Effects Playground</a><button class="btn ghost sm" id="adm-out">Sign out</button></div>
     ${quiet ? `<div class="gate bad" style="margin:0 0 12px">${icon('alert', 16)} <b>${d.waiting.n} paid video${d.waiting.n === 1 ? ' is' : 's are'} waiting</b> (the oldest for ${waitMin} min) and the rendering PC hasn't checked in for ${quietMin === Infinity ? 'a long time' : quietMin + ' min'}. Check that the PC is on, awake and online, and that the HD worker window is running.</div>` : ''}
+    ${probAlert && ADM.tab !== 'problems' ? `<div class="gate bad" style="margin:0 0 12px">${icon('alert', 16)} <b>${d.problems.failed ? `${d.problems.failed} video${d.problems.failed === 1 ? '' : 's'} failed in the last day` : ''}${d.problems.failed && d.problems.new ? ' and ' : ''}${d.problems.new ? `${d.problems.new} new problem${d.problems.new === 1 ? '' : 's'}` : ''}.</b> <button class="link" data-t="problems">See Problems</button></div>` : ''}
     <details class="adm-pcs"><summary>Rendering PC${(d.workers || []).length > 1 ? 's' : ''}: ${(d.workers || []).length ? (d.workers || []).map((w) => esc(w.id)).join(', ') : 'none yet'}</summary>${(d.workers || []).map((w) => { const m = (Date.now() - new Date(w.seen_at)) / 60000, i = w.info || {}; return `<div class="pg-row"><span><b>${esc(w.id)}</b> · ${m < 20 ? '<b style="color:var(--ok)">on</b>' : '<b style="color:var(--danger)">quiet</b>'} · last seen ${when(w.seen_at)}${i.version ? ` · code ${esc(i.version)}` : ''}${i.started ? ` · running since ${when(i.started)}` : ''}${i.freeGB != null ? ` · ${i.freeGB} GB free` : ''}${i.cpus ? ` · ${i.cpus} CPUs` : ''}${w.job ? `<br>Making “${esc(w.job.name)}” · ${w.job.progress}% · started ${when(w.job.started_at)}` : ''}</span></div>`; }).join('')}<p class="note">An idle PC checks in about every ${(d.workers?.[0]?.info?.idleMinutes) || 15} minutes; during and just after an order every few seconds.</p></details>
     <div class="fx-tags adm-tabs">${tabs.map(([k, n]) => `<button data-t="${k}" class="${ADM.tab === k ? 'on' : ''}">${n}</button>`).join('')}</div><div id="adm-body"></div>`;
   $$('[data-t]', box).forEach((b) => (b.onclick = () => { ADM.tab = b.dataset.t; renderAdmin(); }));
@@ -125,6 +127,8 @@ async function renderAdmin() {
       : '<p class="muted">No shops yet. Shops register on the “For shops” page.</p>';
     $$('[data-sok]', body).forEach((b) => (b.onclick = () => act('shop', { id: b.dataset.sok, approve: true }, 'Approved.')));
     $$('[data-sno]', body).forEach((b) => (b.onclick = () => act('shop', { id: b.dataset.sno, approve: false }, 'Done.')));
+  } else if (ADM.tab === 'problems') {
+    admProblems(body, A, when);
   } else if (ADM.tab === 'storage') {
     admStorage(body, A);
   } else {
@@ -183,4 +187,19 @@ async function admStorage(body, A) {
     };
   };
   draw();
+}
+
+/** The Problems tab: videos that failed, and errors from the server, customers' phones and the AI card reader. */
+async function admProblems(body, A, when) {
+  body.innerHTML = '<p class="muted">Loading…</p>';
+  let d; try { d = await api('/api/admin?op=problems', null, A); } catch (e) { body.innerHTML = `<p class="gate bad">${esc(e.message)}</p>`; return; }
+  const SRC = { server: 'Server', page: "Customer's phone", ai: 'AI card reading' };
+  body.innerHTML = `<h3>Videos that failed (last 7 days)</h3>
+    ${d.failed.length ? d.failed.map((f) => `<div class="pg-row"><span><b>${esc(f.name || f.id)}</b> · ${f.source === 'playground' ? 'Effects Playground' : esc(f.phone || '')} · ${when(f.finished_at || f.created_at)}${f.attempts > 1 ? ` · ${f.attempts} attempts` : ''}<br><small class="muted">${esc(f.error || '')}</small></span></div>`).join('') + '<p class="note">Use “Make again” in HD orders once the cause is fixed; the customer\'s order link shows the new video.</p>' : '<p class="muted">None.</p>'}
+    <h3 style="margin-top:18px">Errors (last 30 days)</h3>
+    ${d.problems.length ? `<div class="adm-btns" style="margin-bottom:8px"><button class="btn ghost sm" data-clear-all>Clear all</button></div>` + d.problems.map((p) => `<details class="pg-row prob${p.seen ? '' : ' new'}"><summary><b>${esc(SRC[p.source] || p.source)}</b>${p.seen ? '' : ' <b class="prob-new">new</b>'} · ${esc(p.message)}<br><small class="muted">${p.n} time${p.n === 1 ? '' : 's'} · last ${when(p.last_at)}${p.n > 1 ? ` · first ${when(p.first_at)}` : ''}${p.place ? ' · ' + esc(p.place) : ''}</small></summary>${p.detail ? `<pre class="prob-detail">${esc(p.detail)}</pre>` : ''}<button class="btn ghost sm" data-clear="${esc(p.key)}">Clear</button></details>`).join('')
+      : '<p class="muted">No errors. Server errors, errors on customers\' phones and card-reading failures appear here.</p>'}`;
+  $$('[data-clear]', body).forEach((b) => (b.onclick = async () => { await api('/api/admin?op=problems-clear', { key: b.dataset.clear }, A).catch(() => {}); b.closest('details').remove(); }));
+  const all = $('[data-clear-all]', body); if (all) all.onclick = () => confirm('Clear every error in the list?') && api('/api/admin?op=problems-clear', { all: true }, A).then(() => renderAdmin());
+  if (d.problems.some((p) => !p.seen)) api('/api/admin?op=problems-seen', {}, A).catch(() => {}); // looked at: no longer new
 }

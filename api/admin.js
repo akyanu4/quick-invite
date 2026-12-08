@@ -1,6 +1,8 @@
 // /api/admin — the owner's screen: payments to check, HD orders, shops and promo codes. Password: ADMIN_PASSWORD.
 // POST ?op=login { password }                    → { token }
-// GET  ?op=summary                               → { payments, orders, shops, promos, worker }
+// GET  ?op=summary                               → { payments, orders, shops, promos, worker, problems: { new, day, failed } }
+// GET  ?op=problems                              → { problems, failed }   logged problems (30 days), failed videos (7 days)
+// POST ?op=problems-seen | problems-clear { key? , all? }
 // POST ?op=payment { id, approve, note? }        → approve: paid (the PC makes it); reject: the customer sees the note
 // POST ?op=order   { id, action: 'remake' | 'cancel' }
 // POST ?op=shop    { id, approve }
@@ -68,6 +70,13 @@ export async function GET(request) {
     if (op === 'fx-list') return json({ effects: await q(`SELECT id, name, recipe, status, updated_at FROM fx_effects ORDER BY CASE status WHEN 'archived' THEN 1 ELSE 0 END, updated_at DESC LIMIT 300`) });
     if (op === 'storage-info') { const ids = String(new URL(request.url).searchParams.get('ids') || '').split(',').filter(Boolean); return json({ videos: await videoInfo(ids) }); } // read-only
     if (op === 'storage-account') { if (!cloudReady()) throw new HttpError(503, 'CLOUDINARY_URL is not set.'); return json(await accountOverview()); } // read-only
+    if (op === 'problems') { // the Problems tab: logged problems (30 days) and videos that failed (7 days)
+      const [list, failed] = await Promise.all([
+        q(`SELECT key, source, place, message, detail, n, first_at, last_at, seen FROM studio_problems WHERE last_at > now() - interval '30 days' ORDER BY last_at DESC LIMIT 200`),
+        q(`SELECT id, name, phone, source, error, fail_log, attempts, created_at, finished_at FROM hd_jobs WHERE status = 'FAILED' AND coalesce(finished_at, created_at) > now() - interval '7 days' ORDER BY coalesce(finished_at, created_at) DESC LIMIT 50`),
+      ]);
+      return json({ problems: list, failed });
+    }
     if (op === 'storage') {
       // the HD videos stored in Cloudinary, each with what it belongs to, and the account's usage
       if (!cloudReady()) return json({ configured: false, keep_days: KEEP_DAYS });
@@ -103,7 +112,10 @@ export async function GET(request) {
     const waiting = await one(`SELECT count(*)::int AS n, min(coalesce(paid_at, created_at)) AS oldest FROM hd_jobs WHERE status = 'PENDING' AND pay_status = 'paid'`);
     const busy = await q(`SELECT worker_id, id, name, progress, started_at FROM hd_jobs WHERE status = 'PROCESSING'`);
     const workers = worker.map((w) => ({ id: w.id, seen_at: w.seen_at, info: w.info || {}, job: busy.find((b) => b.worker_id === w.id) || null }));
-    return json({ payments: payments.map(orderView), orders: orders.map(orderView), shops, promos, worker_seen: workers[0]?.seen_at || null, workers, waiting, money });
+    // new problems since the admin last looked, and videos that failed in the last day
+    const probs = await one(`SELECT count(*) FILTER (WHERE NOT seen)::int AS new, coalesce(sum(n) FILTER (WHERE last_at > now() - interval '24 hours'), 0)::int AS day,
+      (SELECT count(*)::int FROM hd_jobs WHERE status = 'FAILED' AND coalesce(finished_at, created_at) > now() - interval '24 hours') AS failed FROM studio_problems`);
+    return json({ payments: payments.map(orderView), orders: orders.map(orderView), shops, promos, worker_seen: workers[0]?.seen_at || null, workers, waiting, money, problems: probs });
   } catch (e) { return fail(e); }
 }
 
@@ -120,6 +132,8 @@ export async function POST(request) {
       return json({ token: signToken({ sub: 'admin', role: 'admin' }, 14) });
     }
     requireAdmin(request);
+    if (op === 'problems-seen') { await q('UPDATE studio_problems SET seen = true WHERE NOT seen'); return json({ ok: true }); }
+    if (op === 'problems-clear') { await q(x.all ? 'DELETE FROM studio_problems' : 'DELETE FROM studio_problems WHERE key = $1', x.all ? [] : [str(x.key, 40)]); return json({ ok: true }); }
     if (op === 'payment') {
       const id = str(x.id, 40);
       if (x.approve) await q(`UPDATE hd_jobs SET pay_status = 'paid', pay_note = NULL, paid_at = now() WHERE id = $1 AND pay_status IN ('submitted','unpaid','rejected')`, [id]);

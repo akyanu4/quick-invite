@@ -9,6 +9,7 @@ function go(name) {
   if (typeof galleryStop === 'function') galleryStop(); if (location.hash !== '#' + name) location.hash = name; else route(); }
 function route() {
   hdOpenLink(location.hash); // #order/<id>/<key>: someone opening an order link
+  if (/^#draft\//.test(location.hash)) { cloudOpenLink(location.hash); return; } // #draft/<id>/<key>: a draft from another phone
   let v = (location.hash || '#home').slice(1);
   const legal = /^legal\/(terms|privacy|refunds|contact)$/.exec(v); if (legal) v = 'legal';
   if (!VIEWS.includes(v)) v = 'home';
@@ -166,7 +167,7 @@ function fillProjects(root, list) {
   root.innerHTML = '';
   for (const p of list) {
     const d = document.createElement('div'); d.className = 'pcard';
-    d.innerHTML = `<img alt="" src="${esc(p.thumb)}"><div class="meta"><b>${esc(p.title)}</b><span>${esc(eventById(p.event).label)}${p.pageCount > 1 ? ' · ' + p.pageCount + ' pages' : ''} · ${new Date(p.updated).toLocaleDateString()}</span></div><button class="icon-btn del" aria-label="Delete ${esc(p.title)}">${icon('trash', 18)}</button>`;
+    d.innerHTML = `<img alt="" src="${esc(p.thumb)}"><div class="meta"><b>${esc(p.title)}</b><span>${esc(eventById(p.event).label)}${p.pageCount > 1 ? ' · ' + p.pageCount + ' pages' : ''} · ${new Date(p.updated).toLocaleDateString()}${p.cloud ? ' · also online' : ''}</span></div><button class="icon-btn del" aria-label="Delete ${esc(p.title)}">${icon('trash', 18)}</button>`;
     $('img', d).onclick = () => openProject(p.id);
     $('.del', d).onclick = () => confirmBox(`Delete “${p.title}”? This can't be undone.`, 'Delete', () => { deleteProject(p.id); route(); });
     root.appendChild(d);
