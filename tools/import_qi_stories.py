@@ -401,7 +401,8 @@ def scene_def(tpl, own, sc, look_over=None, bg_over=None, extra_slots=(), ev_fit
 # Arabic blessings sat on the gold border; the words and calligraphy now stay inside the green panel.
 FIXES = {
     "mg_emerald_doors": {
-        "bismillah": {"delay": 2.9, "area": [0.325, 0.455, 0.675, 0.6773], "areaFull": [0.325, 0.40, 0.675, 0.735], "art_scale": {"bismillah": 0.82}},
+        "bismillah": {"delay": 2.9, "area": [0.34, 0.53, 0.66, 0.70], "areaFull": [0.34, 0.53, 0.66, 0.71], "art_scale": {"bismillah": 0.7, "allah_medallion": 0.6},
+                      "sizes": {"bismillah_line1": 44}},
         "closing": {"delay": 2.9, "area": [0.325, 0.455, 0.675, 0.725], "areaFull": [0.325, 0.40, 0.675, 0.735], "art_scale": {"barakallah": 0.82},
                     "art_to_area": ["barakallah"], "sizes": {"compliments": 84, "compliments_label": 34}},
         # every page on the arch card: long text may grow only to the bottom of the green panel, not onto the border
@@ -431,7 +432,7 @@ def apply_fixes(own, sc):
         if any(n in pic["file"] for n in f.get("art_to_area", ())):
             pic["y"] = round(sc["area"][1] * H, 1)  # inside the words' area: it joins the text block
     for it in sc.get("flow", []):
-        if it.get("keys") and len(it["keys"]) == 1 and it["keys"][0] in f.get("sizes", {}):
+        if it.get("keys") and it["keys"][0] in f.get("sizes", {}):
             it["size"] = f["sizes"][it["keys"][0]]
     return sc
 
