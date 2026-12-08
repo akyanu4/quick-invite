@@ -95,12 +95,37 @@ async function inspectAndFix(build) {
     for (const r of mats) { r.elRef.material = null; r.elRef.matFixed = true; if (!fixed.includes(r.pageRef)) fixed.push(r.pageRef); }
     plan = build(); seen = await inspectPlan(plan);
   }
+  // calligraphy on a border: the words' block keeps clear of that edge (one step = 3.5% of the height, three at most),
+  // so the whole block moves into the clear space and fits itself there; a panel is only the last resort
+  for (let round = 0; round < 3; round++) {
+    const arts = seen.filter((r) => r.level === 'critical' && r.elRef && isArt(r.elRef) && /busy/.test(r.msg || ''));
+    const pages = [...new Set(arts.map((r) => r.pageRef))].filter((p) => (p.clearSteps || 0) < 3);
+    if (!pages.length) break;
+    const step = FORMATS[plan.format].H * 0.035;
+    for (const pg of pages) {
+      const { col, ink: art } = arts.find((r) => r.pageRef === pg).where || {};
+      const atTop = !col || !art || art.y + art.h / 2 < col.y + col.h / 2;
+      if (atTop) pg.clearTop = (pg.clearTop || 0) + step; else pg.clearBottom = (pg.clearBottom || 0) + step;
+      pg.clearSteps = (pg.clearSteps || 0) + 1;
+      if (!fixed.includes(pg)) fixed.push(pg);
+    }
+    plan = build(); seen = await inspectPlan(plan);
+  }
+  // moving the words did not clear it (the calligraphy has its own place, it does not move with them): undo the move
+  const stuck = [...new Set(seen.filter((r) => r.level === 'critical' && r.elRef && isArt(r.elRef) && r.pageRef?.clearSteps).map((r) => r.pageRef))];
+  if (stuck.length) {
+    for (const pg of stuck) { delete pg.clearTop; delete pg.clearBottom; delete pg.clearSteps; fixed.splice(fixed.indexOf(pg), 1); }
+    plan = build(); seen = await inspectPlan(plan);
+  }
   for (let round = 0; round < 2; round++) { // a soft panel, then a firmer one
     const now = [];
-    for (const r of seen) if (r.level === 'critical' && r.pageRef && (r.pageRef.panel || 0) < 2 && !now.includes(r.pageRef)) { r.pageRef.panel = (r.pageRef.panel || 0) + 1; now.push(r.pageRef); if (!fixed.includes(r.pageRef)) fixed.push(r.pageRef); }
+    for (const r of seen) if (r.level === 'critical' && r.pageRef && !(r.elRef && isArt(r.elRef)) && (r.pageRef.panel || 0) < 2 && !now.includes(r.pageRef)) { r.pageRef.panel = (r.pageRef.panel || 0) + 1; now.push(r.pageRef); if (!fixed.includes(r.pageRef)) fixed.push(r.pageRef); }
     if (!now.length) break;
     plan = build(); seen = await inspectPlan(plan);
   }
+  // calligraphy the fixes could not clear is the design's own placement (a fixed picture over a drawing): it is
+  // reported for the design to be corrected, but never stops a customer's video
+  for (const r of seen) if (r.level === 'critical' && r.elRef && isArt(r.elRef)) { r.level = 'warn'; r.msg = r.msg.replace(/\.$/, '') + ' — a design issue, left as designed.'; }
   return { plan, seen, fixed };
 }
 
@@ -124,32 +149,73 @@ function regionStats(full, bare, W, box) {
   }
   cells.sort((p, q) => p - q);
   const busy = cells.length ? cells[Math.floor(cells.length * 0.75)] : 0; // the busier quarter of the line's area
-  return { vis: vis / n, busy };
+  const edge = cells.length ? cells[Math.floor(cells.length * 0.95)] : 0; // a line that only clips a border or ornament
+  return { vis: vis / n, busy, edge };
+}
+// When on a page: every element is checked at each moment it is fully on screen (once it has arrived, when all
+// have arrived, and just before the page leaves), so words or calligraphy over a background that is still moving
+// (a card unfolding, doors opening) are seen too, not only the settled frame. The worst moment counts.
+// Calligraphy (Arabic, Urdu, a medallion) is checked like words: drawn as a picture, it is still something to read.
+function regionInk(full, bare, W, box) { // calligraphy: the contrast of its strokes, not of its empty margins
+  const x0 = Math.max(0, Math.floor(box.x)), y0 = Math.max(0, Math.floor(box.y)), x1 = Math.min(W - 1, Math.ceil(box.x + box.w)), y1 = Math.min(full.height - 1, Math.ceil(box.y + box.h));
+  if (x1 - x0 < 4 || y1 - y0 < 4) return null;
+  const a = full.data, b = bare.data, L = (d, i) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2], ds = [];
+  for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) { const i = (y * W + x) * 4; const d = Math.abs(L(a, i) - L(b, i)) + (Math.abs(a[i] - b[i]) + Math.abs(a[i + 2] - b[i + 2])) / 4; if (d > 3) ds.push(d); }
+  if (ds.length < 20) return 0;
+  ds.sort((p, q) => p - q);
+  return ds[Math.floor(ds.length * 0.9)]; // the strongest strokes: low means gold on gold
+}
+const INSPECT_ART = { minInk: 28, warnInk: 40 };
+const isArt = (el) => el.type === 'media' && el.story === 'art' && !el.behind;
+function inspectMoments(sc) {
+  const els = sc.sub.elements.filter((el) => !el.hidden && sc.t0.has(el.id) && ((el.type === 'text' && el._ink && el.text.trim()) || (isArt(el) && el._ink)));
+  const arrive = new Map(els.map((el) => [el.id, sc.t0.get(el.id) + (el.type === 'text' ? fxDur(fxOf(sc.sub, el), el) / Math.max(0.2, optOf(el).speed) : FADE_IN)]));
+  const end = sc.dur - FADE_OUT - transitionDur(sc.sub, sc.final) - 0.15;
+  const settled = Math.min(end, sc.lastIn + 0.35);
+  const first = Math.min(settled, ...[...arrive.values()].map((t) => t + 0.1));
+  const times = [...new Set([first, settled, end].filter((t) => t > 0).map((t) => +t.toFixed(2)))].sort((p, q) => p - q);
+  return { els, arrive, times };
 }
 async function inspectPlan(plan) {
   const { W, H } = FORMATS[plan.format];
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d', { willReadFrequently: true });
-  const out = [];
+  const out = [], rank = { ok: 0, warn: 1, critical: 2 };
   for (const sc of plan.scenes) {
     if (sc.endCard) continue;
-    const T = sc.start + Math.min(sc.dur - FADE_OUT - 0.05, sc.lastIn + 0.35);
-    await syncVideos(videoTargets(plan, T), true);
-    drawFrame(c, plan, T, 1); const full = c.getImageData(0, 0, W, H);
-    plan._only = new Set(); drawFrame(c, plan, T, 1); plan._only = null; const bare = c.getImageData(0, 0, W, H);
-    for (const el of sc.sub.elements) {
-      if (el.type !== 'text' || el.hidden || !el._ink || !el.text.trim()) continue;
-      const st = regionStats(full, bare, W, el._ink); if (!st) continue;
-      const what = `${sc.name}: “${el.text.split('\n')[0].slice(0, 28)}”`;
-      const r = { page: sc.name, text: el.text.split('\n')[0].slice(0, 40), vis: +st.vis.toFixed(1), busy: +st.busy.toFixed(1), level: 'ok' };
-      Object.defineProperty(r, 'pageRef', { value: sc.page, enumerable: false }); // not sent back, used to fix the page
-      Object.defineProperty(r, 'elRef', { value: (sc.page.elements || []).find((e) => e.id === el.id) || null, enumerable: false });
-      if (st.vis < INSPECT.minVis) { r.level = 'critical'; r.msg = `${what} can hardly be seen against the picture.`; }
-      else if (st.busy > INSPECT.maxBusy) { r.level = 'critical'; r.msg = `${what} sits on a very busy part of the picture.`; }
-      else if (st.vis < INSPECT.warnVis) { r.level = 'warn'; r.msg = `${what} is faint against the picture.`; }
-      else if (st.busy > INSPECT.warnBusy) { r.level = 'warn'; r.msg = `${what} sits on a busy part of the picture.`; }
-      out.push(r);
+    const { els, arrive, times } = inspectMoments(sc);
+    const worst = new Map();
+    for (const tt of times) {
+      const T = sc.start + tt;
+      await syncVideos(videoTargets(plan, T), true);
+      drawFrame(c, plan, T, 1); const full = c.getImageData(0, 0, W, H);
+      plan._only = new Set(); drawFrame(c, plan, T, 1); plan._only = null; const bare = c.getImageData(0, 0, W, H);
+      for (const el of els) {
+        if (arrive.get(el.id) > tt + 0.05) continue; // not fully on screen yet
+        const art = isArt(el), st = regionStats(full, bare, W, el._ink); if (!st) continue;
+        const label = art ? 'the calligraphy' : `“${el.text.split('\n')[0].slice(0, 28)}”`, what = `${sc.name}: ${label}`;
+        const r = { page: sc.name, text: art ? 'calligraphy' : el.text.split('\n')[0].slice(0, 40), at: +tt.toFixed(1), vis: +st.vis.toFixed(1), busy: +st.busy.toFixed(1), edge: +st.edge.toFixed(1), level: 'ok' };
+        if (art) {
+          const ink = regionInk(full, bare, W, el._ink); r.ink = +ink.toFixed(1);
+          if (ink < INSPECT_ART.minInk) { r.level = 'critical'; r.msg = `${what} can hardly be seen against the picture.`; }
+          else if (st.busy > INSPECT.maxBusy) { r.level = 'critical'; r.msg = `${what} sits on a very busy part of the picture (a border or pattern).`; }
+          else if (ink < INSPECT_ART.warnInk) { r.level = 'warn'; r.msg = `${what} is faint against the picture.`; }
+          else if (st.busy > INSPECT.warnBusy) { r.level = 'warn'; r.msg = `${what} sits on a busy part of the picture.`; }
+        } else if (st.vis < INSPECT.minVis) { r.level = 'critical'; r.msg = `${what} can hardly be seen against the picture.`; }
+        else if (st.busy > INSPECT.maxBusy) { r.level = 'critical'; r.msg = `${what} sits on a very busy part of the picture.`; }
+        else if (st.vis < INSPECT.warnVis) { r.level = 'warn'; r.msg = `${what} is faint against the picture.`; }
+        else if (st.busy > INSPECT.warnBusy) { r.level = 'warn'; r.msg = `${what} sits on a busy part of the picture.`; }
+        if (r.msg && tt < sc.lastIn) r.msg = r.msg.replace(/\.$/, ` (at ${r.at} s, while the background is still moving).`);
+        const prev = worst.get(el.id);
+        if (!prev || rank[r.level] > rank[prev.level] || (rank[r.level] === rank[prev.level] && (r.busy - prev.busy) > 2)) {
+          Object.defineProperty(r, 'pageRef', { value: sc.page, enumerable: false }); // not sent back, used to fix the page
+          Object.defineProperty(r, 'elRef', { value: (sc.page.elements || []).find((e) => e.id === el.id) || null, enumerable: false });
+          Object.defineProperty(r, 'where', { value: { col: sc.sub._fit?.col || null, ink: { ...el._ink } }, enumerable: false });
+          worst.set(el.id, r);
+        }
+      }
     }
+    out.push(...worst.values());
   }
   await syncVideos(videoTargets(plan, 0), true);
   return out;

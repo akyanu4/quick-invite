@@ -184,6 +184,11 @@ function layoutIn(scene, area) {
   const own = !!bgTextArea(scene), sy = own ? Math.min(safe.y, H * 0.045) : safe.y, sb = own ? Math.max(safe.y + safe.h, H * 0.955) : safe.y + safe.h;
   const x0 = Math.max(colR.x, safe.x), y0 = Math.max(colR.y, sy);
   colR = { x: x0, y: y0, w: Math.min(colR.x + colR.w, safe.x + safe.w) - x0, h: Math.min(colR.y + colR.h, sb) - y0 };
+  // set by the frame check (13b inspectAndFix): calligraphy landed on a border, so the block keeps clear of that edge
+  if (scene.clearTop || scene.clearBottom) {
+    const top = Math.min(scene.clearTop || 0, colR.h * 0.3), bot = Math.min(scene.clearBottom || 0, colR.h * 0.3 - top);
+    colR = { ...colR, y: colR.y + top, h: colR.h - top - Math.max(0, bot) };
+  }
   // a fixed picture at the top or bottom of the text area (calligraphy, a monogram) shortens it, so words start clear of it
   for (const e of scene.elements) {
     if (e.hidden || e.behind || e.auto || (e.type !== 'media' && e.type !== 'photo') || !e.w || !e.h) continue;

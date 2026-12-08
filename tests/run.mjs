@@ -122,6 +122,35 @@ try {
     want.forEach(([good, msg]) => (good ? ok(msg) : fail(msg)));
     await pg.close();
   }
+  // 4b ─ the frame check sees calligraphy and moving backgrounds (Emerald Mughal Doors: its blessing landed on the
+  //      arch's scalloped edge on a long closing page, and the card unfolds while words could already show)
+  console.log('4b. Frame check: calligraphy and moving backgrounds');
+  {
+    const pg = await browser.newPage(); const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.setViewportSize({ width: 1080, height: 1920 });
+    await pg.goto(`${base}/index.html?render=1`); await pg.waitForFunction(() => window.QI_RENDER_READY);
+    const r = await pg.evaluate(async () => {
+      await QI.STORIES.ready;
+      const pages = QI.storyPages('qs_mg_emerald_doors');
+      await window.QI_RENDER.load({ pages: JSON.parse(JSON.stringify(pages)), fps: 30, music: 'none', inspect: false, endCard: false });
+      const plan = window.QI_RENDER_PLAN(), seen = await QI.inspectPlan(plan);
+      const art = seen.filter((x) => x.text === 'calligraphy');
+      const closing = plan.scenes.findIndex((s) => s.page?.story?.id === 'closing');
+      const flagged = seen.some((x) => x.text === 'calligraphy' && x.page === plan.scenes[closing]?.name && x.level === 'critical');
+      const early = seen.some((x) => x.at < plan.scenes.find((s) => s.name === x.page).lastIn);
+      const after = await window.QI_RENDER.load({ pages: JSON.parse(JSON.stringify(pages)), fps: 30, music: 'none', endCard: false });
+      return { art: art.length, flagged, early, critical: after.critical, fixed: after.panelAdded, moved: !!window.QI_RENDER_PLAN().scenes[closing]?.page.clearTop };
+    });
+    const want = [
+      [r.art >= 4, `calligraphy is checked like words (${r.art} pieces)`],
+      [r.early, 'lines are checked as soon as they arrive, not only once every line is in'],
+      [r.flagged, 'the blessing on the arch border is found'],
+      [r.moved && !r.critical.length, `fixed by moving the block clear of the border (pages ${r.fixed.join(', ')}), nothing critical left`],
+    ];
+    want.forEach(([good, msg]) => (good ? ok(msg) : fail(msg)));
+    errs.forEach((e) => fail('page error: ' + e));
+    await pg.close();
+  }
   // 5 ─ motion library: every effect settles, stays near its place, and draws on a real page
   console.log('5. Motion library');
   {
