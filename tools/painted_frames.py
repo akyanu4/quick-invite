@@ -262,12 +262,12 @@ def render_video(src, cfg, out_hd, out_small, fade=1.0):
     if (P[2] - P[0]) * (P[3] - P[1]) < cfg.get("veil_below", 0.15):  # the same size the measuring accepts
         box = cfg.get("veil_box", [0.14, 0.27, 0.86, 0.8])
         top_in = cfg.get("veil_top_in", 0.06)  # a board leaves room at its top for a medallion above the words
-        m = dict(m, panel=box, area=[round(box[0] + 0.07 * (box[2] - box[0]), 4), round(box[1] + top_in * (box[3] - box[1]), 4), round(box[2] - 0.07 * (box[2] - box[0]), 4), round(box[3] - 0.06 * (box[3] - box[1]), 4)], veil=True)
+        m = dict(m, panel=box, area=[round(box[0] + 0.07 * (box[2] - box[0]), 4), round(box[1] + top_in * (box[3] - box[1]), 4), round(box[2] - 0.07 * (box[2] - box[0]), 4), round(box[3] - cfg.get("veil_bottom_in", 0.06) * (box[3] - box[1]), 4)], veil=True)
         vm = np.zeros((H, W), np.float32); x0, y0, x1, y1 = int(box[0] * W), int(box[1] * H), int(box[2] * W), int(box[3] * H)
         tint = np.array(cfg.get("veil_bgr", [250, 246, 244]), np.float32); a = cfg.get("veil", 0.55)
         out = []
         if cfg.get("veil_style") == "easel":
-            ecol, eal, esh = easel_layer(box, cfg)
+            ecol, eal, esh = easel_layer(box, dict(cfg, _still=frames[0]))
             for f in frames:
                 ff = f.astype(np.float32) * (1 - esh)
                 out.append(np.clip(ff * (1 - eal) + ecol * eal, 0, 255).astype(np.uint8))
@@ -405,8 +405,53 @@ def easel_layer(box, cfg):
     lh = int(0.022 * h); lx0, lx1 = x0 - int(0.03 * w), x1 + int(0.03 * w)
     plank((lx0, y1 + dep + lh // 2), (lx1, y1 + dep + lh // 2), lh, 1.05)
     plank((cx - int(0.05 * w), y0 - int(0.006 * h)), (cx + int(0.05 * w), y0 - int(0.006 * h)), int(0.016 * h), 1.0)
+    if cfg.get("easel_frame"):
+        # a gilded frame round the canvas: a rounded bevel (light on its crest, deep in its hollows), a raised lip,
+        # and a row of small beads along its inner edge
+        fw = int(cfg.get("easel_frame", 0.04) * w); fx0, fy0, fx1, fy1 = x0 - fw, y0 - fw, x1 + fw, y1 + fw
+        gold = np.array(cfg.get("gold_bgr", [62, 150, 212]), np.float32)
+        yy, xx = np.mgrid[fy0:fy1, fx0:fx1]
+        d = np.minimum.reduce([xx - fx0, fx1 - 1 - xx, yy - fy0, fy1 - 1 - yy]).astype(np.float32) / fw  # 0 outside edge .. 1 inner edge
+        ring = d < 1
+        prof = 0.62 + 0.45 * np.sin(np.pi * np.clip(d, 0, 1)) ** 0.7
+        prof += 0.38 * np.exp(-((d - 0.33) / 0.07) ** 2) + 0.28 * np.exp(-((d - 0.8) / 0.05) ** 2)   # two crests catch the light
+        prof -= 0.18 * np.exp(-((d - 0.6) / 0.06) ** 2)                                                # a groove between them
+        tl = ((xx - fx0) / (fx1 - fx0) + (yy - fy0) / (fy1 - fy0)) / 2; prof *= 1.12 - 0.3 * tl  # lit from the top left
+        prof += rng.normal(0, 0.03, prof.shape)
+        c = np.clip(gold[None, None] * prof[..., None], 0, 255)
+        col[fy0:fy1, fx0:fx1][ring] = c[ring]; al[fy0:fy1, fx0:fx1][ring] = 1
+        # corner rosettes
+        for (px, py) in ((fx0 + fw // 2, fy0 + fw // 2), (fx1 - fw // 2, fy0 + fw // 2), (fx0 + fw // 2, fy1 - fw // 2), (fx1 - fw // 2, fy1 - fw // 2)):
+            cv2.circle(col, (px, py), int(fw * 0.42), tuple(float(v) for v in gold * 0.7), -1, cv2.LINE_AA)
+            cv2.circle(col, (px, py), int(fw * 0.32), tuple(float(v) for v in np.clip(gold * 1.4, 0, 255)), -1, cv2.LINE_AA)
+            cv2.circle(col, (px, py), int(fw * 0.14), tuple(float(v) for v in gold * 0.8), -1, cv2.LINE_AA)
+        plank((fx0 - int(0.02 * w), fy1 + lh // 2), (fx1 + int(0.02 * w), fy1 + lh // 2), lh, 1.05)   # the ledge under the frame
     col = cv2.resize(col, (W, H), interpolation=cv2.INTER_AREA); al = cv2.resize(al, (W, H), interpolation=cv2.INTER_AREA)
-    sh = cv2.GaussianBlur(np.roll(np.roll(al, 16, 0), 10, 1), (0, 0), 20) * 0.5
+    if cfg.get("easel_roses"):
+        # rose clusters cut from the picture's own garland (whatever is not the blue curtain), laid on two corners
+        src = cfg["_still"]; rx0, ry0, rx1, ry1 = [int(v * s_) for v, s_ in zip(cfg["easel_roses"], (W, H, W, H))]
+        patch = src[ry0:ry1, rx0:rx1].astype(np.float32); b, g, r = patch[..., 0], patch[..., 1], patch[..., 2]
+        v = patch.max(2); pink = (r - g > 22) & (v > 55); white = (patch.min(2) > 135) & ((b - r) < 14); leaf = (g > r + 4) & (g >= b) & (v > 38)
+        m = (pink | white | leaf).astype(np.uint8) * 255
+        m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11)))
+        m = cv2.morphologyEx(m, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
+        n, lab, st, _ = cv2.connectedComponentsWithStats(m); keep = np.zeros_like(m)
+        for i in range(1, n):
+            if st[i, cv2.CC_STAT_AREA] > 0.02 * m.size: keep[lab == i] = 255
+        ov = np.zeros(keep.shape, np.float32); hh, ww = keep.shape
+        cv2.ellipse(ov, (ww // 2, hh // 2), (int(ww * 0.5), int(hh * 0.5)), 0, 0, 360, 1.0, -1); ov = cv2.GaussianBlur(ov, (0, 0), 0.06 * ww)
+        m = cv2.GaussianBlur(keep.astype(np.float32) / 255, (0, 0), 1.6) * ov
+        k = cfg.get("easel_roses_scale", 0.62)
+        patch = cv2.resize(patch, None, fx=k, fy=k, interpolation=cv2.INTER_AREA); m = cv2.resize(m, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+        ph, pw_ = m.shape; fwp = int(cfg.get("easel_frame", 0.04) * W)
+        X0, Y0, X1, Y1 = [int(v * s_) for v, s_ in zip(box, (W, H, W, H))]
+        for (px, py, flip) in ((X0 - fwp - int(0.4 * pw_), Y0 - fwp - int(0.55 * ph), False), (X1 + fwp - int(0.6 * pw_), Y1 + fwp - int(0.45 * ph), True)):
+            pp, mm = (patch[:, ::-1], m[:, ::-1]) if flip else (patch, m)
+            if flip: pp, mm = pp[::-1], mm[::-1]
+            ya, xa = max(0, py), max(0, px); yb, xb = min(H, py + ph), min(W, px + pw_)
+            sub_p, sub_m = pp[ya - py:yb - py, xa - px:xb - px], mm[ya - py:yb - py, xa - px:xb - px][..., None]
+            col[ya:yb, xa:xb] = col[ya:yb, xa:xb] * (1 - sub_m) + sub_p * sub_m; al[ya:yb, xa:xb] = np.maximum(al[ya:yb, xa:xb], sub_m[..., 0])
+    sh = cv2.GaussianBlur(np.roll(np.roll(al, 18, 0), 12, 1), (0, 0), 22) * 0.55
     return col, al[..., None], sh[..., None]
 
 
