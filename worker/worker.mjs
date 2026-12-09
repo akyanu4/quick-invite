@@ -188,7 +188,8 @@ function run(cmd, args, cwd) {
     p.on('close', (code) => { if (code === 0) return res(out); const lines = (err || out).trim().split(/\r?\n/); rej(new Error(`${cmd} ${args[0]} failed: ${(lines.find((l) => /error/i.test(l)) || lines.slice(-1)[0] || '').trim()}`)); });
   });
 }
-/** Returns true when the worker should restart to run new code of its own. Never runs during an order. */
+/** 'restart' when the worker should restart to run new code of its own, 'updated' when the studio was updated
+ *  (orders may have arrived meanwhile: they are asked for at once), false otherwise. Never runs during an order. */
 async function maybeUpdate() {
   if (!C.autoUpdate || current || Date.now() < nextUpdateCheck) return false;
   nextUpdateCheck = Date.now() + C.updateEvery;
@@ -206,6 +207,7 @@ async function maybeUpdate() {
     log(`auto-update: ${head.slice(0, 7)} -> ${up.slice(0, 7)} (${changed.length} files)`);
     const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
     if (changed.some((f) => f === 'worker/package-lock.json' || f === 'worker/package.json')) await run(npm, ['ci', '--no-audit', '--no-fund'], join(root, 'worker'));
+    const t0 = Date.now();
     try {
       await run(process.execPath, ['build.mjs'], root);
     } catch (e) { // keep making videos with the version that worked
@@ -213,8 +215,9 @@ async function maybeUpdate() {
       await git('reset', '--keep', head); await run(process.execPath, ['build.mjs'], root).catch(() => {});
       nextUpdateCheck = Date.now() + 6 * C.updateEvery; return false;
     }
-    log('auto-update: studio rebuilt');
-    return changed.some((f) => f.startsWith('worker/'));
+    const secs = Math.round((Date.now() - t0) / 1000);
+    log(`auto-update: studio rebuilt in ${secs} s${secs > 120 ? ' (slow: was the PC asleep or very busy?)' : ''}`);
+    return changed.some((f) => f.startsWith('worker/')) ? 'restart' : 'updated';
   } catch (e) {
     log('auto-update failed (still running the current version):', e.message);
     return false;
@@ -243,7 +246,9 @@ async function main() {
     }
     if (job) { await doJob(job); busyUntil = Date.now() + 5 * 60000; if (once) break; continue; }
     if (once) { log('no orders waiting'); break; }
-    if (await maybeUpdate()) { log('restarting with the new version'); return RESTART; }
+    const up = await maybeUpdate();
+    if (up === 'restart') { log('restarting with the new version'); return RESTART; }
+    if (up === 'updated') continue; // an update can take a while: ask for orders again straight away
     // idle: ask rarely so the free database can sleep; ask often for 5 minutes after an order (more tend to follow)
     await sleep(Date.now() < busyUntil ? C.busyPoll : C.idlePoll);
   }
