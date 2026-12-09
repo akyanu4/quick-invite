@@ -266,7 +266,12 @@ def render_video(src, cfg, out_hd, out_small, fade=1.0):
         vm = np.zeros((H, W), np.float32); x0, y0, x1, y1 = int(box[0] * W), int(box[1] * H), int(box[2] * W), int(box[3] * H)
         tint = np.array(cfg.get("veil_bgr", [250, 246, 244]), np.float32); a = cfg.get("veil", 0.55)
         out = []
-        if cfg.get("veil_style") == "board":
+        if cfg.get("veil_style") == "easel":
+            ecol, eal, esh = easel_layer(box, cfg)
+            for f in frames:
+                ff = f.astype(np.float32) * (1 - esh)
+                out.append(np.clip(ff * (1 - eal) + ecol * eal, 0, 255).astype(np.uint8))
+        elif cfg.get("veil_style") == "board":
             # a welcome board standing in front of the curtain: ivory card with rounded corners, a soft shadow on the
             # curtain behind it, a thin gold double frame; the words and pictures sit on it
             ss = 3; bw, bh = (x1 - x0) * ss, (y1 - y0) * ss; r = int(0.06 * (x1 - x0)) * ss
@@ -360,6 +365,51 @@ def recolour_art(name, hexcol):
     return "qi/art/" + out.name
 
 
+def easel_layer(box, cfg):
+    """A wooden painting easel holding a blank canvas, drawn once at the frame size: colour, alpha and the shadow it
+    casts on the picture behind. box: the canvas (fractions of the frame)."""
+    ss = 2; w, h = W * ss, H * ss
+    col = np.zeros((h, w, 3), np.float32); al = np.zeros((h, w), np.float32)
+    x0, y0, x1, y1 = [int(v * s_) for v, s_ in zip(box, (w, h, w, h))]
+    cx = (x0 + x1) // 2; rng = np.random.default_rng(7)
+    wood = np.array(cfg.get("wood_bgr", [52, 96, 150]), np.float32)
+    # wood grain: streaks along the length, a light edge on one side and a shaded edge on the other
+    def plank(p0, p1, wd, shade=1.0):
+        (ax, ay), (bx, by) = p0, p1; d = np.array([bx - ax, by - ay], np.float32); L = float(np.hypot(*d)); d /= L; n = np.array([-d[1], d[0]])
+        poly = np.array([[ax + n[0] * wd / 2, ay + n[1] * wd / 2], [bx + n[0] * wd / 2, by + n[1] * wd / 2], [bx - n[0] * wd / 2, by - n[1] * wd / 2], [ax - n[0] * wd / 2, ay - n[1] * wd / 2]], np.int32)
+        m = np.zeros((h, w), np.uint8); cv2.fillConvexPoly(m, poly, 255, cv2.LINE_AA)
+        ys, xs = np.nonzero(m); along = (xs - ax) * d[0] + (ys - ay) * d[1]; across = ((xs - ax) * n[0] + (ys - ay) * n[1]) / (wd / 2)
+        k = rng.uniform(0, 6.28, 4)
+        grain = 0.10 * np.sin(across * 9 + np.sin(along / 90 + k[0]) * 1.5 + k[1]) + 0.05 * np.sin(across * 23 + along / 400 + k[2])
+        lit = 1 + 0.22 * (-across) - 0.18 * across ** 4
+        c = wood[None] * ((lit + grain) * shade)[:, None]
+        a = m[ys, xs] / 255.0
+        col[ys, xs] = col[ys, xs] * (1 - a[:, None]) + c * a[:, None]; al[ys, xs] = np.maximum(al[ys, xs], a)
+    top = y0 - int(0.05 * h); foot = int(0.995 * h)
+    lw = int(0.024 * w)
+    plank((cx, y0 + int(0.2 * (y1 - y0))), (cx, foot), lw * 0.9, 0.72)                     # the back leg, in shadow
+    plank((cx - int(0.06 * w), top), (x0 + int(0.02 * w), foot), lw)                         # front legs, splayed
+    plank((cx + int(0.06 * w), top), (x1 - int(0.02 * w), foot), lw)
+    plank((cx, top - int(0.03 * h)), (cx, y0 + int(0.03 * h)), lw * 0.9, 0.95)                # the mast above the canvas
+    # the canvas: linen, a fine weave, darker sides for its depth, sitting in front of the legs
+    canvas = np.array(cfg.get("canvas_bgr", [232, 242, 248]), np.float32)
+    weave = (rng.normal(0, 1, (y1 - y0, x1 - x0)) * 2.2 + np.sin(np.arange(x1 - x0) / 2.2)[None] * 1.2 + np.sin(np.arange(y1 - y0) / 2.2)[:, None] * 1.2).astype(np.float32)
+    yy = np.linspace(0, 1, y1 - y0)[:, None]; xx = np.linspace(0, 1, x1 - x0)[None]
+    light = 1.02 - 0.05 * yy - 0.03 * np.abs(xx - 0.4)
+    cv_ = canvas[None, None] * light[..., None] + weave[..., None]
+    dep = int(0.012 * w)
+    side = np.zeros((h, w), np.uint8); cv2.fillConvexPoly(side, np.array([[x1, y0 + dep], [x1 + dep, y0 + 2 * dep], [x1 + dep, y1 + dep], [x0 + dep, y1 + dep], [x0, y1]], np.int32), 255)
+    col[side > 0] = canvas * 0.72; al[side > 0] = 1
+    col[y0:y1, x0:x1] = cv_; al[y0:y1, x0:x1] = 1
+    # the ledge the canvas rests on, and the clamp holding its top
+    lh = int(0.022 * h); lx0, lx1 = x0 - int(0.03 * w), x1 + int(0.03 * w)
+    plank((lx0, y1 + dep + lh // 2), (lx1, y1 + dep + lh // 2), lh, 1.05)
+    plank((cx - int(0.05 * w), y0 - int(0.006 * h)), (cx + int(0.05 * w), y0 - int(0.006 * h)), int(0.016 * h), 1.0)
+    col = cv2.resize(col, (W, H), interpolation=cv2.INTER_AREA); al = cv2.resize(al, (W, H), interpolation=cv2.INTER_AREA)
+    sh = cv2.GaussianBlur(np.roll(np.roll(al, 16, 0), 10, 1), (0, 0), 20) * 0.5
+    return col, al[..., None], sh[..., None]
+
+
 def scene_entry(d, m, sid, dur, i, src_scene, seconds=None):
     pal = d["palette"]; area = list(m["area"])
     P = m["panel"]; full = [round(P[0] + 0.03 * (P[2] - P[0]), 4), round(P[1] + 0.02 * (P[3] - P[1]), 4), round(P[2] - 0.03 * (P[2] - P[0]), 4), round(P[3] - 0.02 * (P[3] - P[1]), 4)]
@@ -379,7 +429,7 @@ def scene_entry(d, m, sid, dur, i, src_scene, seconds=None):
     if d.get("pause_at"):
         bg["hold"] = d["pause_at"]; dur = round(dur + d.get("page_extra", 0), 3)
     return {"id": sid if sid != "events" else "event", "dur": dur, "bg": bg,
-            **({"areaTop": round(P[1] + 0.06 * (P[3] - P[1]), 4)} if d.get("veil_style") == "board" else {}),
+            **({"areaTop": round(P[1] + 0.06 * (P[3] - P[1]), 4)} if d.get("veil_style") in ("board", "easel") else {}),
             "area": area, "areaFull": full, "tone": m["tone"], "delay": d.get("text_delay", 0.6), "reveal": "rise", "palette": pal, "flow": src_scene["flow"], "pictures": pics, "cut": False}
 
 

@@ -65,6 +65,7 @@ Commit `tools/painted`, `media/qi` (stories.json, codes.json, bg, bg-hd, posters
 - **Keeps the panel calm**: inside it, glitter and sparkle trails are taken out frame by frame (petals stay); if the
   panel is still busy (dense bokeh), the dust keeps drifting but is softened behind the words (`dust_in_panel`, 0.65 by default).
 - **Pause** (`pause_at`, `page_extra`, `text_delay`): the background eases to a stop that many seconds into each page, the words arrive as it settles and the page runs longer so they stay up on the still picture.
+- **Easel** (`veil_style: "easel"`, `wood_bgr`, `canvas_bgr`): a wooden painting easel with a linen canvas stands in front of the picture; the words sit on the canvas.
 - **Board** (`veil_style: "board"`, `veil_box`, `veil_top_in`): for a background with no calm place, an ivory board with a gold frame stands in front of it and holds the words and pictures (instead of the frosted veil).
 - **Deepens a mid-tone dark panel** so light words read at 4.5:1.
 - **Paintings**: sparkle on pearls, crystals and metal; a light sweep; lamps flicker only in dark scenes; a round cool
