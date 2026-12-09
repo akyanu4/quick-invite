@@ -465,6 +465,215 @@
         ],
         "camIntensity": 0.5
       }
+    },
+    {
+      "id": "fl_ivory_rose",
+      "video": "fl_ivory_rose.mp4",
+      "name": "Ivory Rose Elegance",
+      "description": "A white tulip blooms, then cream roses frame a warm golden glow with drifting golden sparkle.",
+      "look": "classic",
+      "occasions": [
+        "wedding",
+        "nikah",
+        "walima",
+        "engagement",
+        "anniversary"
+      ],
+      "colors": [
+        "ivory",
+        "gold",
+        "champagne"
+      ],
+      "fonts": {
+        "display": "Cormorant Garamond",
+        "script": "Pinyon Script",
+        "body": "Montserrat",
+        "serifBody": "Montserrat"
+      },
+      "palette": {
+        "accent": "#6B3E1E",
+        "ink": "#3D2A14",
+        "muted": "#5A4630",
+        "line": "#8A6A3A"
+      },
+      "art": "#7A5220",
+      "motion": {
+        "style": "ivory_champagne",
+        "objects": [],
+        "text": {
+          "names": "signature",
+          "note": "signature",
+          "pre": "tracking_in",
+          "heading": "soft_glow",
+          "venue": "golden_reveal",
+          "date": "scale_fade",
+          "time": "elegant_fade",
+          "address": "elegant_fade",
+          "message": "fade_words"
+        },
+        "hold": {
+          "names": "breathe",
+          "venue": "glint",
+          "heading": "glint"
+        },
+        "weights": {
+          "message": 300,
+          "pre": 500,
+          "date": 600,
+          "time": 500,
+          "address": 500
+        },
+        "exit": "blur_out",
+        "pic": "glow_in",
+        "picLoop": "glow",
+        "cams": [
+          "push_in",
+          "drift",
+          "dolly_in"
+        ],
+        "camIntensity": 0.45,
+        "transitions": [
+          "bloom",
+          "soft_focus",
+          "petal_wipe"
+        ]
+      }
+    },
+    {
+      "id": "fl_golden_palace",
+      "video": "fl_golden_palace.mp4",
+      "name": "Golden Floral Palace",
+      "description": "A white tulip blooms, then an ornate gold palace wall frames a parchment invitation with a quill and golden sparkle.",
+      "look": "traditional",
+      "occasions": [
+        "wedding",
+        "nikah",
+        "walima",
+        "engagement"
+      ],
+      "colors": [
+        "gold",
+        "ivory",
+        "champagne"
+      ],
+      "fonts": {
+        "display": "Cinzel",
+        "script": "Great Vibes",
+        "body": "EB Garamond",
+        "serifBody": "EB Garamond"
+      },
+      "palette": {
+        "accent": "#7A5418",
+        "ink": "#3A2A16",
+        "muted": "#5E4A30",
+        "line": "#A07A3A"
+      },
+      "art": "#7A5418",
+      "motion": {
+        "style": "royal_nizami",
+        "objects": [],
+        "text": {
+          "names": "golden_reveal",
+          "note": "golden_reveal",
+          "pre": "elegant_fade",
+          "heading": "light_sweep",
+          "venue": "gold_emboss",
+          "date": "scale_fade",
+          "time": "elegant_fade",
+          "address": "elegant_fade",
+          "message": "fade_words"
+        },
+        "hold": {
+          "names": "shimmer",
+          "venue": "glint",
+          "heading": "glint"
+        },
+        "exit": "rise_out",
+        "pic": "glow_in",
+        "picLoop": "breathe",
+        "cams": [
+          "dolly_in",
+          "rise",
+          "push_in"
+        ],
+        "camIntensity": 0.45,
+        "transitions": [
+          "gold_dust",
+          "radial_light",
+          "curtain"
+        ]
+      }
+    },
+    {
+      "id": "fl_rose_canopy",
+      "video": "fl_rose_canopy.mp4",
+      "name": "Fairy-Light Rose Canopy",
+      "description": "A white tulip blooms, then sheer blue drapes with fairy lights, a garland of pink and white roses and falling petals.",
+      "look": "modern",
+      "occasions": [
+        "engagement",
+        "wedding",
+        "nikah",
+        "walima",
+        "anniversary"
+      ],
+      "colors": [
+        "blue",
+        "blush",
+        "white"
+      ],
+      "fonts": {
+        "display": "Playfair Display",
+        "script": "Allura",
+        "body": "Lora",
+        "serifBody": "Lora"
+      },
+      "palette": {
+        "accent": "#9A3A55",
+        "ink": "#1F2F4F",
+        "muted": "#3F5070",
+        "line": "#B08A5A"
+      },
+      "art": "#2C3E66",
+      "veil_bgr": [
+        250,
+        244,
+        240
+      ],
+      "veil": 0.58,
+      "motion": {
+        "style": "minimal_floral",
+        "objects": [],
+        "text": {
+          "names": "letter_reveal",
+          "note": "letter_reveal",
+          "pre": "tracking_in",
+          "heading": "elegant_fade",
+          "venue": "soft_glow",
+          "date": "scale_fade",
+          "time": "elegant_fade",
+          "address": "elegant_fade",
+          "message": "fade_words"
+        },
+        "hold": {
+          "names": "glint",
+          "date": "float"
+        },
+        "exit": "rise_out",
+        "pic": "bloom",
+        "picLoop": "sway",
+        "cams": [
+          "dolly_in",
+          "drift",
+          "rise"
+        ],
+        "camIntensity": 0.45,
+        "transitions": [
+          "floral",
+          "premium_fade",
+          "petal_wipe"
+        ]
+      }
     }
   ]
 }

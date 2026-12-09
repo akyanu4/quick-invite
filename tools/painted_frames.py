@@ -36,24 +36,25 @@ def detail_map(im, scale=3):
     return sd * 2.2 + ed * 0.35
 
 
-def max_rect(mask):
-    """Largest all-true axis-aligned rectangle in a boolean matrix (histogram method): x0, y0, x1, y1."""
+def max_rect(mask, wide=1.5):
+    """The best all-true axis-aligned rectangle in a boolean matrix (histogram method): x0, y0, x1, y1. Words need
+    width more than height, so a rectangle scores width**wide x height (inside an oval glow: wider and shorter)."""
     h, w = mask.shape; heights = np.zeros(w, int); best = (0, 0, 0, 0, 0)
     for y in range(h):
         heights = np.where(mask[y], heights + 1, 0); st = []
         for x in range(w + 1):
             cur = heights[x] if x < w else 0
             while st and heights[st[-1]] >= cur:
-                top = st.pop(); hh = heights[top]; left = st[-1] + 1 if st else 0; area = hh * (x - left)
+                top = st.pop(); hh = heights[top]; left = st[-1] + 1 if st else 0; area = hh * (x - left) ** wide
                 if area > best[0]: best = (area, left, y - hh + 1, x, y + 1)
             st.append(x)
     return best[1:]
 
 
-def measure(im):
+def measure(im, calm_below=9.0):
     """The plain panel: its rectangle (fractions of the frame), the words' area inside it, and its tone."""
     scale = 3; d = detail_map(im, scale)
-    calm = d < 9.0
+    calm = d < calm_below
     # only the middle can be the panel: borders that happen to be plain (a wall, the sky) are not the words' place
     hh, ww = calm.shape; edge = np.zeros_like(calm); edge[int(hh * .06):int(hh * .94), int(ww * .08):int(ww * .92)] = True
     calm &= edge
@@ -217,13 +218,27 @@ def render_video(src, cfg, out_hd, out_small, fade=1.0):
         ok, f = cap.read()
         if not ok: break
         frames.append(cv2.resize(f, (W, H), interpolation=cv2.INTER_LANCZOS4))
-    m = measure(frames[0]); wb = border_weight(m)
+    # measured on the median of frames spread over the clip: whatever drifts or twinkles (petals, sparkle) is gone from
+    # it, so a petal crossing the panel in one frame does not make the panel look busy
+    pick = frames[:: max(1, len(frames) // 16)][:16]
+    still = np.median(np.stack(pick), axis=0).astype(np.uint8)
+    # what the words will sit on: small bright specks that never move away (a glow full of glitter) are taken out of
+    # the panel by the calming below, so they are taken out here too before measuring
+    still = cv2.morphologyEx(still, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (19, 19)))
+    # too small for words at the strict threshold: fine sparkle (a glow full of glitter) is allowed, a step at a time;
+    # a really busy background (a curtain of fairy lights) still fails and gets the veil below
+    for th in (9.0, 12.0, 15.0, 18.0):
+        m = measure(still, th); P = m["panel"]
+        if (P[2] - P[0]) * (P[3] - P[1]) >= 0.15: break
+    wb = border_weight(m)
     # the words' panel stays calm: inside it, tiny bright dots (glitter, sparkle trails) are taken out frame by frame
     # (what changed since the first frame, with every speck smaller than a petal removed); petals still drift across
     # the calm zone reaches a little past the panel: headings and calligraphy sit at its very top
+    orig = frames
     f0 = frames[0].astype(np.int16); pw = (1 - border_weight(m, grow=0.10, soft=40))[..., None]
     calm = []
     ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (27, 27))  # glitter dots are up to ~20 px at 1080, petals 40+
+    busy = []
     for f in frames:
         d = np.abs(f.astype(np.int16) - f0).max(axis=2).astype(np.uint8)
         moved = (d > 22).astype(np.uint8)
@@ -232,7 +247,32 @@ def render_video(src, cfg, out_hd, out_small, fade=1.0):
         keep = cv2.GaussianBlur(solid.astype(np.float32), (0, 0), 2)[..., None]
         quiet = f * keep + f0 * (1 - keep)
         calm.append((f * (1 - pw) + quiet * pw).astype(np.uint8))
+        busy.append(float((solid * (pw[..., 0] > 0.5)).sum()) / max(1.0, float((pw[..., 0] > 0.5).sum())))
     frames = calm
+    # still busy after that (golden dust, dense bokeh, not a few petals): the dust keeps drifting through the panel,
+    # softened behind the words (the calm picture underneath, with the moving dust at part strength)
+    if np.mean(busy) > cfg.get("still_above", 0.04):
+        sp = still.astype(np.float32); k = cfg.get("dust_in_panel", 0.65)
+        frames = [(f * (1 - pw) + (sp * (1 - k) + o.astype(np.float32) * k) * pw).astype(np.uint8) for f, o in zip(frames, orig)]
+        m = dict(m, stilled=True)
+    # no plain panel to speak of (a curtain of fairy lights, a busy garden): a soft frosted veil is laid behind the
+    # words' area, the background blurred and lightened there with fading edges, so the words read and the picture
+    # still shows through
+    P = m["panel"]
+    if (P[2] - P[0]) * (P[3] - P[1]) < cfg.get("veil_below", 0.15):  # the same size the measuring accepts
+        box = cfg.get("veil_box", [0.14, 0.27, 0.86, 0.8])
+        m = dict(m, panel=box, area=[round(box[0] + 0.07 * (box[2] - box[0]), 4), round(box[1] + 0.06 * (box[3] - box[1]), 4), round(box[2] - 0.07 * (box[2] - box[0]), 4), round(box[3] - 0.06 * (box[3] - box[1]), 4)], veil=True)
+        vm = np.zeros((H, W), np.float32); x0, y0, x1, y1 = int(box[0] * W), int(box[1] * H), int(box[2] * W), int(box[3] * H)
+        cv2.rectangle(vm, (x0, y0), (x1, y1), 1.0, -1); vm = cv2.GaussianBlur(vm, (0, 0), 38)[..., None]
+        tint = np.array(cfg.get("veil_bgr", [250, 246, 244]), np.float32); a = cfg.get("veil", 0.55)
+        out = []
+        for f in frames:
+            soft = cv2.GaussianBlur(f, (0, 0), 22).astype(np.float32)
+            veiled = soft * (1 - a) + tint * a
+            out.append((f * (1 - vm) + veiled * vm).astype(np.uint8))
+        frames = out
+        lum = float(cv2.cvtColor(frames[0][y0:y1, x0:x1], cv2.COLOR_BGR2GRAY).mean()) / 255
+        m["lum"], m["tone"] = round(lum, 3), "light" if lum > 0.5 else "dark"
     if m["tone"] == "dark" and m["lum"] > 0.34:  # as for paintings, a little deeper: drifting petals lighten it at times
         k = 0.34 / m["lum"]; mul = (1 - (1 - wb) * (1 - k))[..., None].astype(np.float32)
         frames = [np.clip(f.astype(np.float32) * mul, 0, 255).astype(np.uint8) for f in frames]
@@ -247,6 +287,15 @@ def render_video(src, cfg, out_hd, out_small, fade=1.0):
         if pr.returncode: raise SystemExit(f"ffmpeg failed for {o}")
         os.replace(o + ".part.mp4", o)
     return frames[0], m, len(seq) / fps
+
+
+def render_clip(src, start, dur, out_hd, out_small):
+    """A wordless opening shot: a stretch of another video, at the Studio's sizes and frame rate."""
+    for out, size, crf, rate in ((out_hd, "1080:1920", 21, "4500k"), (out_small, "540:960", 24, "1000k")):
+        r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(start), "-t", str(dur), "-i", str(src), "-an", "-vf", f"fps={FPS},scale={size}:flags=lanczos",
+                            "-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-maxrate", rate, "-bufsize", "9000k", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out + ".part.mp4"])
+        if r.returncode: raise SystemExit(f"ffmpeg failed for {out}")
+        os.replace(out + ".part.mp4", out)
 
 
 # ── the Studio's story entries ──
@@ -307,6 +356,12 @@ def build(cfg_path):
             still, n, warm, cool = render(im, m, d, str(QI / "bg-hd" / f"{d['id']}.mp4"), str(QI / "bg" / f"{d['id']}.mp4"), SECONDS)
         cv2.imwrite(str(QI / "posters" / f"{d['id']}.jpg"), cv2.resize(still, (540, 960), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 86])
         scenes = []
+        if d.get("intro"):  # a wordless opening shot before the story (the tulip opening)
+            it = d["intro"]; name = it["id"]
+            if not (QI / "bg" / f"{name}.mp4").exists() or it.get("rebuild"):
+                render_clip(base_dir / it["video"], it.get("from", 0), it["dur"], str(QI / "bg-hd" / f"{name}.mp4"), str(QI / "bg" / f"{name}.mp4"))
+            scenes.append({"id": "intro", "dur": it["dur"], "bg": {"file": f"qi/bg/{name}.mp4", "hd": name, "from": 0.0, "until": it["dur"]},
+                           "area": [0.1, 0.3, 0.9, 0.7], "areaFull": [0.1, 0.3, 0.9, 0.7], "tone": "dark", "delay": 0, "reveal": "rise", "cut": False, "pictureOnly": True, "flow": [], "pictures": []})
         for i, (sid, dur) in enumerate(SCENES):
             e = scene_entry(d, m, sid, dur, i, ref_sc[sid], secs)
             scenes.append({"id": "events"} if sid == "events" else e)
@@ -316,7 +371,7 @@ def build(cfg_path):
                  "scenes": scenes, "events": events, "look": d.get("look"), "occasions": d.get("occasions"), "colors": d.get("colors"), "painted": True,
                  **({"motion": d["motion"]} if d.get("motion") else {})}
         data["stories"] = [s for s in data["stories"] if s["id"] != story["id"]] + [story]
-        print(f"ok {d['id']}: {secs:.1f} s, panel {m['panel']} area {m['area']} ({m['tone']}), {n} sparkles, lanterns {warm}, moon {cool}")
+        print(f"ok {d['id']}: {secs:.1f} s{' (veil)' if m.get('veil') else ''}{' (dust softened in the panel)' if m.get('stilled') else ''}, panel {m['panel']} area {m['area']} ({m['tone']}), {n} sparkles, lanterns {warm}, moon {cool}")
     (QI / "stories.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 if __name__ == "__main__":
