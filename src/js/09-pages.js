@@ -155,7 +155,9 @@ function renderGallery() {
   $('#gal-look').replaceChildren(lookChips(S.gal.look, (k) => { S.gal.look = k; renderGallery(); }, counts));
   $('#gal-search').value = S.gal.q;
   const q = S.gal.q.trim().toLowerCase();
-  const list = live.filter((t) => (!ev || t.events.includes(ev)) && (!S.gal.look || templateLook(t) === S.gal.look) && (!S.gal.style || t.style === S.gal.style) && (!S.gal.price || (S.gal.price === 'premium') === !!t.premium)
+  // a design number (QIC0007, qic7, 7) shows that card design, whatever the other filters say
+  const want = codesOf(q).filter((c) => c.startsWith('QIC'));
+  const list = want.length ? live.filter((t) => want.includes(designCode(t))) : live.filter((t) => (!ev || t.events.includes(ev)) && (!S.gal.look || templateLook(t) === S.gal.look) && (!S.gal.style || t.style === S.gal.style) && (!S.gal.price || (S.gal.price === 'premium') === !!t.premium)
     && (!S.gal.col || t.collection === S.gal.col) && (!S.gal.colour || (t.colors || []).includes(S.gal.colour))
     && (!q || [t.name, t.style, t.blurb, t.collection, lookName(templateLook(t)), ...(t.colors || []), ...t.events, ...t.variants.map((v) => v.name)].join(' ').toLowerCase().includes(q)));
   const vb = $('#gal-cine'); vb.hidden = false;

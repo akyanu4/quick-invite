@@ -31,15 +31,16 @@ try {
     const dup = [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))];
     if (dup.length) fail('repeated ids in index.html: ' + dup.join(', ')); else ok(`${ids.length} ids in index.html, none repeated`);
   }
-  { // every video invitation (story and film) has its permanent number, and no number is used twice
+  { // every design (video: story and film; card) has its permanent number, and no number is used twice
     const reg = JSON.parse(readFileSync(join(root, 'media/qi/codes.json'), 'utf8')).codes;
     const stories = JSON.parse(readFileSync(join(root, 'media/qi/stories.json'), 'utf8')).stories.map((s) => s.id);
     const films = ['12i-film.js', '12j-film-mughal.js'].flatMap((f) => { try { return [...readFileSync(join(root, 'src/js', f), 'utf8').matchAll(/\bid: '(film_[a-z0-9_]+)'/g)].map((m) => m[1]); } catch { return []; } });
-    const missing = [...stories, ...films].filter((id) => !reg[id]);
+    const cards = ['04-templates.js', '04b-royal-indian.js', '04c-painted.js'].flatMap((f) => [...readFileSync(join(root, 'src/js', f), 'utf8').matchAll(/^\s*\{?\s*id: '([a-z0-9_]+)'/gm)].map((m) => m[1]));
+    const missing = [...stories, ...films, ...cards].filter((id) => !reg[id]);
     const codes = Object.values(reg), twice = [...new Set(codes.filter((c, i) => codes.indexOf(c) !== i))];
     if (missing.length) fail(`video invitations without a number (run node tools/assign_codes.mjs): ${missing.join(', ')}`);
     else if (twice.length) fail('design numbers used twice: ' + twice.join(', '));
-    else ok(`${codes.length} video invitations numbered (${codes[0]}…${codes[codes.length - 1]}), none twice`);
+    else ok(`${codes.length} designs numbered (video ${codes.filter((c) => c.startsWith('QIV')).length}, card ${codes.filter((c) => c.startsWith('QIC')).length}), none twice`);
   }
   console.log('1. Regular designs: layout check');
   {

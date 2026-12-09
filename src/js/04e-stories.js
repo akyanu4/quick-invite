@@ -38,13 +38,13 @@ function storyTemplate(s) {
 // each video invitation's permanent number (QIV0001…), from media/qi/codes.json (tools/assign_codes.mjs)
 const CODES = { map: {}, prefix: 'QIV' };
 const designCode = (t) => (t && CODES.map[t.id]) || '';
-/** The numbers a typed search can mean: QIV0012 or qiv12 → that design, QIL3 → that look, a plain 12 → both
- *  (designs are QIV…, cinematic looks QIL…); [] for anything else */
+/** The numbers a typed search can mean: QIV0012 or qiv12 → that video design, QIL3 → that look, QIC7 → that card
+ *  design, a plain 12 → any of them; [] for anything else */
 function codesOf(q) {
-  const m = String(q || '').trim().toUpperCase().replace(/\s+/g, '').match(/^(QIV|QIL)?0*(\d{1,4})$/);
+  const m = String(q || '').trim().toUpperCase().replace(/\s+/g, '').match(/^(QIV|QIL|QIC)?0*(\d{1,4})$/);
   if (!m) return [];
   const n = m[2].padStart(4, '0');
-  return m[1] ? [m[1] + n] : [CODES.prefix + n, 'QIL' + n];
+  return m[1] ? [m[1] + n] : [CODES.prefix + n, 'QIL' + n, 'QIC' + n];
 }
 function loadStories() {
   const codes = fetch('media/qi/codes.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((c) => { if (c?.codes) { CODES.map = c.codes; CODES.prefix = c.prefix || 'QIV'; } }).catch(() => {});
