@@ -192,6 +192,13 @@ function drawFrame(c, plan, T, scale) {
 // Pages whose background has a start point ("from") show from + time-on-page, holding the last frame at the end;
 // other videos loop from the start of the invitation, as before. Preview and recording follow this loosely,
 // the HD render exactly (render mode waits until every video is on the right frame).
+/** A page's picture clock that slows to a stop at `hold` seconds (over SETTLE s, no jolt); no hold: unchanged. */
+const SETTLE = 1.4;
+function settle(u, hold) {
+  if (hold == null || u <= hold - SETTLE / 2) return u;
+  const s = hold - SETTLE / 2, x = Math.min(u - s, SETTLE);
+  return s + x - (x * x) / (2 * SETTLE);
+}
 function videoTargets(plan, T) {
   const out = new Map();
   const scs = plan.scenes;
@@ -210,7 +217,8 @@ function videoTargets(plan, T) {
       const from = m.from === 0 ? VIDEO_FADE_SKIP : m.from;
       const seg = m.until != null ? m.until - from : Infinity, rate = seg < sc.dur ? Math.max(0.5, seg / sc.dur) : 1;
       // past the end of its part (a part shorter than the page even at half speed): it holds its last frame
-      const end = Math.min(d, m.until ?? d) - 0.04, raw = from + Math.max(0, u) * rate;
+      // hold: the picture eases to a stop that many seconds into the page (drifting dust settles while the words show)
+      const end = Math.min(d, m.until ?? d) - 0.04, raw = from + settle(Math.max(0, u), m.hold) * rate;
       if (m.from != null) out.set(key, { t: clamp(raw, 0, end), exact: true, waiting: u < 0, held: raw >= end, rate });
       else if (!out.has(key)) out.set(key, { t: T % d, exact: false });
     }

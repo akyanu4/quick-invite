@@ -470,7 +470,7 @@
       "id": "fl_ivory_rose",
       "video": "fl_ivory_rose.mp4",
       "name": "Ivory Rose Elegance",
-      "description": "A white tulip blooms, then cream roses frame a warm golden glow with drifting golden sparkle.",
+      "description": "Cream roses frame a warm golden glow with drifting golden sparkle that settles while the words show.",
       "look": "classic",
       "occasions": [
         "wedding",
@@ -537,13 +537,16 @@
           "soft_focus",
           "petal_wipe"
         ]
-      }
+      },
+      "pause_at": 2.4,
+      "page_extra": 2.0,
+      "text_delay": 1.6
     },
     {
       "id": "fl_golden_palace",
       "video": "fl_golden_palace.mp4",
       "name": "Golden Floral Palace",
-      "description": "A white tulip blooms, then an ornate gold palace wall frames a parchment invitation with a quill and golden sparkle.",
+      "description": "An ornate gold palace wall frames a parchment invitation with a quill and golden sparkle.",
       "look": "traditional",
       "occasions": [
         "wedding",
@@ -608,7 +611,7 @@
       "id": "fl_rose_canopy",
       "video": "fl_rose_canopy.mp4",
       "name": "Fairy-Light Rose Canopy",
-      "description": "A white tulip blooms, then sheer blue drapes with fairy lights, a garland of pink and white roses and falling petals.",
+      "description": "Sheer blue drapes with fairy lights and a garland of pink and white roses, with an ivory welcome board in front holding the invitation.",
       "look": "modern",
       "occasions": [
         "engagement",
@@ -635,12 +638,6 @@
         "line": "#B08A5A"
       },
       "art": "#2C3E66",
-      "veil_bgr": [
-        250,
-        244,
-        240
-      ],
-      "veil": 0.58,
       "motion": {
         "style": "minimal_floral",
         "objects": [],
@@ -673,7 +670,15 @@
           "premium_fade",
           "petal_wipe"
         ]
-      }
+      },
+      "veil_style": "board",
+      "veil_box": [
+        0.13,
+        0.21,
+        0.87,
+        0.8
+      ],
+      "veil_top_in": 0.14
     }
   ]
 }

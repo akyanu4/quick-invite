@@ -261,15 +261,53 @@ def render_video(src, cfg, out_hd, out_small, fade=1.0):
     P = m["panel"]
     if (P[2] - P[0]) * (P[3] - P[1]) < cfg.get("veil_below", 0.15):  # the same size the measuring accepts
         box = cfg.get("veil_box", [0.14, 0.27, 0.86, 0.8])
-        m = dict(m, panel=box, area=[round(box[0] + 0.07 * (box[2] - box[0]), 4), round(box[1] + 0.06 * (box[3] - box[1]), 4), round(box[2] - 0.07 * (box[2] - box[0]), 4), round(box[3] - 0.06 * (box[3] - box[1]), 4)], veil=True)
+        top_in = cfg.get("veil_top_in", 0.06)  # a board leaves room at its top for a medallion above the words
+        m = dict(m, panel=box, area=[round(box[0] + 0.07 * (box[2] - box[0]), 4), round(box[1] + top_in * (box[3] - box[1]), 4), round(box[2] - 0.07 * (box[2] - box[0]), 4), round(box[3] - 0.06 * (box[3] - box[1]), 4)], veil=True)
         vm = np.zeros((H, W), np.float32); x0, y0, x1, y1 = int(box[0] * W), int(box[1] * H), int(box[2] * W), int(box[3] * H)
-        cv2.rectangle(vm, (x0, y0), (x1, y1), 1.0, -1); vm = cv2.GaussianBlur(vm, (0, 0), 38)[..., None]
         tint = np.array(cfg.get("veil_bgr", [250, 246, 244]), np.float32); a = cfg.get("veil", 0.55)
         out = []
-        for f in frames:
-            soft = cv2.GaussianBlur(f, (0, 0), 22).astype(np.float32)
-            veiled = soft * (1 - a) + tint * a
-            out.append((f * (1 - vm) + veiled * vm).astype(np.uint8))
+        if cfg.get("veil_style") == "board":
+            # a welcome board standing in front of the curtain: ivory card with rounded corners, a soft shadow on the
+            # curtain behind it, a thin gold double frame; the words and pictures sit on it
+            ss = 3; bw, bh = (x1 - x0) * ss, (y1 - y0) * ss; r = int(0.06 * (x1 - x0)) * ss
+            def rrect(img, a, b, c, d, rad, col, th=-1):
+                if th < 0:
+                    cv2.rectangle(img, (a + rad, b), (c - rad, d), col, -1); cv2.rectangle(img, (a, b + rad), (c, d - rad), col, -1)
+                    for cx, cy in ((a + rad, b + rad), (c - rad, b + rad), (a + rad, d - rad), (c - rad, d - rad)): cv2.circle(img, (cx, cy), rad, col, -1, cv2.LINE_AA)
+                else:
+                    for (p1, p2) in (((a + rad, b), (c - rad, b)), ((a + rad, d), (c - rad, d)), ((a, b + rad), (a, d - rad)), ((c, b + rad), (c, d - rad))): cv2.line(img, p1, p2, col, th, cv2.LINE_AA)
+                    for cx, cy, an in ((a + rad, b + rad, 180), (c - rad, b + rad, 270), (a + rad, d - rad, 90), (c - rad, d - rad, 0)): cv2.ellipse(img, (cx, cy), (rad, rad), an, 0, 90, col, th, cv2.LINE_AA)
+            alpha = np.zeros((bh, bw), np.uint8); rrect(alpha, 0, 0, bw - 1, bh - 1, r, 255)
+            yy = np.linspace(0, 1, bh)[:, None]; card = np.zeros((bh, bw, 3), np.float32)
+            top, bot = np.array(cfg.get("board_bgr", [238, 246, 251]), np.float32), np.array(cfg.get("board_bgr2", [222, 234, 244]), np.float32)
+            card[:] = (top * (1 - yy[..., None]) + bot * yy[..., None]).reshape(bh, 1, 3) if False else (top[None, None] * (1 - yy[..., None]) + bot[None, None] * yy[..., None])
+            gold = tuple(int(v) for v in cfg.get("board_line_bgr", [92, 150, 196]))
+            ci = card.copy(); g1 = int(0.035 * (x1 - x0)) * ss; g2 = g1 + 5 * ss
+            rrect(ci, g1, g1, bw - 1 - g1, bh - 1 - g1, max(4, r - g1), gold, 3 * ss)
+            rrect(ci, g2, g2, bw - 1 - g2, bh - 1 - g2, max(4, r - g2), gold, 1 * ss)
+            card = cv2.resize(ci, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA)
+            ba = cv2.resize(alpha, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA).astype(np.float32)[..., None] / 255
+            sh = np.zeros((H, W), np.float32); sh[y0 + 14:y1 + 14, x0 + 6:x1 + 6] = ba[..., 0]; sh = cv2.GaussianBlur(sh, (0, 0), 22)[..., None] * 0.45
+            for f in frames:
+                ff = f.astype(np.float32) * (1 - sh)
+                reg = ff[y0:y1, x0:x1]; ff[y0:y1, x0:x1] = reg * (1 - ba) + card * ba
+                out.append(np.clip(ff, 0, 255).astype(np.uint8))
+        elif cfg.get("veil_style") == "shade":
+            # a soft shadow instead of a frosted box: a wide oval that deepens the picture toward the veil colour,
+            # with no edge to see; the bright specks inside (fairy lights) are dimmed and softened so light words read
+            cv2.ellipse(vm, ((x0 + x1) // 2, (y0 + y1) // 2), ((x1 - x0) // 2, (y1 - y0) // 2), 0, 0, 360, 1.0, -1)
+            vm = cv2.GaussianBlur(vm, (0, 0), 0.09 * W); vm = np.clip(vm / vm.max(), 0, 1)[..., None]
+            for f in frames:
+                ff = f.astype(np.float32); soft = cv2.GaussianBlur(ff, (0, 0), 6)
+                calm = np.minimum(ff, soft + 18) * 0.5 + soft * 0.5
+                shaded = calm * (1 - a) + tint * a
+                out.append(np.clip(ff * (1 - vm) + shaded * vm, 0, 255).astype(np.uint8))
+        else:
+            cv2.rectangle(vm, (x0, y0), (x1, y1), 1.0, -1); vm = cv2.GaussianBlur(vm, (0, 0), 38)[..., None]
+            for f in frames:
+                soft = cv2.GaussianBlur(f, (0, 0), 22).astype(np.float32)
+                veiled = soft * (1 - a) + tint * a
+                out.append((f * (1 - vm) + veiled * vm).astype(np.uint8))
         frames = out
         lum = float(cv2.cvtColor(frames[0][y0:y1, x0:x1], cv2.COLOR_BGR2GRAY).mean()) / 255
         m["lum"], m["tone"] = round(lum, 3), "light" if lum > 0.5 else "dark"
@@ -335,8 +373,13 @@ def scene_entry(d, m, sid, dur, i, src_scene, seconds=None):
         k = want / pic["w"]; w = round(pic["w"] * k, 1); h = round(pic["h"] * k, 1)
         # inside the words' area, so it joins the words (right above them) instead of sitting on the decoration
         pics.append({"file": recolour_art(f, d["art"]), "kind": "art", "x": round(W / 2 - w / 2, 1), "y": round(area[1] * H, 1), "w": w, "h": h})
-    return {"id": sid if sid != "events" else "event", "dur": dur, "bg": {"file": f"qi/bg/{d['id']}.mp4", "hd": d["id"], "from": start, "until": round(start + dur, 3)},
-            "area": area, "areaFull": full, "tone": m["tone"], "delay": 0.6, "reveal": "rise", "palette": pal, "flow": src_scene["flow"], "pictures": pics, "cut": False}
+    bg = {"file": f"qi/bg/{d['id']}.mp4", "hd": d["id"], "from": start, "until": round(start + dur, 3)}
+    # pause_at: the background (its drifting dust) settles to a stop this many seconds into each page, and the page
+    # is longer by page_extra so the words stay up a while on the still picture
+    if d.get("pause_at"):
+        bg["hold"] = d["pause_at"]; dur = round(dur + d.get("page_extra", 0), 3)
+    return {"id": sid if sid != "events" else "event", "dur": dur, "bg": bg,
+            "area": area, "areaFull": full, "tone": m["tone"], "delay": d.get("text_delay", 0.6), "reveal": "rise", "palette": pal, "flow": src_scene["flow"], "pictures": pics, "cut": False}
 
 
 def build(cfg_path):
