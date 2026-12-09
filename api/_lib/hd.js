@@ -148,6 +148,9 @@ const SCHEMA = [
   `ALTER TABLE fx_compositions ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE fx_compositions ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'draft'`, // draft | published | archived
   `ALTER TABLE fx_compositions ADD COLUMN IF NOT EXISTS price INTEGER`, // a published look's own customer price (null: standard)
+  // a published look's permanent number (QIL0001…), given when it is first published and never changed or reused
+  `ALTER TABLE fx_compositions ADD COLUMN IF NOT EXISTS code TEXT`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS fx_compositions_code ON fx_compositions (code) WHERE code IS NOT NULL`,
   // every earlier save of a composition is kept (restore from the Playground)
   `CREATE TABLE IF NOT EXISTS fx_composition_versions (
      comp_id TEXT NOT NULL,
@@ -325,4 +328,17 @@ export async function attachEffects(manifest, { drafts = false } = {}) {
   const rows = await q(`SELECT id, recipe FROM fx_effects WHERE id = ANY($1) AND status ${drafts ? "<> 'archived'" : "= 'published'"}`, [[...ids].slice(0, 40)]);
   if (rows.length) manifest.effects = Object.fromEntries(rows.map((r) => [r.id, r.recipe]));
   return manifest;
+}
+
+/** Gives each published look that has no number yet the next free one (QIL0001…), oldest first. Numbers stay with their
+ *  look for good, even if it is later archived. Two requests at once: the unique index lets only one win; the other
+ *  simply finds the numbers already given. */
+export async function giveLookCodes() {
+  try {
+    await q(`UPDATE fx_compositions c SET code = 'QIL' || lpad(s.n::text, 4, '0')
+      FROM (SELECT id, (SELECT COALESCE(max(substr(code, 4)::int), 0) FROM fx_compositions WHERE code LIKE 'QIL%')
+                     + row_number() OVER (ORDER BY updated_at, id) AS n
+              FROM fx_compositions WHERE status = 'published' AND doc ? 'recipe' AND code IS NULL) s
+      WHERE c.id = s.id`);
+  } catch {}
 }

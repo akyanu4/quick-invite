@@ -58,6 +58,17 @@ export async function playgroundFlow(B, page) {
   [s, j] = await call('/api/looks'); const pub = j.looks.find((l) => l.id === lid);
   ok(pub && pub.kind === 'story' && pub.event === 'wedding' && pub.scenes === 2 && pub.seconds === 58 && !('doc' in pub), 'published: the look is listed for customers (name, kind, scenes, length)');
   [s, j] = await call(`/api/looks?id=${lid}`); ok(s === 200 && same(j.look.recipe, recipe) && j.look.doc.pages.length === 2 && !('recipe' in j.look.doc), 'one look: its recipe and sample pages');
+  { // look numbers: given on publishing, one each, never changed by a later save, archive or re-publish
+    const code1 = j.look.code;
+    [, j] = await call('/api/admin?op=comp-save', { name: 'Second look', doc: { pages: [page], mode: 'story', recipe } }, A); const lid2 = j.id;
+    await call('/api/admin?op=comp-status', { id: lid2, status: 'published' }, A);
+    const [, a] = await call(`/api/looks?id=${lid2}`); const code2 = a.look.code;
+    await call('/api/admin?op=comp-status', { id: lid2, status: 'archived' }, A); await call('/api/admin?op=comp-status', { id: lid2, status: 'published' }, A);
+    const [, b] = await call(`/api/looks?id=${lid2}`); const [, all] = await call('/api/looks');
+    ok(/^QIL\d{4}$/.test(code1 || '') && /^QIL\d{4}$/.test(code2 || '') && code1 !== code2 && +code2.slice(3) === +code1.slice(3) + 1 && b.look.code === code2 && all.looks.find((l) => l.id === lid)?.code === code1,
+      `published looks are numbered (${code1}, ${code2}): one each, the next free one, kept through archive and re-publish`);
+    await call('/api/admin?op=comp-status', { id: lid2, status: 'archived' }, A);
+  }
   [s, j] = await call('/api/admin?op=comp-save', { id: lid, name: 'Marble look', version: 1, doc: { pages: [page], mode: 'story' } }, A);
   [s, j] = await call(`/api/admin?op=comp-get&id=${lid}`, null, A); ok(same(j.comp.doc.recipe, recipe) && j.comp.doc.pages.length === 1, 'a save from the editor keeps the recipe');
   [s, j] = await call('/api/admin?op=comp-save', { name: 'Bad recipe', doc: { pages: [page], recipe: 'x'.repeat(10) } }, A);

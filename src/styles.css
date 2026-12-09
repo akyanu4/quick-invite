@@ -810,3 +810,6 @@ body.editing .site-foot { display: none }
 .top .myvid-sm svg { width: 21px; height: 21px; }
 .top .myvid-sm .nav-badge { position: absolute; top: -6px; right: -6px; margin: 0; min-width: 18px; height: 18px; font-size: 10.5px; box-shadow: 0 0 0 2px var(--bg); }
 @media (max-width: 640px) { .top .myvid-sm { display: inline-grid; place-items: center; margin-left: auto; } .top .myvid-sm ~ .acct-btn { margin-left: 0; } }
+.cine-card small .code, .cine-flavors .code, .look-code .code { font-variant-numeric: tabular-nums; letter-spacing: .02em; font-weight: 600; }
+.cine-flavors .code { opacity: .7; margin-left: 4px; font-size: 11px; }
+.look-code { margin: 4px 0 8px; font-size: 13px; }

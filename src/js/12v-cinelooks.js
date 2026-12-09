@@ -19,16 +19,18 @@ const lookGroup = (l) => lookTitle(l).split(' · ')[0].trim();
 const lookFlavor = (l) => lookTitle(l).split(' · ').slice(1).join(' · ') || 'Original';
 
 /** The "Cinematic looks" row at the top of the gallery (hidden when nothing is published for this occasion). */
-async function cineLooksRow(box, ev, look) {
+async function cineLooksRow(box, ev, look, codes = []) {
   if (!box) return;
   const all = await cineLooks();
-  const list = all.filter((l) => lookFits(l, ev) && (!look || !l.look || l.look === look));
+  // a typed number shows that look (with the other styles of its design), whatever the occasion
+  const hit = codes.length ? all.filter((l) => codes.includes(l.code)).map(lookGroup) : null;
+  const list = hit ? all.filter((l) => hit.includes(lookGroup(l))) : all.filter((l) => lookFits(l, ev) && (!look || !l.look || l.look === look));
   box.hidden = !list.length;
   const groups = []; for (const l of list) { const g = groups.find((x) => lookGroup(x[0]) === lookGroup(l)); g ? g.push(l) : groups.push([l]); }
   if (!list.length) { box.innerHTML = ''; return; }
   box.innerHTML = `<div class="cine-head"><h2>${icon('video', 20)}Cinematic looks</h2><p class="muted">Ready-made moving invitations. Pick one and add your card: names, dates and venues are placed for you.</p></div>
     <div class="cine-row">${groups.map((g) => { const l = g[0]; return `<button class="cine-card" data-look="${esc(l.id)}"><span class="cine-img">${l.thumb ? `<img alt="" src="${esc(l.thumb)}" loading="lazy">` : ''}<span class="cine-play">${icon('play', 18)}</span>${g.length > 1 ? `<span class="cine-n">${g.length} styles</span>` : ''}</span>
-      <b>${esc(lookGroup(l))}</b><small>${l.kind === 'story' ? `Story · ${l.scenes} scenes${l.seconds ? ` · about ${l.seconds} s` : ''}` : 'Animated card'}${g.some((x) => x.premium) ? ` · <b class="cine-price">from ₹${Math.min(...g.map((x) => x.price))}</b>` : ''}</small></button>`; }).join('')}</div>`;
+      <b>${esc(lookGroup(l))}</b><small>${l.code ? `<span class="code">${esc(l.code)}</span> · ` : ''}${l.kind === 'story' ? `Story · ${l.scenes} scenes${l.seconds ? ` · about ${l.seconds} s` : ''}` : 'Animated card'}${g.some((x) => x.premium) ? ` · <b class="cine-price">from ₹${Math.min(...g.map((x) => x.price))}</b>` : ''}</small></button>`; }).join('')}</div>`;
   $$('[data-look]', box).forEach((b) => (b.onclick = () => openLook(b.dataset.look, ev, groups.find((g) => g[0].id === b.dataset.look))));
 }
 
@@ -38,8 +40,8 @@ async function openLook(id, ev, siblings = null) {
   try { const r = await fetch(`/api/looks?id=${encodeURIComponent(id)}`); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'This look is not available.'); look = j.look; }
   catch (e) { toast(e.message, 'bad'); return; }
   const { W, H } = FORMATS[look.doc.pages[0].format];
-  const chips = siblings && siblings.length > 1 ? `<div class="fx-tags cine-flavors">${siblings.map((l) => `<button data-fl="${esc(l.id)}" class="${l.id === id ? 'on' : ''}">${esc(lookFlavor(l))}</button>`).join('')}</div>` : '';
-  const m = pgModal(siblings?.length > 1 ? lookGroup(siblings[0]) : lookTitle(look), `${chips}<p class="muted">The sample shows the look; your own names, dates and venues go in its place. The design, motion and effects stay as you see them.</p>
+  const chips = siblings && siblings.length > 1 ? `<div class="fx-tags cine-flavors">${siblings.map((l) => `<button data-fl="${esc(l.id)}" class="${l.id === id ? 'on' : ''}">${esc(lookFlavor(l))}${l.code ? ` <small class="code">${esc(l.code)}</small>` : ''}</button>`).join('')}</div>` : '';
+  const m = pgModal(siblings?.length > 1 ? lookGroup(siblings[0]) : lookTitle(look), `${chips}${look.code ? `<p class="muted look-code">Look number <b class="code">${esc(look.code)}</b></p>` : ''}<p class="muted">The sample shows the look; your own names, dates and venues go in its place. The design, motion and effects stay as you see them.</p>
     <div class="pg-stage"><canvas></canvas></div><div class="cine-go"><button class="btn primary lg block" data-go>${icon('photo', 18)}Add my card details</button>
     <p class="note">Read your printed card from a photo, or type the details. You check everything before paying.${look.price ? ` HD video of this look: <b>₹${look.price}</b>.` : ''}</p></div>`);
   const cv = $('canvas', m); cv.width = Math.round((640 * W) / H); cv.height = 640; cv.style.width = Math.round((360 * W) / H) + 'px'; cv.style.height = '360px';
