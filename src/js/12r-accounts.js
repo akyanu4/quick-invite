@@ -107,14 +107,14 @@ async function renderAdmin() {
   const payTxt = (o) => ({ unpaid: 'Not paid', submitted: 'UTR sent', paid: 'Paid', rejected: 'Rejected' }[o.pay_status] || o.pay_status);
   const stTxt = (o) => ({ PENDING: o.pay_status === 'paid' ? 'In the queue' : 'Waiting for payment', PROCESSING: `Being made ${o.progress}%`, COMPLETED: 'Ready', FAILED: 'Failed' }[o.status] || o.status);
   if (ADM.tab === 'payments') {
-    body.innerHTML = d.payments.length ? d.payments.map((o) => `<div class="adm-pay"><div><b>₹${o.price}</b> · ${esc(o.name)} · ${esc(o.phone)}<br><span class="muted">UTR <b class="mono">${esc(o.utr)}</b>${o.promo_code ? ' · code ' + esc(o.promo_code) : ''} · ${when(o.created_at)} · ${o.pages} page(s)</span></div>
+    body.innerHTML = d.payments.length ? d.payments.map((o) => `<div class="adm-pay"><div><b>₹${o.price}</b> · ${esc(o.name)} · ${esc(o.phone)}<br><span class="muted">UTR <b class="mono">${esc(o.utr)}</b>${o.promo_code ? ' · code ' + esc(o.promo_code) : ''} · ${when(o.created_at)} · ${o.pages} page(s)</span>${admDesign(o)}</div>
       <div class="adm-btns"><button class="btn primary sm" data-ok="${esc(o.id)}">${icon('check', 14)}Received</button><button class="btn ghost sm" data-no="${esc(o.id)}">Not received</button></div></div>`).join('')
       : `<p class="muted">Nothing to check. Customers' UPI transaction IDs appear here; check each one in your bank or UPI app, then press Received.</p>`;
     $$('[data-ok]', body).forEach((b) => (b.onclick = () => act('payment', { id: b.dataset.ok, approve: true }, 'Marked as paid. The PC makes it next.')));
     $$('[data-no]', body).forEach((b) => (b.onclick = () => { const note = prompt('Message for the customer:', 'Payment not found. Check the transaction ID and send it again.'); if (note !== null) act('payment', { id: b.dataset.no, approve: false, note }, 'The customer will see your message.'); }));
   } else if (ADM.tab === 'orders') {
     body.innerHTML = `<div class="acct-table"><table><thead><tr><th>Date</th><th>Customer</th><th>Price</th><th>Payment</th><th>Video</th><th></th></tr></thead><tbody>${d.orders.map((o) => `<tr>
-      <td>${when(o.created_at)}</td><td>${esc(o.name)}<br><small class="muted">${o.source === 'playground' ? 'Effects Playground' : esc(o.phone) + (o.shop_id ? ' · shop' : '')}</small></td><td>₹${o.price}</td><td>${payTxt(o)}${o.utr ? `<br><small class="mono">${esc(o.utr)}</small>` : ''}</td>
+      <td>${when(o.created_at)}</td><td>${esc(o.name)}<br><small class="muted">${o.source === 'playground' ? 'Effects Playground' : esc(o.phone) + (o.shop_id ? ' · shop' : '')}</small>${admDesign(o)}</td><td>₹${o.price}</td><td>${payTxt(o)}${o.utr ? `<br><small class="mono">${esc(o.utr)}</small>` : ''}</td>
       <td>${stTxt(o)}${o.made_in ? `<br><small class="muted">made in ${o.made_in >= 60 ? Math.floor(o.made_in / 60) + ' min ' : ''}${o.made_in % 60} s${o.attempts > 1 ? ` · ${o.attempts} attempts` : ''}</small>` : ''}${o.error ? `<br><small class="muted">${esc(o.error)}</small>` : ''}</td>
       <td>${o.video_url ? `<a href="${esc(o.video_url)}" target="_blank" rel="noopener">Open</a> ` : ''}${['COMPLETED', 'FAILED'].includes(o.status) ? `<button class="btn ghost sm" data-remake="${esc(o.id)}">Make again</button>` : ''}${o.status === 'PENDING' ? `<button class="btn ghost sm" data-cancel="${esc(o.id)}">Cancel</button>` : ''}${o.pay_status === 'unpaid' && o.status === 'PENDING' ? `<button class="btn ghost sm" data-free="${esc(o.id)}">Mark paid</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
     $$('[data-remake]', body).forEach((b) => (b.onclick = () => confirm('Make this video again? The current video (if any) is deleted from storage and a new one is made.') && act('order', { id: b.dataset.remake, action: 'remake' }, 'Back in the queue.')));
@@ -202,4 +202,10 @@ async function admProblems(body, A, when) {
   $$('[data-clear]', body).forEach((b) => (b.onclick = async () => { await api('/api/admin?op=problems-clear', { key: b.dataset.clear }, A).catch(() => {}); b.closest('details').remove(); }));
   const all = $('[data-clear-all]', body); if (all) all.onclick = () => confirm('Clear every error in the list?') && api('/api/admin?op=problems-clear', { all: true }, A).then(() => renderAdmin());
   if (d.problems.some((p) => !p.seen)) api('/api/admin?op=problems-seen', {}, A).catch(() => {}); // looked at: no longer new
+}
+
+/** The design an order was made from: its number (video invitations) and name */
+function admDesign(o) {
+  const t = o.template && tplById(o.template); if (!t) return '';
+  return `<br><small class="muted">${designCode(t) ? `<b class="mono">${designCode(t)}</b> · ` : ''}${esc(t.name)}</small>`;
 }

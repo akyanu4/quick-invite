@@ -6,7 +6,28 @@
 const HD = { key: 'quickinvite.hd.v1', timer: 0, busy: false };
 
 function hdOrders() { try { return JSON.parse(localStorage.getItem(HD.key) || '[]'); } catch { return []; } }
-function hdSave(list) { try { localStorage.setItem(HD.key, JSON.stringify(list.slice(0, 12))); } catch {} }
+function hdSave(list) { try { localStorage.setItem(HD.key, JSON.stringify(list.slice(0, 12))); } catch {} hdBadge(); }
+/** The count on "My videos": videos still being made, queued or waiting for payment (finished and failed ones don't count). */
+function hdBadge() {
+  const n = hdOrders().filter((o) => o.status !== 'COMPLETED' && o.status !== 'FAILED' && o.status !== 'CANCELLED').length;
+  for (const b of document.querySelectorAll('[data-hd-badge]')) { b.hidden = !n; b.textContent = n || ''; b.title = n ? `${n} video${n > 1 ? 's' : ''} on the way` : ''; }
+}
+document.addEventListener('DOMContentLoaded', hdBadge); setTimeout(hdBadge, 0);
+// once when the site opens: the latest state of unfinished orders, so the count is right on any page
+setTimeout(async () => {
+  const open = hdOrders().filter((o) => !['COMPLETED', 'FAILED', 'CANCELLED'].includes(o.status)); if (!open.length) return;
+  const list = hdOrders();
+  await Promise.all(open.map(async (o) => {
+    try {
+      const r = await fetch(`/api/hd-status?id=${encodeURIComponent(o.id)}&t=${encodeURIComponent(o.token)}`); const j = await r.json();
+      const x = list.find((y) => y.id === o.id); if (!x) return;
+      if (r.status === 404) Object.assign(x, { status: 'FAILED', error: 'This order was not found.' });
+      else if (r.ok) Object.assign(x, { status: j.status, progress: j.progress, video_url: j.video_url, pay_status: j.pay_status || 'paid', worker_online: j.worker_online });
+    } catch {}
+  }));
+  hdSave(list);
+}, 1500);
+window.addEventListener('storage', (e) => { if (e.key === HD.key) hdBadge(); });
 
 function hdManifest() {
   return { pages: S.pages.map(clean), mode: S.pages.length > 1 ? 'story' : V.mode, pace: V.pace, music: V.music === 'upload' && V.musicFile ? 'file' : V.music === 'upload' ? 'pad' : V.music, ...(V.music === 'upload' && V.musicFile ? { musicStart: V.musicStart, musicVol: V.musicVol } : {}), endCard: V.endCard !== false ? shopCard() : false, effects: fxRecipesOf(S.pages), ...(S.pages[0]?.lookId ? { lookId: S.pages[0].lookId } : {}) };

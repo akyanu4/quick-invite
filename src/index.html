@@ -74,8 +74,10 @@
     <a href="#videos" data-nav="videos">Video invitations</a>
     <a href="#motion" data-nav="motion">Motion library</a>
     <a href="#projects" data-nav="projects">My invitations</a>
+    <a href="#orders" data-nav="orders">My videos<span class="nav-badge" id="nav-hd-badge" data-hd-badge hidden></span></a>
     <a href="#shop" data-nav="shop">For shops</a>
   </nav>
+  <a class="icon-btn myvid-sm" href="#orders" aria-label="My videos" title="My videos">${'video'}<span class="nav-badge" data-hd-badge hidden></span></a>
   <button class="btn ghost sm acct-btn" id="acct-btn" aria-haspopup="dialog">Sign in</button>
   <button class="btn primary sm" data-act="create">${'plus'}Create</button>
 </header>
@@ -157,7 +159,7 @@
       <div class="chips" id="vid-events" role="group" aria-label="Occasion"></div>
     </div>
     <section class="cine" id="vid-cine" hidden></section>
-    <h2 class="vid-sub">Animated designs</h2>
+    <div class="vid-subrow"><h2 class="vid-sub">Animated designs</h2><label class="vid-find"><span class="sr-only">Find a design by its number</span><input id="vid-find" type="search" inputmode="text" placeholder="Design no. e.g. QIV0012" autocomplete="off" spellcheck="false"></label></div>
     <div class="tgrid" id="vid-grid"></div>
     <p class="empty" id="vid-empty" hidden>No animated designs for this occasion yet. Try another one.</p>
     <ol class="vid-how">

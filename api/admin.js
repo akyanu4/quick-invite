@@ -39,8 +39,8 @@ function checkDoc(doc) {
 }
 
 const orderView = (o) => ({ id: o.id, source: o.source, made_in: o.started_at && o.finished_at && o.status === 'COMPLETED' ? Math.round((new Date(o.finished_at) - new Date(o.started_at)) / 1000) : null, attempts: o.attempts, name: o.name, phone: o.phone, status: o.status, progress: o.progress, price: o.price, pay_status: o.pay_status, utr: o.utr, promo_code: o.promo_code, pay_note: o.pay_note,
-  video_url: o.video_url, seconds: o.seconds, error: o.error, shop_id: o.shop_id, pages: o.pages, created_at: o.created_at, finished_at: o.finished_at });
-const COLS = `id, source, started_at, attempts, name, phone, status, progress, price, pay_status, utr, promo_code, pay_note, video_url, seconds, error, shop_id, jsonb_array_length(manifest->'pages') AS pages, created_at, finished_at`;
+  video_url: o.video_url, seconds: o.seconds, error: o.error, shop_id: o.shop_id, pages: o.pages, template: o.template || null, created_at: o.created_at, finished_at: o.finished_at });
+const COLS = `id, source, started_at, attempts, name, phone, status, progress, price, pay_status, utr, promo_code, pay_note, video_url, seconds, error, shop_id, jsonb_array_length(manifest->'pages') AS pages, manifest->'pages'->0->>'template' AS template, created_at, finished_at`;
 
 export async function GET(request) {
   try {

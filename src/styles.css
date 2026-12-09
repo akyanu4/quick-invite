@@ -795,3 +795,18 @@ body.editing .site-foot { display: none }
 .vid-banner > svg { flex: none; color: var(--emerald, #0F4A3A) }
 .vid-banner span:not(.vid-go) { flex: 1 1 240px; font-size: 14.5px }
 .vid-go { font-weight: 600; color: var(--emerald, #0F4A3A); white-space: nowrap }
+
+/* design numbers (QIV0001…) and the number search on Video invitations */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.tcard .meta .code { font-variant-numeric: tabular-nums; letter-spacing: .02em; font-weight: 600; color: var(--ink, #222); }
+.vid-subrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.vid-subrow .vid-sub { margin-right: auto; }
+.vid-find input { width: 210px; max-width: 60vw; padding: 9px 12px; border: 1px solid var(--line, #ddd); border-radius: 999px; font: inherit; font-size: 14px; background: var(--card, #fff); }
+.vid-find input:focus { outline: 2px solid var(--accent, #8a5a2b); outline-offset: 1px; }
+/* My videos: a small count while a video is being made or waits for payment */
+.nav-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 999px; background: var(--accent, #8a5a2b); color: #fff; font-size: 11px; font-weight: 700; line-height: 1; vertical-align: 1px; }
+.acct-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.top .myvid-sm { display: none; position: relative; width: 40px; height: 40px; flex: 0 0 40px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); }
+.top .myvid-sm svg { width: 21px; height: 21px; }
+.top .myvid-sm .nav-badge { position: absolute; top: -6px; right: -6px; margin: 0; min-width: 18px; height: 18px; font-size: 10.5px; box-shadow: 0 0 0 2px var(--bg); }
+@media (max-width: 640px) { .top .myvid-sm { display: inline-grid; place-items: center; margin-left: auto; } .top .myvid-sm ~ .acct-btn { margin-left: 0; } }

@@ -82,7 +82,7 @@ function tplCard(t, event) {
   const el = document.createElement('article');
   el.className = 'tcard';
   el.innerHTML = `<div class="pic" role="button" tabindex="0" aria-label="Preview ${esc(t.name)}"><canvas></canvas><span class="badge ${t.premium ? 'premium' : ''}">${t.premium ? icon('crown', 13) + 'Premium' : 'Free'}</span>${lookBadge(templateLook(t))}</div>
-    <div class="meta"><b>${esc(t.name)}</b><span>${esc(t.collection || t.style)} · ${t.variants.length} colours</span></div>
+    <div class="meta"><b>${esc(t.name)}</b><span>${designCode(t) ? `<span class="code" title="Design number">${designCode(t)}</span> · ` : ''}${esc(t.collection || t.style)} · ${t.variants.length} colour${t.variants.length === 1 ? "" : "s"}</span></div>
     <div class="acts">${isStory(t.id) ? `<button class="btn ghost" data-a="custom">Customise</button><button class="btn primary" data-a="quick">${icon('video', 16)}Quick video</button>` : `<button class="btn ghost" data-a="preview">${icon('eye', 16)}Preview</button><button class="btn primary" data-a="custom">Customise</button>`}</div>`;
   lazyThumb($('canvas', el), t.id, ev, 0, 260);
   // animated designs play right in the card; other designs open their preview

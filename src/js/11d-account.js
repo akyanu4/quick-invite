@@ -27,7 +27,8 @@ async function acctOpen() {
     return;
   }
   body.innerHTML = `<h2>${esc(c.name || 'Your account')}</h2><p class="muted">${esc(c.email)}</p><p class="acct-free muted">Checking your free AI readings…</p>
-    <div class="acct-actions"><button class="btn ghost" data-out>Sign out</button></div>`;
+    <div class="acct-actions"><a class="btn primary" href="#orders" data-myvid>${icon('video', 16)}My videos</a><button class="btn ghost" data-out>Sign out</button></div>`;
+  $('[data-myvid]', body).onclick = () => close();
   $('[data-out]', body).onclick = () => { try { localStorage.removeItem(CUST_KEY); } catch {} try { google.accounts.id.disableAutoSelect(); } catch {} CR.account = null; close(); acctRender(); crRefreshFree(); toast('Signed out.'); };
   try {
     const r = await fetch('/api/account?op=me', { headers: { authorization: 'Bearer ' + c.token } });

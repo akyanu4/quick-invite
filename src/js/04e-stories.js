@@ -35,9 +35,18 @@ function storyTemplate(s) {
   };
 }
 
+// each video invitation's permanent number (QIV0001…), from media/qi/codes.json (tools/assign_codes.mjs)
+const CODES = { map: {}, prefix: 'QIV' };
+const designCode = (t) => (t && CODES.map[t.id]) || '';
+/** A typed number (QIV0012, qiv12, 12) as the code it means, or '' */
+function codeOf(q) {
+  const m = String(q || '').trim().toUpperCase().replace(/\s+/g, '').match(/^(?:QIV)?0*(\d{1,4})$/);
+  return m ? CODES.prefix + m[1].padStart(4, '0') : '';
+}
 function loadStories() {
-  return fetch('media/qi/stories.json', { cache: 'no-cache' })
-    .then((r) => (r.ok ? r.json() : null))
+  const codes = fetch('media/qi/codes.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((c) => { if (c?.codes) { CODES.map = c.codes; CODES.prefix = c.prefix || 'QIV'; } }).catch(() => {});
+  return Promise.all([fetch('media/qi/stories.json', { cache: 'no-cache' }), codes])
+    .then(([r]) => (r.ok ? r.json() : null))
     .then((d) => {
       if (!d || !Array.isArray(d.stories)) return null;
       STORIES.data = d;
