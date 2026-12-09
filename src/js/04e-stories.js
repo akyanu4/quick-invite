@@ -89,7 +89,7 @@ function storyPage(t, sd, fields, ev) {
   p.story = { id: sd.id };
   const bgId = 'bg_' + sd.id;
   if (sd.film) { // a film scene: drawn, or on one of the existing painted videos
-    p.media = sd.video ? { [bgId]: { kind: 'video', src: 'lib:' + sd.video.file, name: t.name, w: 540, h: 960, text: sd.area, textFull: sd.areaFull, tone: 'light', from: sd.video.from, until: sd.video.until, hd: sd.video.hd } } : {};
+    p.media = sd.video ? { [bgId]: { kind: 'video', src: 'lib:' + sd.video.file, name: t.name, w: 540, h: 960, text: sd.area, textFull: sd.areaFull, tone: sd.tone || 'light', from: sd.video.from, until: sd.video.until, hd: sd.video.hd } } : {};
     p.bg = { kind: 'film', film: sd.film, scene: sd.scene, ...(sd.video ? { media: bgId } : {}) };
   }
   else {
@@ -166,6 +166,15 @@ function storyPage(t, sd, fields, ev) {
   els.unshift(...under); // drawn first, under the words
   p.elements = els;
   if (sd.speed > 1) for (const e of els) if (e.type === 'text') e.fxOpt = { ...(e.fxOpt || {}), speed: sd.speed }; // a short cut: lines arrive faster, reading time unchanged
+  const mo = t.story.motion; // a design's own motion: a style, its picks per kind of line, its own page animations
+  if (mo && MOTION_STYLES[mo.style]) {
+    applyMotionStyle(p, mo.style);
+    if (mo.objects) p.objects = mo.objects.map(([oid, amount]) => ({ id: oid, amount }));
+    for (const e of els) if (e.type === 'text' && mo.text?.[e.role] && TEXT_FX[mo.text[e.role]]) e.fx = mo.text[e.role];
+    if (mo.hold) for (const e of els) if (e.type === 'text' && mo.hold[e.role]) e.fxHold = mo.hold[e.role];
+    if (mo.weights) for (const e of els) if (e.type === 'text' && mo.weights[e.role] && e.role !== 'venue') e.weight = mo.weights[e.role]; // a light supporting font (Montserrat Light)
+    return tidyStoryPage(p);
+  }
   return autoMotion(tidyStoryPage(p));
 }
 

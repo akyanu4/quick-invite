@@ -167,7 +167,7 @@ def render(im, m, cfg, out_hd, out_small, seconds=16.0):
         base = base * (1 - panel * (1 - k))
     frames = int(seconds * FPS)
     enc = lambda out, size, crf: subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-        "-vf", f"scale={size[0]}:{size[1]}:flags=lanczos", "-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart", out + ".part.mp4"], stdin=subprocess.PIPE)
+        "-vf", f"scale={size[0]}:{size[1]}:flags=lanczos", "-c:v", "libx264", "-preset", "medium", "-crf", str(crf), *(["-maxrate", "1000k", "-bufsize", "2000k"] if size[0] < W else ["-maxrate", "4500k", "-bufsize", "9000k"]), "-pix_fmt", "yuv420p", "-movflags", "+faststart", out + ".part.mp4"], stdin=subprocess.PIPE)
     ph, ps = enc(out_hd, (W, H), 21), enc(out_small, (540, 960), 24)
     still = None
     for k in range(frames):
@@ -208,6 +208,47 @@ def render(im, m, cfg, out_hd, out_small, seconds=16.0):
     return still, len(glints), bool(warmm.any()), bool(coolm.any())
 
 
+def render_video(src, cfg, out_hd, out_small, fade=1.0):
+    """A painting already animated elsewhere (an image-to-video tool): measured on its first frame (before anything
+    drifts across the panel), its panel deepened when light words need it, and extended with a soft dissolve back
+    to its start so a long page never runs out of picture. Returns (first frame, measure, seconds)."""
+    cap = cv2.VideoCapture(str(src)); fps = cap.get(cv2.CAP_PROP_FPS) or 24; frames = []
+    while True:
+        ok, f = cap.read()
+        if not ok: break
+        frames.append(cv2.resize(f, (W, H), interpolation=cv2.INTER_LANCZOS4))
+    m = measure(frames[0]); wb = border_weight(m)
+    # the words' panel stays calm: inside it, tiny bright dots (glitter, sparkle trails) are taken out frame by frame
+    # (what changed since the first frame, with every speck smaller than a petal removed); petals still drift across
+    # the calm zone reaches a little past the panel: headings and calligraphy sit at its very top
+    f0 = frames[0].astype(np.int16); pw = (1 - border_weight(m, grow=0.10, soft=40))[..., None]
+    calm = []
+    ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (27, 27))  # glitter dots are up to ~20 px at 1080, petals 40+
+    for f in frames:
+        d = np.abs(f.astype(np.int16) - f0).max(axis=2).astype(np.uint8)
+        moved = (d > 22).astype(np.uint8)
+        # a petal is one solid shape and survives an opening; a sparkle trail is many small dots with gaps and does not
+        solid = cv2.dilate(cv2.morphologyEx(moved, cv2.MORPH_OPEN, ker), np.ones((5, 5), np.uint8))
+        keep = cv2.GaussianBlur(solid.astype(np.float32), (0, 0), 2)[..., None]
+        quiet = f * keep + f0 * (1 - keep)
+        calm.append((f * (1 - pw) + quiet * pw).astype(np.uint8))
+    frames = calm
+    if m["tone"] == "dark" and m["lum"] > 0.34:  # as for paintings, a little deeper: drifting petals lighten it at times
+        k = 0.34 / m["lum"]; mul = (1 - (1 - wb) * (1 - k))[..., None].astype(np.float32)
+        frames = [np.clip(f.astype(np.float32) * mul, 0, 255).astype(np.uint8) for f in frames]
+    n = len(frames); x = max(1, int(round(fade * fps)))
+    seq = frames[: n - x] + [cv2.addWeighted(frames[n - x + j], 1 - (j + 1) / (x + 1), frames[j], (j + 1) / (x + 1), 0) for j in range(x)] + frames[x:]
+    enc = lambda out, size, crf: subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", f"{fps:.3f}", "-i", "-",
+        "-vf", f"fps={FPS},scale={size[0]}:{size[1]}:flags=lanczos", "-c:v", "libx264", "-preset", "medium", "-crf", str(crf), *(["-maxrate", "1000k", "-bufsize", "2000k"] if size[0] < W else ["-maxrate", "4500k", "-bufsize", "9000k"]), "-pix_fmt", "yuv420p", "-movflags", "+faststart", out + ".part.mp4"], stdin=subprocess.PIPE)
+    ph, ps = enc(out_hd, (W, H), 21), enc(out_small, (540, 960), 24)
+    for f in seq: ph.stdin.write(f.tobytes()); ps.stdin.write(f.tobytes())
+    for pr, o in ((ph, out_hd), (ps, out_small)):
+        pr.stdin.close(); pr.wait()
+        if pr.returncode: raise SystemExit(f"ffmpeg failed for {o}")
+        os.replace(o + ".part.mp4", o)
+    return frames[0], m, len(seq) / fps
+
+
 # ── the Studio's story entries ──
 ROOT = Path(__file__).resolve().parent.parent
 QI = ROOT / "media" / "qi"
@@ -232,10 +273,10 @@ def recolour_art(name, hexcol):
     return "qi/art/" + out.name
 
 
-def scene_entry(d, m, sid, dur, i, src_scene):
+def scene_entry(d, m, sid, dur, i, src_scene, seconds=None):
     pal = d["palette"]; area = list(m["area"])
     P = m["panel"]; full = [round(P[0] + 0.03 * (P[2] - P[0]), 4), round(P[1] + 0.02 * (P[3] - P[1]), 4), round(P[2] - 0.03 * (P[2] - P[0]), 4), round(P[3] - 0.02 * (P[3] - P[1]), 4)]
-    start = round(((i * 3.0) % max(0.01, SECONDS - dur)), 3)
+    start = round(((i * 3.0) % max(0.01, (seconds or SECONDS) - dur - 0.1)), 3)
     pics = []
     for pic in src_scene.get("pictures", []):
         f = Path(pic["file"]).name
@@ -246,7 +287,7 @@ def scene_entry(d, m, sid, dur, i, src_scene):
         # inside the words' area, so it joins the words (right above them) instead of sitting on the decoration
         pics.append({"file": recolour_art(f, d["art"]), "kind": "art", "x": round(W / 2 - w / 2, 1), "y": round(area[1] * H, 1), "w": w, "h": h})
     return {"id": sid if sid != "events" else "event", "dur": dur, "bg": {"file": f"qi/bg/{d['id']}.mp4", "hd": d["id"], "from": start, "until": round(start + dur, 3)},
-            "area": area, "areaFull": full, "delay": 0.6, "reveal": "rise", "palette": pal, "flow": src_scene["flow"], "pictures": pics, "cut": False}
+            "area": area, "areaFull": full, "tone": m["tone"], "delay": 0.6, "reveal": "rise", "palette": pal, "flow": src_scene["flow"], "pictures": pics, "cut": False}
 
 
 def build(cfg_path):
@@ -258,19 +299,24 @@ def build(cfg_path):
     only = set(sys.argv[3:])
     for d in cfg["designs"]:
         if only and d["id"] not in only: continue
-        im = load(base_dir / d["image"]); m = measure(im)
-        still, n, warm, cool = render(im, m, d, str(QI / "bg-hd" / f"{d['id']}.mp4"), str(QI / "bg" / f"{d['id']}.mp4"), SECONDS)
+        if d.get("video"):
+            still, m, secs = render_video(base_dir / d["video"], d, str(QI / "bg-hd" / f"{d['id']}.mp4"), str(QI / "bg" / f"{d['id']}.mp4"))
+            n, warm, cool = 0, False, False
+        else:
+            im = load(base_dir / d["image"]); m = measure(im); secs = SECONDS
+            still, n, warm, cool = render(im, m, d, str(QI / "bg-hd" / f"{d['id']}.mp4"), str(QI / "bg" / f"{d['id']}.mp4"), SECONDS)
         cv2.imwrite(str(QI / "posters" / f"{d['id']}.jpg"), cv2.resize(still, (540, 960), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 86])
         scenes = []
         for i, (sid, dur) in enumerate(SCENES):
-            e = scene_entry(d, m, sid, dur, i, ref_sc[sid])
+            e = scene_entry(d, m, sid, dur, i, ref_sc[sid], secs)
             scenes.append({"id": "events"} if sid == "events" else e)
             if sid == "events": events = {"base": e, "variants": []}
         story = {"id": "qs_" + d["id"], "source": d["id"], "name": d["name"], "description": d["description"], "tags": ["painted", *d.get("colors", [])],
                  "fonts": d["fonts"], "palette": d["palette"], "poster": f"qi/posters/{d['id']}.jpg", "posterArea": m["area"], "defaults": ref.get("defaults", {}),
-                 "scenes": scenes, "events": events, "look": d.get("look"), "occasions": d.get("occasions"), "colors": d.get("colors"), "painted": True}
+                 "scenes": scenes, "events": events, "look": d.get("look"), "occasions": d.get("occasions"), "colors": d.get("colors"), "painted": True,
+                 **({"motion": d["motion"]} if d.get("motion") else {})}
         data["stories"] = [s for s in data["stories"] if s["id"] != story["id"]] + [story]
-        print(f"ok {d['id']}: panel {m['panel']} area {m['area']} ({m['tone']}), {n} sparkles, lanterns {warm}, moon {cool}")
+        print(f"ok {d['id']}: {secs:.1f} s, panel {m['panel']} area {m['area']} ({m['tone']}), {n} sparkles, lanterns {warm}, moon {cool}")
     (QI / "stories.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 if __name__ == "__main__":
