@@ -172,7 +172,9 @@ function storyPage(t, sd, fields, ev) {
   // calligraphy that joined the words needs room of its own: the area grows upward by its height (never past the top margin)
   const artH = els.filter((e) => e.type === 'media' && e.inFlow).reduce((a, e) => a + e.h + 30, 0);
   if (artH) {
-    const m = p.media[bgId], FH = FORMATS.story.H, grow = (t) => t && [t[0], Math.max(0.045, Math.min(t[1], t[3] - (t[3] - t[1]) - artH / FH)), t[2], t[3]];
+    // a design can set areaTop: the highest the words may climb (the inside of a board drawn on the picture)
+    const top = Math.max(0.045, sd.areaTop ?? 0);
+    const m = p.media[bgId], FH = FORMATS.story.H, grow = (t) => t && [t[0], Math.max(top, Math.min(t[1], t[3] - (t[3] - t[1]) - artH / FH)), t[2], t[3]];
     m.text = grow(m.text); m.textFull = grow(m.textFull);
   }
   els.unshift(...under); // drawn first, under the words

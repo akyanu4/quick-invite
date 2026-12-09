@@ -379,6 +379,7 @@ def scene_entry(d, m, sid, dur, i, src_scene, seconds=None):
     if d.get("pause_at"):
         bg["hold"] = d["pause_at"]; dur = round(dur + d.get("page_extra", 0), 3)
     return {"id": sid if sid != "events" else "event", "dur": dur, "bg": bg,
+            **({"areaTop": round(P[1] + 0.06 * (P[3] - P[1]), 4)} if d.get("veil_style") == "board" else {}),
             "area": area, "areaFull": full, "tone": m["tone"], "delay": d.get("text_delay", 0.6), "reveal": "rise", "palette": pal, "flow": src_scene["flow"], "pictures": pics, "cut": False}
 
 
