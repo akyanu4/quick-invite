@@ -244,7 +244,9 @@
           "message": "fade_words"
         },
         "hold": {
-          "names": "breathe"
+          "names": "breathe",
+          "venue": "glint",
+          "heading": "glint"
         },
         "weights": {
           "message": 300,
@@ -252,7 +254,21 @@
           "date": 600,
           "time": 500,
           "address": 500
-        }
+        },
+        "exit": "blur_out",
+        "pic": "glow_in",
+        "picLoop": "glow",
+        "cams": [
+          "push_in",
+          "drift",
+          "zoom_in"
+        ],
+        "transitions": [
+          "petal_wipe",
+          "bloom",
+          "soft_focus"
+        ],
+        "camIntensity": 0.5
       }
     },
     {
@@ -300,8 +316,24 @@
           "message": "fade_words"
         },
         "hold": {
-          "names": "glint"
-        }
+          "names": "glint",
+          "venue": "glint",
+          "date": "float"
+        },
+        "exit": "rise_out",
+        "pic": "bloom",
+        "picLoop": "sway",
+        "cams": [
+          "dolly_in",
+          "rise",
+          "drift"
+        ],
+        "transitions": [
+          "floral",
+          "premium_fade",
+          "petal_wipe"
+        ],
+        "camIntensity": 0.5
       }
     },
     {
@@ -349,8 +381,24 @@
           "message": "fade_words"
         },
         "hold": {
-          "names": "breathe"
-        }
+          "names": "breathe",
+          "venue": "glint",
+          "heading": "glint"
+        },
+        "exit": "scale_out",
+        "pic": "unveil",
+        "picLoop": "glow",
+        "cams": [
+          "zoom_in",
+          "parallax",
+          "push_in"
+        ],
+        "transitions": [
+          "light_sweep",
+          "soft_focus",
+          "bokeh"
+        ],
+        "camIntensity": 0.5
       }
     },
     {
@@ -398,8 +446,24 @@
           "message": "fade_words"
         },
         "hold": {
-          "names": "shimmer"
-        }
+          "names": "shimmer",
+          "venue": "glint",
+          "heading": "glint"
+        },
+        "exit": "rise_out",
+        "pic": "glow_in",
+        "picLoop": "breathe",
+        "cams": [
+          "dolly_in",
+          "rise",
+          "zoom_in"
+        ],
+        "transitions": [
+          "arch",
+          "gold_dust",
+          "radial_light"
+        ],
+        "camIntensity": 0.5
       }
     }
   ]

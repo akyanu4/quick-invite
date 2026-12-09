@@ -172,6 +172,9 @@ function storyPage(t, sd, fields, ev) {
     if (mo.objects) p.objects = mo.objects.map(([oid, amount]) => ({ id: oid, amount }));
     for (const e of els) if (e.type === 'text' && mo.text?.[e.role] && TEXT_FX[mo.text[e.role]]) e.fx = mo.text[e.role];
     if (mo.hold) for (const e of els) if (e.type === 'text' && mo.hold[e.role]) e.fxHold = mo.hold[e.role];
+    if (mo.exit && EXIT_FX[mo.exit]) p.fxOut = mo.exit; // the words leave the page
+    if (mo.pic && PIC_FX[mo.pic]) p.picFx = mo.pic; // the calligraphy arrives
+    if (mo.picLoop && PIC_LOOP[mo.picLoop]) p.picLoop = mo.picLoop; // and moves gently while it is read
     if (mo.weights) for (const e of els) if (e.type === 'text' && mo.weights[e.role] && e.role !== 'venue') e.weight = mo.weights[e.role]; // a light supporting font (Montserrat Light)
     return tidyStoryPage(p);
   }
@@ -202,6 +205,12 @@ function storyPages(tid, given = {}, events = null) {
     const pg = storyPage(t, sd, fields);
     if (pg) pages.push(...splitWhenFull(pg));
   }
+  // a design's own motion, page by page: camera moves and transitions take turns from its lists
+  const mo = t.story.motion;
+  if (mo) pages.forEach((p, i) => {
+    if (mo.cams?.length) p.camera = { ...(p.camera || {}), preset: { id: mo.cams[i % mo.cams.length], intensity: mo.camIntensity ?? 0.5 } };
+    if (mo.transitions?.length && i < pages.length - 1) p.transition = { id: mo.transitions[i % mo.transitions.length], dur: mo.transitionDur ?? 1.1 };
+  });
   return pages;
 }
 
