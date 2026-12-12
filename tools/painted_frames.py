@@ -353,6 +353,24 @@ SECONDS = 16.0
 # in the Studio (its flows: lines, roles, fonts and sizes), so every story reads the same way
 SCENES = [("bismillah", 8.0), ("invite", 9.0), ("couple", 8.0), ("groom", 8.0), ("bride", 8.0), ("events", 10.0), ("save", 8.0), ("closing", 9.0)]
 FLOWS_FROM = "qs_mg_emerald_doors"
+
+# Occasions other than weddings: their own pages, wording and sample details (a design picks one with "occasion").
+# Keys are the story's own fields; the editor edits each page's lines like any other story.
+def _t(keys, role, font, size, upper=False):
+    return {"kind": "text", "keys": keys if isinstance(keys, list) else [keys], "role": role, "fontKey": font, "upper": upper, "size": size}
+OCCASIONS = {
+    "birthday": {
+        "occasions": ["birthday"],
+        "scenes": [
+            ("invite", 9.0, [_t("pre", "pre", "body", 50, True), _t("person", "names", "script", 150), _t("age", "heading", "display", 80, True), {"kind": "divider"}, _t("message", "message", "serifBody", 50)]),
+            ("details", 9.0, [_t("day", "heading", "script", 96), _t("date", "date", "display", 74, True), _t("time", "time", "display", 54, True), {"kind": "divider"}, _t("venue", "venue", "display", 66, True), _t("address", "address", "body", 46, True)]),
+            ("closing", 8.0, [_t("closing", "names", "script", 120), _t("note", "note", "serifBody", 52)]),
+        ],
+        "sample": {"pre": "You're invited to", "person": "Inaaya's", "age": "5th Birthday", "message": "Join us for cake, games and lots of fun as our little princess turns five",
+                   "day": "Party time", "date": "Saturday, 6 March 2027", "time": "4:00 PM to 7:00 PM", "venue": "Fun Zone Party Hall", "address": "Tolichowki, Hyderabad",
+                   "closing": "See you there!", "note": "RSVP to the Khan family"},
+    },
+}
 ART_WIDTH = {"allah_medallion": 230, "bismillah": 520, "azwaja": 420, "barakallah": 400}
 
 
@@ -506,13 +524,19 @@ def build(cfg_path):
                 render_clip(base_dir / it["video"], it.get("from", 0), it["dur"], str(QI / "bg-hd" / f"{name}.mp4"), str(QI / "bg" / f"{name}.mp4"))
             scenes.append({"id": "intro", "dur": it["dur"], "bg": {"file": f"qi/bg/{name}.mp4", "hd": name, "from": 0.0, "until": it["dur"]},
                            "area": [0.1, 0.3, 0.9, 0.7], "areaFull": [0.1, 0.3, 0.9, 0.7], "tone": "dark", "delay": 0, "reveal": "rise", "cut": False, "pictureOnly": True, "flow": [], "pictures": []})
-        for i, (sid, dur) in enumerate(SCENES):
-            e = scene_entry(d, m, sid, dur, i, ref_sc[sid], secs)
-            scenes.append({"id": "events"} if sid == "events" else e)
-            if sid == "events": events = {"base": e, "variants": []}
+        occ = OCCASIONS.get(d.get("occasion")); events = None
+        if occ:
+            for i, (sid, dur, flow) in enumerate(occ["scenes"]):
+                scenes.append(scene_entry(d, m, sid, dur, i, {"flow": flow, "pictures": []}, secs))
+        else:
+            for i, (sid, dur) in enumerate(SCENES):
+                e = scene_entry(d, m, sid, dur, i, ref_sc[sid], secs)
+                scenes.append({"id": "events"} if sid == "events" else e)
+                if sid == "events": events = {"base": e, "variants": []}
         story = {"id": "qs_" + d["id"], "source": d["id"], "name": d["name"], "description": d["description"], "tags": ["painted", *d.get("colors", [])],
                  "fonts": d["fonts"], "palette": d["palette"], "poster": f"qi/posters/{d['id']}.jpg", "posterArea": m["area"], "defaults": ref.get("defaults", {}),
-                 "scenes": scenes, "events": events, "look": d.get("look"), "occasions": d.get("occasions"), "colors": d.get("colors"), "painted": True,
+                 "scenes": scenes, "events": events, "look": d.get("look"), "occasions": d.get("occasions") or (occ or {}).get("occasions"), "colors": d.get("colors"), "painted": True,
+                 **({"sample": dict(occ["sample"], **d.get("sample", {}))} if occ else {}),
                  **({"motion": d["motion"]} if d.get("motion") else {})}
         data["stories"] = [s for s in data["stories"] if s["id"] != story["id"]] + [story]
         print(f"ok {d['id']}: {secs:.1f} s{' (veil)' if m.get('veil') else ''}{' (dust softened in the panel)' if m.get('stilled') else ''}, panel {m['panel']} area {m['area']} ({m['tone']}), {n} sparkles, lanterns {warm}, moon {cool}")

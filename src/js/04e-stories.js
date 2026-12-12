@@ -86,7 +86,8 @@ const isStory = (tid) => !!tplById(tid)?.story && tplById(tid).id === tid;
 /** The details a story needs, from the sample wording, the story's own defaults and anything given. */
 const LABEL_OF = { invite_label: 'invite_hosts', compliments_label: 'compliments' };
 function storyFields(t, given = {}) {
-  const base = { ...(STORIES.data?.sample?.fields || {}) };
+  // a birthday (or any occasion but a wedding) brings its own sample wording; weddings share the common one
+  const base = t.story.sample ? { ...t.story.sample } : { ...(STORIES.data?.sample?.fields || {}) };
   return { ...(t.story.defaults || {}), ...base, ...given };
 }
 const shortName = (full) => {
@@ -96,8 +97,8 @@ const shortName = (full) => {
 
 /** One page of a story from its scene definition and the details. Returns null when the page would be empty. */
 function storyPage(t, sd, fields, ev) {
-  const p = makeScene(ev || 'wedding', t.id, 'story');
-  p.name = sd.id === 'events' ? fields.title || 'Event' : ({ bismillah: 'Bismillah', invite: 'Invitation', couple: 'The couple', groom: 'The groom', bride: 'The bride', save: 'Save the date', closing: 'Closing', dua: 'Dua' }[sd.id] || sd.id);
+  const p = makeScene(ev || (t.story.sample && t.story.occasions?.[0]) || 'wedding', t.id, 'story');
+  p.name = sd.id === 'events' ? fields.title || 'Event' : ({ bismillah: 'Bismillah', invite: 'Invitation', couple: 'The couple', groom: 'The groom', bride: 'The bride', save: 'Save the date', closing: 'Closing', dua: 'Dua', details: 'The details' }[sd.id] || sd.id);
   p.story = { id: sd.id };
   const bgId = 'bg_' + sd.id;
   if (sd.film) { // a film scene: drawn, or on one of the existing painted videos

@@ -684,6 +684,199 @@
         0.575
       ],
       "tone": "light"
+    },
+    {
+      "id": "bd_safari",
+      "video": "bd_safari.mp4",
+      "occasion": "birthday",
+      "name": "Safari Balloon Party",
+      "description": "A watercolour giraffe, elephant and bunny float in with pastel balloons and a candlelit cake, for a little one's birthday.",
+      "look": "playful",
+      "colors": [
+        "cream",
+        "pastel",
+        "pink"
+      ],
+      "fonts": {
+        "display": "Playfair Display",
+        "script": "Great Vibes",
+        "body": "Montserrat",
+        "serifBody": "Lora"
+      },
+      "palette": {
+        "accent": "#B5546E",
+        "ink": "#4A3626",
+        "muted": "#6B5644",
+        "line": "#C99A5B"
+      },
+      "art": "#B5546E",
+      "motion": {
+        "style": "minimal_floral",
+        "objects": [],
+        "text": {
+          "names": "sparkle_reveal",
+          "pre": "elegant_fade",
+          "heading": "scale_fade",
+          "message": "fade_words",
+          "date": "scale_fade",
+          "time": "elegant_fade",
+          "venue": "rise",
+          "address": "elegant_fade",
+          "note": "elegant_fade"
+        },
+        "hold": {
+          "names": "breathe"
+        },
+        "exit": "rise_out",
+        "pic": "glow_in",
+        "picLoop": "breathe",
+        "cams": [
+          "dolly_in",
+          "rise",
+          "push_in"
+        ],
+        "camIntensity": 0.35,
+        "transitions": [
+          "bloom",
+          "soft_focus"
+        ]
+      }
+    },
+    {
+      "id": "bd_blush_roses",
+      "video": "bd_blush_roses.mp4",
+      "occasion": "birthday",
+      "name": "Blush Rose Butterflies",
+      "description": "Blush roses, eucalyptus and fluttering butterflies frame the invitation, tied with a satin bow.",
+      "look": "floral",
+      "colors": [
+        "blush",
+        "pink",
+        "green"
+      ],
+      "fonts": {
+        "display": "Cormorant Garamond",
+        "script": "Pinyon Script",
+        "body": "Montserrat",
+        "serifBody": "Cormorant Garamond"
+      },
+      "palette": {
+        "accent": "#9E4A62",
+        "ink": "#4A2E35",
+        "muted": "#6E5058",
+        "line": "#B89466"
+      },
+      "art": "#9E4A62",
+      "sample": {
+        "person": "Zoya's",
+        "age": "18th Birthday",
+        "message": "Please join us as our dear daughter turns eighteen, for an evening of dinner, music and memories",
+        "day": "Celebrate with us",
+        "venue": "The Rose Garden Lawn",
+        "address": "Banjara Hills, Hyderabad",
+        "time": "7:00 PM onwards",
+        "note": "RSVP to Nadia & Imran Ali"
+      },
+      "motion": {
+        "style": "minimal_floral",
+        "objects": [],
+        "text": {
+          "names": "signature",
+          "pre": "elegant_fade",
+          "heading": "letter_reveal",
+          "message": "fade_words",
+          "date": "scale_fade",
+          "time": "elegant_fade",
+          "venue": "rise",
+          "address": "elegant_fade",
+          "note": "elegant_fade"
+        },
+        "hold": {
+          "names": "breathe"
+        },
+        "exit": "rise_out",
+        "pic": "glow_in",
+        "picLoop": "breathe",
+        "cams": [
+          "dolly_in",
+          "rise",
+          "push_in"
+        ],
+        "camIntensity": 0.35,
+        "transitions": [
+          "petal_wipe",
+          "soft_focus"
+        ]
+      }
+    },
+    {
+      "id": "bd_art_deco",
+      "video": "bd_art_deco.mp4",
+      "occasion": "birthday",
+      "name": "Black Gold Art Deco",
+      "description": "A black marble card in a gilded art-deco frame, with drifting gold flecks and a slow light sweep, for a milestone birthday.",
+      "look": "modern",
+      "colors": [
+        "black",
+        "gold"
+      ],
+      "fonts": {
+        "display": "Cinzel",
+        "script": "Great Vibes",
+        "body": "Montserrat",
+        "serifBody": "EB Garamond"
+      },
+      "palette": {
+        "accent": "#E2C27A",
+        "ink": "#F4EAD2",
+        "muted": "#D6CAB0",
+        "line": "#C9A24E"
+      },
+      "art": "#E2C27A",
+      "sample": {
+        "pre": "Join us to celebrate",
+        "person": "Rashid Khan's",
+        "age": "50th Birthday",
+        "message": "Fifty years of love, laughter and good company. An evening of dinner and celebration",
+        "day": "An evening to remember",
+        "venue": "Taj Falaknuma Palace",
+        "address": "Engine Bowli, Hyderabad",
+        "time": "8:00 PM · Black tie",
+        "date": "Saturday, 20 March 2027",
+        "note": "Kindly RSVP to Sana & Ayaan"
+      },
+      "motion": {
+        "style": "modern_luxury",
+        "objects": [],
+        "text": {
+          "names": "golden_reveal",
+          "pre": "tracking_in",
+          "heading": "light_sweep",
+          "message": "fade_words",
+          "date": "scale_fade",
+          "time": "elegant_fade",
+          "venue": "gold_emboss",
+          "address": "elegant_fade",
+          "note": "elegant_fade"
+        },
+        "hold": {
+          "names": "shimmer",
+          "heading": "glint"
+        },
+        "exit": "blur_out",
+        "pic": "glow_in",
+        "picLoop": "breathe",
+        "cams": [
+          "dolly_in",
+          "rise",
+          "push_in"
+        ],
+        "camIntensity": 0.35,
+        "transitions": [
+          "gold_dust",
+          "soft_focus"
+        ]
+      }
     }
   ]
 }
