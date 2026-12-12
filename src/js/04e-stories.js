@@ -107,7 +107,7 @@ function storyPage(t, sd, fields, ev) {
   }
   else {
     p.media = {
-      [bgId]: { kind: 'video', src: 'lib:' + sd.bg.file, name: t.name, w: 540, h: 960, text: sd.area, textFull: sd.areaFull, tone: 'light', from: sd.bg.from, until: sd.bg.until, hold: sd.bg.hold, hd: sd.bg.hd },
+      [bgId]: { kind: 'video', src: 'lib:' + sd.bg.file, name: t.name, w: 540, h: 960, text: sd.area, textFull: sd.areaFull, tone: 'light', from: sd.bg.from, until: sd.bg.until, hold: sd.bg.hold, speed: sd.bg.speed, hd: sd.bg.hd },
     };
     p.bg = { kind: 'video', media: bgId, dim: 0, frame: false };
   }

@@ -96,3 +96,11 @@ The frame check looks at still moments. Before a design goes live, also watch it
 
 It renders the story with the HD renderer and fails when any second blinks (pixels flipping brighter and darker on
 consecutive frames) above 0.5% of the picture. Page-change sweeps are listed apart and don't fail it.
+
+### A story cut from several clips (`shots`)
+
+A design with `clips` (name → file) and `shots` builds one story from several clips, one shot per page: `scene` (the
+wedding page it carries, or `intro` with `pictureOnly`), `bg` (a clip name, or another design's finished background),
+`from`/`until`, `dur`, `panel` (where the blank card sits once it has settled), `delay` (when the words arrive) and
+`speed: 1` (play the clip at its own pace and hold its last frame, for a card that opens or slides in). Example:
+`cs_amethyst` (Amethyst Card Reveal).

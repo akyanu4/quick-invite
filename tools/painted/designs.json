@@ -877,6 +877,357 @@
           "soft_focus"
         ]
       }
+    },
+    {
+      "id": "pf_amethyst_oval",
+      "image": "pf_amethyst_oval.png",
+      "name": "Amethyst Jewel Oval",
+      "description": "A purple keepsake box with silver filigree, amethyst jewels and a satin bow, by candlelight and violet roses.",
+      "look": "traditional",
+      "occasions": [
+        "wedding",
+        "nikah",
+        "walima",
+        "engagement",
+        "anniversary"
+      ],
+      "colors": [
+        "purple",
+        "silver",
+        "lavender"
+      ],
+      "fonts": {
+        "display": "Cinzel",
+        "script": "Great Vibes",
+        "body": "EB Garamond",
+        "serifBody": "EB Garamond"
+      },
+      "palette": {
+        "accent": "#4A1868",
+        "ink": "#24102E",
+        "muted": "#3A2846",
+        "line": "#7E6A92"
+      },
+      "art": "#4A1868",
+      "glint_bgr": [
+        255,
+        230,
+        245
+      ],
+      "seed": 21,
+      "motion": {
+        "style": "royal_nizami",
+        "objects": [],
+        "text": {
+          "names": "golden_reveal",
+          "note": "elegant_fade",
+          "pre": "elegant_fade",
+          "heading": "light_sweep",
+          "venue": "gold_emboss",
+          "date": "scale_fade",
+          "time": "elegant_fade",
+          "address": "elegant_fade",
+          "message": "fade_words"
+        },
+        "hold": {
+          "names": "shimmer",
+          "heading": "glint"
+        },
+        "exit": "rise_out",
+        "pic": "glow_in",
+        "picLoop": "breathe",
+        "cams": [
+          "dolly_in",
+          "rise",
+          "push_in"
+        ],
+        "camIntensity": 0.3,
+        "transitions": [
+          "soft_focus",
+          "bloom",
+          "gold_dust"
+        ]
+      },
+      "panel": [
+        0.3,
+        0.29,
+        0.73,
+        0.545
+      ],
+      "tone": "light"
+    },
+    {
+      "id": "pf_amethyst_lavender",
+      "image": "pf_amethyst_lavender.png",
+      "name": "Lavender Rose Keepsake",
+      "description": "A lavender card framed in silver leaves and violet roses, tied with a jewelled satin bow on purple velvet.",
+      "look": "traditional",
+      "occasions": [
+        "wedding",
+        "nikah",
+        "walima",
+        "engagement",
+        "anniversary"
+      ],
+      "colors": [
+        "purple",
+        "lavender",
+        "silver"
+      ],
+      "fonts": {
+        "display": "Cinzel",
+        "script": "Great Vibes",
+        "body": "EB Garamond",
+        "serifBody": "EB Garamond"
+      },
+      "palette": {
+        "accent": "#4A1868",
+        "ink": "#24102E",
+        "muted": "#3A2846",
+        "line": "#7E6A92"
+      },
+      "art": "#4A1868",
+      "glint_bgr": [
+        255,
+        230,
+        245
+      ],
+      "seed": 22,
+      "motion": {
+        "style": "royal_nizami",
+        "objects": [],
+        "text": {
+          "names": "golden_reveal",
+          "note": "elegant_fade",
+          "pre": "elegant_fade",
+          "heading": "light_sweep",
+          "venue": "gold_emboss",
+          "date": "scale_fade",
+          "time": "elegant_fade",
+          "address": "elegant_fade",
+          "message": "fade_words"
+        },
+        "hold": {
+          "names": "shimmer",
+          "heading": "glint"
+        },
+        "exit": "rise_out",
+        "pic": "glow_in",
+        "picLoop": "breathe",
+        "cams": [
+          "dolly_in",
+          "rise",
+          "push_in"
+        ],
+        "camIntensity": 0.3,
+        "transitions": [
+          "soft_focus",
+          "bloom",
+          "gold_dust"
+        ]
+      },
+      "panel": [
+        0.29,
+        0.185,
+        0.76,
+        0.51
+      ],
+      "tone": "light"
+    },
+    {
+      "id": "cs_amethyst",
+      "name": "Amethyst Card Reveal",
+      "description": "A cinematic reveal: a satin-bowed purple card on velvet opens, slides into its silver rose frame and carries your invitation page by page.",
+      "look": "cinematic",
+      "occasions": [
+        "wedding",
+        "nikah",
+        "walima",
+        "engagement"
+      ],
+      "colors": [
+        "purple",
+        "lavender",
+        "silver"
+      ],
+      "fonts": {
+        "display": "Cinzel",
+        "script": "Great Vibes",
+        "body": "EB Garamond",
+        "serifBody": "EB Garamond"
+      },
+      "palette": {
+        "accent": "#4A1868",
+        "ink": "#24102E",
+        "muted": "#3A2846",
+        "line": "#7E6A92"
+      },
+      "art": "#4A1868",
+      "motion": {
+        "style": "royal_nizami",
+        "objects": [],
+        "text": {
+          "names": "golden_reveal",
+          "note": "elegant_fade",
+          "pre": "elegant_fade",
+          "heading": "light_sweep",
+          "venue": "gold_emboss",
+          "date": "scale_fade",
+          "time": "elegant_fade",
+          "address": "elegant_fade",
+          "message": "fade_words"
+        },
+        "hold": {
+          "names": "shimmer",
+          "heading": "glint"
+        },
+        "exit": "rise_out",
+        "pic": "glow_in",
+        "picLoop": "breathe",
+        "cams": [
+          "dolly_in",
+          "rise",
+          "push_in"
+        ],
+        "camIntensity": 0.3,
+        "transitions": [
+          "soft_focus",
+          "bloom",
+          "gold_dust"
+        ]
+      },
+      "clips": {
+        "cs_amethyst_bow": "cs_amethyst_bow.mp4",
+        "cs_amethyst_open": "cs_amethyst_open.mp4",
+        "cs_amethyst_slide": "cs_amethyst_slide.mp4",
+        "cs_amethyst_frame": "cs_amethyst_frame.mp4"
+      },
+      "shots": [
+        {
+          "scene": "intro",
+          "bg": "cs_amethyst_bow",
+          "from": 0,
+          "until": 8,
+          "dur": 6.0,
+          "pictureOnly": true
+        },
+        {
+          "scene": "bismillah",
+          "bg": "cs_amethyst_open",
+          "from": 0,
+          "until": 8,
+          "dur": 10.0,
+          "delay": 5.2,
+          "panel": [
+            0.34,
+            0.24,
+            0.94,
+            0.77
+          ],
+          "speed": 1
+        },
+        {
+          "scene": "invite",
+          "bg": "cs_amethyst_slide",
+          "from": 0,
+          "until": 8,
+          "dur": 10.0,
+          "delay": 5.4,
+          "panel": [
+            0.31,
+            0.19,
+            0.78,
+            0.66
+          ],
+          "poster": true,
+          "poster_at": 7.5,
+          "speed": 1
+        },
+        {
+          "scene": "couple",
+          "bg": "cs_amethyst_frame",
+          "from": 0,
+          "until": 8,
+          "dur": 9.0,
+          "delay": 1.0,
+          "panel": [
+            0.42,
+            0.2,
+            0.96,
+            0.86
+          ]
+        },
+        {
+          "scene": "groom",
+          "bg": "pf_amethyst_lavender",
+          "from": 0,
+          "until": 9,
+          "dur": 9.0,
+          "delay": 0.8,
+          "panel": [
+            0.29,
+            0.185,
+            0.76,
+            0.51
+          ]
+        },
+        {
+          "scene": "bride",
+          "bg": "pf_amethyst_oval",
+          "from": 0,
+          "until": 9,
+          "dur": 9.0,
+          "delay": 0.8,
+          "panel": [
+            0.3,
+            0.29,
+            0.73,
+            0.545
+          ]
+        },
+        {
+          "scene": "events",
+          "bg": "cs_amethyst_frame",
+          "from": 2.0,
+          "until": 8,
+          "dur": 10.0,
+          "delay": 0.8,
+          "panel": [
+            0.42,
+            0.2,
+            0.96,
+            0.86
+          ]
+        },
+        {
+          "scene": "save",
+          "bg": "cs_amethyst_slide",
+          "from": 5.4,
+          "until": 8,
+          "dur": 8.0,
+          "delay": 0.8,
+          "panel": [
+            0.31,
+            0.19,
+            0.78,
+            0.66
+          ]
+        },
+        {
+          "scene": "closing",
+          "bg": "cs_amethyst_open",
+          "from": 5.5,
+          "until": 8,
+          "dur": 9.0,
+          "delay": 0.8,
+          "panel": [
+            0.34,
+            0.24,
+            0.94,
+            0.77
+          ]
+        }
+      ]
     }
   ]
 }

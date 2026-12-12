@@ -220,7 +220,9 @@ function videoTargets(plan, T) {
       // (painted story videos have dark transitions between their parts)
       // a video's first part opens with ~0.4 s of fade from black: pages start after it (no dark dip between pages)
       const from = m.from === 0 ? VIDEO_FADE_SKIP : m.from;
-      const seg = m.until != null ? m.until - from : Infinity, rate = seg < sc.dur ? Math.max(0.5, seg / sc.dur) : 1;
+      // speed 1: the clip plays at its own pace and stops on its last frame (a card that settles, then the words);
+      // otherwise a short clip is slowed to fill its page
+      const seg = m.until != null ? m.until - from : Infinity, rate = m.speed === 1 ? 1 : seg < sc.dur ? Math.max(0.5, seg / sc.dur) : 1;
       // past the end of its part (a part shorter than the page even at half speed): it holds its last frame
       // hold: the picture eases to a stop that many seconds into the page (drifting dust settles while the words show)
       const end = Math.min(d, m.until ?? d) - 0.04, raw = from + settle(Math.max(0, u), m.hold) * rate;

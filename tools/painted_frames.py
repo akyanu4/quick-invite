@@ -501,6 +501,43 @@ def scene_entry(d, m, sid, dur, i, src_scene, seconds=None):
             "area": area, "areaFull": full, "tone": m["tone"], "delay": d.get("text_delay", 0.6), "reveal": "rise", "palette": pal, "flow": src_scene["flow"], "pictures": pics, "cut": False}
 
 
+def build_shots(d, base_dir, data, ref, ref_sc):
+    """A story cut from several clips (a card on velvet, the card opening, sliding into its frame, a close-up): each
+    page names its own clip, the stretch it plays, where the blank card sits and when the words may arrive (once the
+    card has stopped moving). Clips are encoded once at the Studio's sizes; a page may also borrow another design's
+    finished background (its "bg")."""
+    for name, f in d.get("clips", {}).items():
+        if not (QI / "bg" / f"{name}.mp4").exists() or d.get("rebuild"):
+            render_clip(base_dir / f, 0, 60, str(QI / "bg-hd" / f"{name}.mp4"), str(QI / "bg" / f"{name}.mp4"))
+    pal = d["palette"]; scenes = []; events = None; first_area = None
+    for sh in d["shots"]:
+        sid, P = sh["scene"], sh.get("panel", [0.1, 0.3, 0.9, 0.7])
+        ins = sh.get("inset", [0.07, 0.06])
+        area = sh.get("area") or [round(P[0] + ins[0] * (P[2] - P[0]), 4), round(P[1] + ins[1] * (P[3] - P[1]), 4), round(P[2] - ins[0] * (P[2] - P[0]), 4), round(P[3] - ins[1] * (P[3] - P[1]), 4)]
+        bg = {"file": f"qi/bg/{sh['bg']}.mp4", "hd": sh["bg"], "from": sh.get("from", 0.0), "until": sh.get("until", sh.get("from", 0.0) + sh["dur"])}
+        if sh.get("hold") is not None: bg["hold"] = sh["hold"]
+        if sh.get("speed"): bg["speed"] = sh["speed"]
+        e = {"id": sid if sid != "events" else "event", "dur": sh["dur"], "bg": bg, "area": area, "areaFull": list(area), "areaTop": round(P[1] + 0.03 * (P[3] - P[1]), 4),
+             "tone": sh.get("tone", "light"), "delay": sh.get("delay", 0.6), "reveal": "rise", "palette": pal, "cut": False}
+        if sh.get("pictureOnly"):
+            e.update(pictureOnly=True, flow=[], pictures=[], tone="dark", delay=0)
+        else:
+            src = ref_sc[sid]; e["flow"] = src["flow"]; first_area = first_area or area
+            e["pictures"] = [p for p in scene_entry(d, {"area": area, "panel": P, "tone": e["tone"]}, sid, sh["dur"], 0, src)["pictures"]]
+        if sid == "events": events = {"base": e, "variants": []}; scenes.append({"id": "events"})
+        else: scenes.append(e)
+    # poster: the card at rest in the page that shows the invitation
+    ps = next((sh for sh in d["shots"] if sh.get("poster")), d["shots"][0])
+    cap = cv2.VideoCapture(str(QI / "bg-hd" / f"{ps['bg']}.mp4")); cap.set(cv2.CAP_PROP_POS_MSEC, ps.get("poster_at", 7.5) * 1000); ok, fr = cap.read()
+    if ok: cv2.imwrite(str(QI / "posters" / f"{d['id']}.jpg"), cv2.resize(fr, (540, 960), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 86])
+    story = {"id": "qs_" + d["id"], "source": d["id"], "name": d["name"], "description": d["description"], "tags": ["painted", "cinematic", *d.get("colors", [])],
+             "fonts": d["fonts"], "palette": pal, "poster": f"qi/posters/{d['id']}.jpg", "posterArea": first_area, "defaults": ref.get("defaults", {}),
+             "scenes": scenes, "events": events, "look": d.get("look"), "occasions": d.get("occasions"), "colors": d.get("colors"), "painted": True,
+             **({"motion": d["motion"]} if d.get("motion") else {})}
+    data["stories"] = [s for s in data["stories"] if s["id"] != story["id"]] + [story]
+    print(f"ok {d['id']}: {len(scenes)} pages from {len(set(sh['bg'] for sh in d['shots']))} backgrounds, {sum(sh['dur'] for sh in d['shots']):.1f} s")
+
+
 def build(cfg_path):
     cfg = json.loads(Path(cfg_path).read_text(encoding="utf-8")); base_dir = Path(cfg_path).parent
     data = json.loads((QI / "stories.json").read_text(encoding="utf-8"))
@@ -510,11 +547,16 @@ def build(cfg_path):
     only = set(sys.argv[3:])
     for d in cfg["designs"]:
         if only and d["id"] not in only: continue
+        if d.get("shots"):
+            build_shots(d, base_dir, data, ref, ref_sc); continue
         if d.get("video"):
             still, m, secs = render_video(base_dir / d["video"], d, str(QI / "bg-hd" / f"{d['id']}.mp4"), str(QI / "bg" / f"{d['id']}.mp4"))
             n, warm, cool = 0, False, False
         else:
             im = load(base_dir / d["image"]); m = measure(im); secs = SECONDS
+            if d.get("panel"):  # the picture's own blank card, given by hand (as for videos)
+                Pb = d["panel"]; ar = d.get("area") or [Pb[0] + 0.06 * (Pb[2] - Pb[0]), Pb[1] + 0.05 * (Pb[3] - Pb[1]), Pb[2] - 0.06 * (Pb[2] - Pb[0]), Pb[3] - 0.05 * (Pb[3] - Pb[1])]
+                m = dict(m, panel=[round(v, 4) for v in Pb], area=[round(v, 4) for v in ar], tone=d.get("tone", m["tone"]))
             still, n, warm, cool = render(im, m, d, str(QI / "bg-hd" / f"{d['id']}.mp4"), str(QI / "bg" / f"{d['id']}.mp4"), SECONDS)
         cv2.imwrite(str(QI / "posters" / f"{d['id']}.jpg"), cv2.resize(still, (540, 960), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 86])
         scenes = []
