@@ -1037,7 +1037,7 @@
     {
       "id": "cs_amethyst",
       "name": "Amethyst Card Reveal",
-      "description": "A cinematic reveal: a satin-bowed purple card on velvet opens, slides into its silver rose frame and carries your invitation page by page.",
+      "description": "A cinematic reveal: a satin-bowed purple card on velvet opens, slides into its silver rose frame, stands by lantern light and rests in a jewelled box, carrying your invitation page by page.",
       "look": "cinematic",
       "occasions": [
         "wedding",
@@ -1100,7 +1100,9 @@
         "cs_amethyst_bow": "cs_amethyst_bow.mp4",
         "cs_amethyst_open": "cs_amethyst_open.mp4",
         "cs_amethyst_slide": "cs_amethyst_slide.mp4",
-        "cs_amethyst_frame": "cs_amethyst_frame.mp4"
+        "cs_amethyst_frame": "cs_amethyst_frame.mp4",
+        "cs_amethyst_stand": "cs_amethyst_stand.mp4",
+        "cs_amethyst_box": "cs_amethyst_box.mp4"
       },
       "shots": [
         {
@@ -1159,30 +1161,34 @@
         },
         {
           "scene": "groom",
-          "bg": "pf_amethyst_lavender",
-          "from": 0,
-          "until": 9,
+          "bg": "cs_amethyst_stand",
+          "from": 5.6,
+          "until": 8,
           "dur": 9.0,
-          "delay": 0.8,
+          "speed": 1,
+          "hold": 1.2,
+          "delay": 1.0,
           "panel": [
-            0.29,
-            0.185,
-            0.76,
-            0.51
+            0.31,
+            0.16,
+            0.69,
+            0.64
           ]
         },
         {
           "scene": "bride",
-          "bg": "pf_amethyst_oval",
-          "from": 0,
-          "until": 9,
+          "bg": "cs_amethyst_box",
+          "from": 2.6,
+          "until": 8,
           "dur": 9.0,
-          "delay": 0.8,
+          "speed": 1,
+          "hold": 1.4,
+          "delay": 1.1,
           "panel": [
-            0.3,
-            0.29,
-            0.73,
-            0.545
+            0.33,
+            0.31,
+            0.81,
+            0.61
           ]
         },
         {
