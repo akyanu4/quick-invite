@@ -488,13 +488,13 @@
         "display": "Cormorant Garamond",
         "script": "Pinyon Script",
         "body": "Montserrat",
-        "serifBody": "Montserrat"
+        "serifBody": "Cormorant Garamond"
       },
       "palette": {
-        "accent": "#6B3E1E",
+        "accent": "#7A2E3A",
         "ink": "#3D2A14",
-        "muted": "#5A4630",
-        "line": "#8A6A3A"
+        "muted": "#5E3F22",
+        "line": "#9A7430"
       },
       "art": "#7A5220",
       "motion": {
