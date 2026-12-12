@@ -87,3 +87,12 @@ When the video already has a blank canvas, sign or card (for example an easel), 
 letting the tool measure: `panel` (the blank surface, fractions of the 1080×1920 frame), `area` (where the words may go,
 clear of any flowers or ribbon over the surface), optional `area_full` (a wider space for crowded pages; by default the
 same as `area`) and `tone`. No veil is laid, and calligraphy never climbs above the surface.
+
+### Check the motion before going live
+
+The frame check looks at still moments. Before a design goes live, also watch it as video:
+
+    node tools/motion_check.mjs qs_<design id>
+
+It renders the story with the HD renderer and fails when any second blinks (pixels flipping brighter and darker on
+consecutive frames) above 0.5% of the picture. Page-change sweeps are listed apart and don't fail it.

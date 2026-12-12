@@ -199,6 +199,11 @@ function settle(u, hold) {
   const s = hold - SETTLE / 2, x = Math.min(u - s, SETTLE);
   return s + x - (x * x) / (2 * SETTLE);
 }
+/** How fast the picture clock runs at u (1 before settling, 0 once stopped). */
+function settleSpeed(u, hold) {
+  if (hold == null || u <= hold - SETTLE / 2) return 1;
+  return Math.max(0, 1 - (u - (hold - SETTLE / 2)) / SETTLE);
+}
 function videoTargets(plan, T) {
   const out = new Map();
   const scs = plan.scenes;
@@ -219,7 +224,10 @@ function videoTargets(plan, T) {
       // past the end of its part (a part shorter than the page even at half speed): it holds its last frame
       // hold: the picture eases to a stop that many seconds into the page (drifting dust settles while the words show)
       const end = Math.min(d, m.until ?? d) - 0.04, raw = from + settle(Math.max(0, u), m.hold) * rate;
-      if (m.from != null) out.set(key, { t: clamp(raw, 0, end), exact: true, waiting: u < 0, held: raw >= end, rate });
+      // while it settles the player slows with the clock, and once it has stopped it holds its frame (a player left at
+      // full speed was pulled back every 0.3 s: a jump, over and over)
+      const sp = settleSpeed(Math.max(0, u), m.hold);
+      if (m.from != null) out.set(key, { t: clamp(raw, 0, end), exact: true, waiting: u < 0, held: raw >= end || sp < 0.12, rate: rate * Math.max(sp, 0.12) });
       else if (!out.has(key)) out.set(key, { t: T % d, exact: false });
     }
   };
@@ -232,6 +240,9 @@ function videoTargets(plan, T) {
 async function syncVideos(targets, exact) {
   if (!exact) return nudgeVideos(targets);
   const jobs = [];
+  // every player stands still in the HD render: one left playing (a second copy of a part, for the next page)
+  // ran on between frames and was pulled back each frame: frames out of order, a flicker at page changes
+  for (const v of MEDIA.videos.values()) if (!v.paused) v.pause();
   for (const [key, { t }] of targets) {
     const v = MEDIA.videos.get(key); if (!v) continue;
     if (Math.abs(v.currentTime - t) < 0.0005 && v.readyState >= 2) continue;
@@ -581,3 +592,4 @@ function playReveal(cv, scene, k) {
   };
   tick();
 }
+if (typeof window !== 'undefined') (window.QI_DEBUG ||= {}).videoTargets = videoTargets; // for checks and tests
