@@ -230,6 +230,10 @@ def render_video(src, cfg, out_hd, out_small, fade=1.0):
     for th in (9.0, 12.0, 15.0, 18.0):
         m = measure(still, th); P = m["panel"]
         if (P[2] - P[0]) * (P[3] - P[1]) >= 0.15: break
+    if cfg.get("panel"):
+        # the picture has its own place for the words (a blank canvas, a sign): given by hand, never veiled
+        Pb = cfg["panel"]; ar = cfg.get("area") or [Pb[0] + 0.06 * (Pb[2] - Pb[0]), Pb[1] + 0.05 * (Pb[3] - Pb[1]), Pb[2] - 0.06 * (Pb[2] - Pb[0]), Pb[3] - 0.05 * (Pb[3] - Pb[1])]
+        m = dict(m, panel=[round(v, 4) for v in Pb], area=[round(v, 4) for v in ar], tone=cfg.get("tone", m["tone"]))
     wb = border_weight(m)
     # the words' panel stays calm: inside it, tiny bright dots (glitter, sparkle trails) are taken out frame by frame
     # (what changed since the first frame, with every speck smaller than a petal removed); petals still drift across
@@ -259,7 +263,7 @@ def render_video(src, cfg, out_hd, out_small, fade=1.0):
     # words' area, the background blurred and lightened there with fading edges, so the words read and the picture
     # still shows through
     P = m["panel"]
-    if (P[2] - P[0]) * (P[3] - P[1]) < cfg.get("veil_below", 0.15):  # the same size the measuring accepts
+    if not cfg.get("panel") and (P[2] - P[0]) * (P[3] - P[1]) < cfg.get("veil_below", 0.15):  # the same size the measuring accepts
         box = cfg.get("veil_box", [0.14, 0.27, 0.86, 0.8])
         top_in = cfg.get("veil_top_in", 0.06)  # a board leaves room at its top for a medallion above the words
         m = dict(m, panel=box, area=[round(box[0] + 0.07 * (box[2] - box[0]), 4), round(box[1] + top_in * (box[3] - box[1]), 4), round(box[2] - 0.07 * (box[2] - box[0]), 4), round(box[3] - cfg.get("veil_bottom_in", 0.06) * (box[3] - box[1]), 4)], veil=True)
@@ -458,6 +462,7 @@ def easel_layer(box, cfg):
 def scene_entry(d, m, sid, dur, i, src_scene, seconds=None):
     pal = d["palette"]; area = list(m["area"])
     P = m["panel"]; full = [round(P[0] + 0.03 * (P[2] - P[0]), 4), round(P[1] + 0.02 * (P[3] - P[1]), 4), round(P[2] - 0.03 * (P[2] - P[0]), 4), round(P[3] - 0.02 * (P[3] - P[1]), 4)]
+    if d.get("panel"): full = d.get("area_full") or list(m["area"])  # a hand-set canvas: crowded pages get no wider space (flowers sit round it)
     start = round(((i * 3.0) % max(0.01, (seconds or SECONDS) - dur - 0.1)), 3)
     pics = []
     for pic in src_scene.get("pictures", []):
@@ -474,7 +479,7 @@ def scene_entry(d, m, sid, dur, i, src_scene, seconds=None):
     if d.get("pause_at"):
         bg["hold"] = d["pause_at"]; dur = round(dur + d.get("page_extra", 0), 3)
     return {"id": sid if sid != "events" else "event", "dur": dur, "bg": bg,
-            **({"areaTop": round(P[1] + 0.06 * (P[3] - P[1]), 4)} if d.get("veil_style") in ("board", "easel") else {}),
+            **({"areaTop": round(P[1] + 0.06 * (P[3] - P[1]), 4)} if d.get("veil_style") in ("board", "easel") or d.get("panel") else {}),
             "area": area, "areaFull": full, "tone": m["tone"], "delay": d.get("text_delay", 0.6), "reveal": "rise", "palette": pal, "flow": src_scene["flow"], "pictures": pics, "cut": False}
 
 

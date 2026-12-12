@@ -610,8 +610,8 @@
     {
       "id": "fl_rose_canopy",
       "video": "fl_rose_canopy.mp4",
-      "name": "Fairy-Light Rose Canopy",
-      "description": "Sheer blue drapes with fairy lights and a garland of pink and white roses; a walnut easel in front holds the invitation in a gilded frame dressed with roses.",
+      "name": "Gilded Easel Rose Canopy",
+      "description": "A carved walnut and gold easel holds the invitation in a baroque gilded frame dressed with roses and a blue silk ribbon, before blue drapes, fairy lights and a palace arch.",
       "look": "modern",
       "occasions": [
         "engagement",
@@ -671,28 +671,19 @@
           "petal_wipe"
         ]
       },
-      "veil_style": "easel",
-      "veil_box": [
-        0.17,
-        0.27,
-        0.83,
-        0.71
+      "panel": [
+        0.267,
+        0.231,
+        0.765,
+        0.623
       ],
-      "veil_top_in": 0.15,
-      "easel_frame": 0.04,
-      "wood_bgr": [
-        32,
-        58,
-        98
+      "area": [
+        0.33,
+        0.255,
+        0.735,
+        0.575
       ],
-      "easel_roses": [
-        0.0,
-        0.0,
-        0.46,
-        0.14
-      ],
-      "easel_roses_scale": 0.78,
-      "veil_bottom_in": 0.12
+      "tone": "light"
     }
   ]
 }

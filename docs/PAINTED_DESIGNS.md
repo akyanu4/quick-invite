@@ -80,3 +80,10 @@ The frame check (`inspectAndFix`, in `src/js/13b-render.js`) looks at every page
 have, and before it leaves: contrast, busy picture under words and calligraphy, names too small, text that does not
 fit. It moves calligraphy and the words' block clear of borders, adds a soft panel only as a last resort, and stops an
 HD order only for words that cannot be read.
+
+### A picture with its own place for the words
+
+When the video already has a blank canvas, sign or card (for example an easel), give its position by hand instead of
+letting the tool measure: `panel` (the blank surface, fractions of the 1080×1920 frame), `area` (where the words may go,
+clear of any flowers or ribbon over the surface), optional `area_full` (a wider space for crowded pages; by default the
+same as `area`) and `tone`. No veil is laid, and calligraphy never climbs above the surface.
