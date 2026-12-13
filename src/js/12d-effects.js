@@ -181,7 +181,57 @@ function drawSparkles(c, el, t, color) {
 // ───────────── object animations (layers drawn with the background, under the words) ─────────────
 // env: { W, H, u (seconds on this page), p (page colours), amount (0.6 light · 1 medium · 1.5 rich), seed }
 const AMOUNTS = { light: 0.6, medium: 1, rich: 1.5 };
+const hash1 = (n) => { const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
 const OBJ_FX = {
+  // a ribbon of gold glitter orbiting the card: a glowing head sheds sparkles that stay where they fell, twinkle and
+  // fade (each one is fixed by the moment it was shed, so the trail stays put while the head moves on)
+  glitter_swirl: { name: 'Glitter swirl', draw(c, e) {
+    const cx = e.W * 0.5, cy = e.H * 0.53, rx = e.W * 0.56, ry = e.H * 0.27, tilt = -0.2, ct = Math.cos(tilt), st = Math.sin(tilt);
+    const w = (Math.PI * 2) / 6.5, life = 3.8, rate = Math.round(560 * e.amount), now = Math.floor(e.u * rate), sc = e.W / 1080;
+    const at = (th, rad) => { const x = Math.cos(th) * rx * rad, y = Math.sin(th) * ry * rad; return [cx + x * ct - y * st, cy + x * st + y * ct]; };
+    const fadeIn = Math.min(1, e.u / 1.2), gold = e.light ? ['#B9852A', '#D4A23E', '#8E6420'] : ['#FFE7A3', '#F2C55C', '#FFF6D8'];
+    c.save(); if (!e.light) c.globalCompositeOperation = 'lighter';
+    for (let j = 0; j < rate * life; j++) {
+      const id = now - j, te = id / rate, age = e.u - te; if (te < 0) break;
+      const h1 = hash1(id + e.seed * 7.3), h2 = hash1(id * 1.7 + 3.1), h3 = hash1(id * 2.3 + 9.4);
+      const [x, y] = at(te * w + (h2 - 0.5) * 0.05, 1 + (h1 - 0.5) * (0.11 + age * 0.07));
+      const k = Math.pow(1 - age / life, 0.85) * (0.55 + 0.45 * Math.sin(e.u * (6 + h2 * 6) + h3 * 20)) * fadeIn;
+      if (k <= 0.02) continue;
+      const r = (1.1 + h2 * h2 * 3.4) * sc * (1.5 - 0.6 * age / life);
+      c.globalAlpha = k * (e.light ? 0.85 : 1); c.fillStyle = gold[id % 3];
+      c.beginPath(); c.arc(x + (h3 - 0.5) * 14 * sc, y + age * age * 16 * sc, Math.max(0.7, r), 0, Math.PI * 2); c.fill();
+      if (h1 > 0.975 && age < life * 0.7) O.sparkle(c, x, y, r * 5, gold[2]);
+    }
+    // the head: a soft glow where the ribbon is drawn from
+    const [hx, hy] = at(e.u * w, 1), hr = e.W * 0.08, g = c.createRadialGradient(hx, hy, 0, hx, hy, hr);
+    g.addColorStop(0, e.light ? 'rgba(200,150,60,0.45)' : 'rgba(255,240,190,0.75)'); g.addColorStop(1, 'rgba(255,220,140,0)');
+    c.globalAlpha = fadeIn; c.fillStyle = g; c.beginPath(); c.arc(hx, hy, hr, 0, Math.PI * 2); c.fill();
+    c.restore();
+  } },
+  // a few large, soft rose petals close to the camera, kept to the sides so they never cross the names
+  close_petals: { name: 'Close rose petals', draw(c, e) {
+    const R = rng(e.seed + 41), n = Math.max(3, Math.round(6 * e.amount));
+    for (let i = 0; i < n; i++) {
+      const side = i % 2 ? 1 : 0, fx = side ? 0.84 + R() * 0.2 : -0.04 + R() * 0.2, sp = 60 + R() * 70, ph = R(), near = R();
+      const sz = e.W * (0.05 + near * 0.055), blur = Math.round(sz * (near > 0.65 ? 0.05 : 0));
+      const y = ((ph * (e.H + 600) + e.u * sp * (0.8 + near * 0.6)) % (e.H + 600)) - 300, x = e.W * fx + Math.sin(e.u * 0.6 + ph * 9) * e.W * 0.035;
+      c.save(); c.translate(x, y); c.rotate(e.u * (0.4 + R() * 0.5) + ph * 6);
+      c.scale(1, 0.55 + 0.4 * Math.abs(Math.sin(e.u * 0.9 + ph * 5))); if (blur) c.filter = `blur(${blur}px)`;
+      // a rose petal: a broad top with a soft notch, a pointed base, a crimson body with a lighter curled lip
+      c.scale(0.78, 1);
+      const g = c.createLinearGradient(0, -sz, 0, sz); g.addColorStop(0, '#E8506A'); g.addColorStop(0.45, '#C4153C'); g.addColorStop(1, '#7E0624');
+      c.fillStyle = g; c.globalAlpha *= 0.96;
+      c.beginPath(); c.moveTo(0, sz);
+      c.bezierCurveTo(sz * 0.95, sz * 0.35, sz * 1.05, -sz * 0.7, sz * 0.35, -sz * 0.95);
+      c.quadraticCurveTo(sz * 0.12, -sz * 1.0, 0, -sz * 0.84);
+      c.quadraticCurveTo(-sz * 0.12, -sz * 1.0, -sz * 0.35, -sz * 0.95);
+      c.bezierCurveTo(-sz * 1.05, -sz * 0.7, -sz * 0.95, sz * 0.35, 0, sz); c.fill();
+      const hl = c.createRadialGradient(-sz * 0.35, -sz * 0.45, 0, -sz * 0.35, -sz * 0.45, sz * 0.75);
+      hl.addColorStop(0, 'rgba(255,190,200,0.55)'); hl.addColorStop(1, 'rgba(255,190,200,0)'); c.fillStyle = hl; c.fill();
+      c.globalAlpha *= 0.5; c.strokeStyle = '#FF9AAC'; c.lineWidth = sz * 0.05; c.beginPath(); c.moveTo(-sz * 0.7, -sz * 0.6); c.quadraticCurveTo(0, -sz * 1.02, sz * 0.7, -sz * 0.6); c.stroke();
+      c.restore();
+    }
+  } },
   rose_petals: { name: 'Rose petals', draw(c, e) {
     const R = rng(e.seed), n = Math.round(16 * e.amount);
     for (let i = 0; i < n; i++) {
