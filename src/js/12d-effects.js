@@ -181,6 +181,21 @@ function drawSparkles(c, el, t, color) {
 // ───────────── object animations (layers drawn with the background, under the words) ─────────────
 // env: { W, H, u (seconds on this page), p (page colours), amount (0.6 light · 1 medium · 1.5 rich), seed }
 const AMOUNTS = { light: 0.6, medium: 1, rich: 1.5 };
+/** A reusable quarter-size canvas for glows. */
+const glowCanvas = (W, H) => { const G = (glowCanvas.c ||= document.createElement('canvas')); const w = Math.ceil(W / 4), h = Math.ceil(H / 4); if (G.width !== w || G.height !== h) { G.width = w; G.height = h; } return G; };
+/** Pictures an effect draws (loaded once; null until all are ready, so a frame never shows half of them). */
+const FX_IMG = new Map();
+function fxImages(srcs) {
+  const out = srcs.map((src) => { let im = FX_IMG.get(src); if (!im) { im = new Image(); im.decoding = 'async'; im.src = src; FX_IMG.set(src, im); } return im; });
+  return out.every((im) => im.complete && im.naturalWidth) ? out : null;
+}
+/** A reusable square scratch canvas. */
+/** Waits until the pictures of a page's effects are loaded (before an HD frame is drawn). */
+function fxImagesReady(scene) {
+  const srcs = (scene.objects || []).flatMap((o) => OBJ_FX[o.id]?.images || []); if (!srcs.length) return Promise.resolve();
+  fxImages(srcs); return Promise.all(srcs.map((src) => { const im = FX_IMG.get(src); return im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; }); }));
+}
+const fxScratch = (n) => { const T = (fxScratch.c ||= document.createElement('canvas')); if (T.width !== n) { T.width = n; T.height = n; } return T; };
 const hash1 = (n) => { const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
 const OBJ_FX = {
   // a ribbon of gold glitter orbiting the card: a glowing head sheds sparkles that stay where they fell, twinkle and
@@ -207,6 +222,73 @@ const OBJ_FX = {
     g.addColorStop(0, e.light ? 'rgba(200,150,60,0.55)' : 'rgba(255,244,205,0.95)'); g.addColorStop(1, 'rgba(255,220,140,0)');
     c.globalAlpha = fadeIn; c.fillStyle = g; c.beginPath(); c.arc(hx, hy, hr, 0, Math.PI * 2); c.fill();
     c.restore();
+  } },
+  // a wave of gold glitter sweeping across the card: the head zig-zags from side to side on its way down, shedding a
+  // broad ribbon of sparkles that stay where they fell, glitter and settle; a pass at the start of the page, and
+  // another every 14 s on long pages
+  glitter_wave: { name: 'Glitter wave', draw(c, e) {
+    const sc = e.W / 1080, pass = 3.4, every = 14, life = 3.4, rate = Math.round(1500 * e.amount);
+    const path = (q) => [e.W * (0.5 + 0.44 * Math.sin(q * Math.PI * 2 * 1.6 - 1.2)), e.H * (0.14 + 0.7 * q)];
+    const gold = e.light ? ['#E3AE45', '#FFF8E2', '#C9922E', '#FFFFFF', '#F6D27A'] : ['#FFE7A3', '#F2C55C', '#FFF6D8', '#FFFFFF', '#FFD580'];
+    const t0 = Math.max(0, Math.floor((e.u - 0.3) / every)) * every + 0.3; // the start of the latest pass
+    const pts = [], heads = [];
+    for (const start of [t0 - every, t0]) {
+      if (start < 0 || e.u < start) continue;
+      const now = Math.min(e.u, start + pass), n = Math.floor((now - start) * rate);
+      for (let j = 0; j <= n; j++) {
+        const id = Math.round(start * 1000) + j, te = start + j / rate, age = e.u - te; if (age > life) continue;
+        const h1 = hash1(id + e.seed * 3.1), h2 = hash1(id * 1.9 + 5.3), h3 = hash1(id * 2.7 + 1.7), h4 = hash1(id * 0.7 + 8.1);
+        const q = (te - start) / pass, [px, py] = path(q), [qx, qy] = path(Math.min(1, q + 0.002));
+        const dx = qx - px, dy = qy - py, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+        // a broad ribbon of a few strands, widening as it settles
+        const strand = (Math.floor(h4 * 3) - 1) * e.H * 0.03, off = strand + (h1 - 0.5) * e.H * (0.035 + age * 0.012);
+        const x = px + nx * off + (h3 - 0.5) * 18 * sc, y = py + ny * off + age * age * 10 * sc;
+        const k = Math.pow(1 - age / life, 0.9) * (0.55 + 0.45 * Math.sin(e.u * (7 + h2 * 7) + h3 * 30));
+        if (k > 0.03) pts.push([x, y, k, (1.4 + h2 * h2 * 4.8) * sc * (1.5 - 0.6 * age / life), id, h1 > 0.955 && age < life * 0.75]);
+      }
+      if (e.u < start + pass) heads.push(path((e.u - start) / pass));
+    }
+    if (!pts.length) return;
+    // the glow: every sparkle, blurred together at quarter size and brightened onto the picture
+    const G = glowCanvas(e.W, e.H), g = G.getContext('2d'); g.clearRect(0, 0, G.width, G.height); g.fillStyle = e.light ? '#FFE9A6' : '#FFE9A8';
+    for (const [x, y, k, r] of pts) { g.globalAlpha = k * 0.32; g.beginPath(); g.arc(x / 4, y / 4, Math.max(0.8, r * 0.9), 0, Math.PI * 2); g.fill(); }
+    c.save(); c.globalCompositeOperation = 'screen'; c.filter = `blur(${Math.round(7 * sc)}px)`; c.globalAlpha = e.light ? 0.7 : 0.7; c.drawImage(G, 0, 0, e.W, e.H); c.filter = 'none';
+    // the sparkles themselves, crisp
+    c.globalCompositeOperation = e.light ? 'source-over' : 'lighter';
+    for (const [x, y, k, r, id, star] of pts) {
+      c.globalAlpha = k; c.fillStyle = gold[id % 5]; c.beginPath(); c.arc(x, y, Math.max(0.7, r * 0.85), 0, Math.PI * 2); c.fill();
+      if (star) O.sparkle(c, x, y, r * (e.light ? 6 : 4.5), '#FFFFFF');
+    }
+    for (const [hx, hy] of heads) {
+      const hr = e.W * 0.11, hg = c.createRadialGradient(hx, hy, 0, hx, hy, hr);
+      hg.addColorStop(0, 'rgba(255,246,210,0.95)'); hg.addColorStop(0.4, 'rgba(255,224,140,0.45)'); hg.addColorStop(1, 'rgba(255,220,140,0)');
+      c.globalCompositeOperation = 'screen'; c.globalAlpha = 1; c.fillStyle = hg; c.beginPath(); c.arc(hx, hy, hr, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+  } },
+  // real blush roses (photographs cut from our own designs) at two corners: each grows and turns into place while its
+  // petals are revealed from the heart outward, as if opening; then they breathe gently
+  roses_opening: { name: 'Roses opening', images: ['media/qi/fx/rose_blush_a.png', 'media/qi/fx/rose_blush_b.png'], draw(c, e) {
+    const imgs = fxImages(OBJ_FX.roses_opening.images); if (!imgs) return;
+    const sc = e.W / 1080, open = (d) => clamp((e.u - 0.2 - d) / 2.6, 0, 1);
+    const roses = [[0.08, 0.06, 0.17, 0, 0], [0.27, 0.02, 0.11, 0.35, 1], [-0.02, 0.2, 0.1, 0.6, 1], [0.92, 0.94, 0.17, 0.2, 1], [0.73, 0.98, 0.11, 0.5, 0], [1.02, 0.8, 0.1, 0.75, 0]];
+    const leaf = (x, y, L, a) => {
+      c.save(); c.translate(x, y); c.rotate(a); const g = c.createLinearGradient(0, -L * 0.3, 0, L * 0.3); g.addColorStop(0, '#8FB27A'); g.addColorStop(1, '#4E7A45');
+      c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(L * 0.5, -L * 0.3, L, 0); c.quadraticCurveTo(L * 0.5, L * 0.3, 0, 0); c.fill();
+      c.strokeStyle = 'rgba(40,70,35,0.45)'; c.lineWidth = 1.2 * sc; c.beginPath(); c.moveTo(0, 0); c.lineTo(L * 0.92, 0); c.stroke(); c.restore();
+    };
+    const T = fxScratch(512);
+    for (const [fx, fy, fr, d, which] of roses) {
+      const k = open(d); if (k <= 0) continue;
+      const grow = 1 - Math.pow(1 - k, 3), x = e.W * fx, y = e.H * fy, R = e.W * fr * (0.35 + 0.65 * grow) * (1 + 0.012 * Math.sin(e.u * 1.2 + d * 9));
+      c.save(); c.globalAlpha *= Math.min(1, k * 3);
+      // the rose, its petals revealed from the heart outward (a soft-edged disc that widens as it opens)
+      const im = imgs[which], t = T.getContext('2d'); t.clearRect(0, 0, 512, 512); t.globalCompositeOperation = 'source-over'; t.drawImage(im, 0, 0, 512, 512);
+      const rr = 256 * (0.35 + 1.2 * grow), m = t.createRadialGradient(256, 256, rr * 0.72, 256, 256, rr);
+      m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)'); t.globalCompositeOperation = 'destination-in'; t.fillStyle = m; t.fillRect(0, 0, 512, 512);
+      c.translate(x, y); c.rotate((1 - grow) * -0.6 + d); c.shadowColor = 'rgba(40,10,20,0.4)'; c.shadowBlur = 14 * sc; c.shadowOffsetY = 5 * sc;
+      c.drawImage(T, -R, -R, R * 2, R * 2); c.restore();
+    }
   } },
   // a few large, soft rose petals close to the camera, kept to the sides so they never cross the names
   close_petals: { name: 'Close rose petals', draw(c, e) {

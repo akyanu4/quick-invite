@@ -29,6 +29,7 @@ async function idbGet(key) { const db = await idb(); return new Promise((res, re
 
 /** Makes every media item of a scene usable: loads uploads from IndexedDB, starts videos, captures frames. */
 async function prepareMedia(scene) {
+  if (typeof fxImagesReady === 'function') await fxImagesReady(scene); // pictures an effect draws (roses opening)
   const jobs = [];
   for (const m of Object.values(scene.media || {})) {
     if (m.src.startsWith('idb:') && !MEDIA.urls.has(m.src)) {

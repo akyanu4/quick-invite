@@ -30,7 +30,7 @@ const LOOK_FX = {
   pic: { modern: ['blur', 'unveil'], classic: ['bloom', 'glow_in'], traditional: ['ink'] },
   object: {
     modern: ['bokeh', 'light_rays', 'geometric'],
-    classic: ['rose_petals', 'close_petals', 'flower_bloom', 'floral_border', 'floral_corners', 'doves', 'butterflies', 'candles', 'ribbons', 'clouds'],
+    classic: ['rose_petals', 'close_petals', 'glitter_wave', 'roses_opening', 'flower_bloom', 'floral_border', 'floral_corners', 'doves', 'butterflies', 'candles', 'ribbons', 'clouds'],
     traditional: ['jasmine', 'crescent_moon', 'lanterns', 'mughal_arch', 'jharokha', 'curtains', 'marigold', 'diyas', 'mandala', 'chandeliers', 'fountain', 'gold_particles', 'glitter_swirl'],
   },
   style: { modern: ['modern_luxury', 'contemporary', 'cinematic', 'floral_blur'], classic: ['minimal_floral', 'ivory_champagne'], traditional: ['royal_nizami', 'nikah', 'mughal', 'emerald_gold'] },
