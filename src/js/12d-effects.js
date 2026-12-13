@@ -187,24 +187,24 @@ const OBJ_FX = {
   // fade (each one is fixed by the moment it was shed, so the trail stays put while the head moves on)
   glitter_swirl: { name: 'Glitter swirl', draw(c, e) {
     const cx = e.W * 0.5, cy = e.H * 0.53, rx = e.W * 0.56, ry = e.H * 0.27, tilt = -0.2, ct = Math.cos(tilt), st = Math.sin(tilt);
-    const w = (Math.PI * 2) / 6.5, life = 3.8, rate = Math.round(560 * e.amount), now = Math.floor(e.u * rate), sc = e.W / 1080;
+    const w = (Math.PI * 2) / 6.5, life = 4.2, rate = Math.round(1100 * e.amount), now = Math.floor(e.u * rate), sc = e.W / 1080;
     const at = (th, rad) => { const x = Math.cos(th) * rx * rad, y = Math.sin(th) * ry * rad; return [cx + x * ct - y * st, cy + x * st + y * ct]; };
     const fadeIn = Math.min(1, e.u / 1.2), gold = e.light ? ['#B9852A', '#D4A23E', '#8E6420'] : ['#FFE7A3', '#F2C55C', '#FFF6D8'];
     c.save(); if (!e.light) c.globalCompositeOperation = 'lighter';
     for (let j = 0; j < rate * life; j++) {
       const id = now - j, te = id / rate, age = e.u - te; if (te < 0) break;
       const h1 = hash1(id + e.seed * 7.3), h2 = hash1(id * 1.7 + 3.1), h3 = hash1(id * 2.3 + 9.4);
-      const [x, y] = at(te * w + (h2 - 0.5) * 0.05, 1 + (h1 - 0.5) * (0.11 + age * 0.07));
+      const [x, y] = at(te * w + (h2 - 0.5) * 0.05, 1 + (h1 - 0.5) * (0.15 + age * 0.08));
       const k = Math.pow(1 - age / life, 0.85) * (0.55 + 0.45 * Math.sin(e.u * (6 + h2 * 6) + h3 * 20)) * fadeIn;
       if (k <= 0.02) continue;
-      const r = (1.1 + h2 * h2 * 3.4) * sc * (1.5 - 0.6 * age / life);
+      const r = (1.3 + h2 * h2 * 4.2) * sc * (1.6 - 0.7 * age / life);
       c.globalAlpha = k * (e.light ? 0.85 : 1); c.fillStyle = gold[id % 3];
       c.beginPath(); c.arc(x + (h3 - 0.5) * 14 * sc, y + age * age * 16 * sc, Math.max(0.7, r), 0, Math.PI * 2); c.fill();
-      if (h1 > 0.975 && age < life * 0.7) O.sparkle(c, x, y, r * 5, gold[2]);
+      if (h1 > 0.955 && age < life * 0.75) O.sparkle(c, x, y, r * 5.5, gold[2]);
     }
     // the head: a soft glow where the ribbon is drawn from
     const [hx, hy] = at(e.u * w, 1), hr = e.W * 0.08, g = c.createRadialGradient(hx, hy, 0, hx, hy, hr);
-    g.addColorStop(0, e.light ? 'rgba(200,150,60,0.45)' : 'rgba(255,240,190,0.75)'); g.addColorStop(1, 'rgba(255,220,140,0)');
+    g.addColorStop(0, e.light ? 'rgba(200,150,60,0.55)' : 'rgba(255,244,205,0.95)'); g.addColorStop(1, 'rgba(255,220,140,0)');
     c.globalAlpha = fadeIn; c.fillStyle = g; c.beginPath(); c.arc(hx, hy, hr, 0, Math.PI * 2); c.fill();
     c.restore();
   } },

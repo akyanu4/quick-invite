@@ -569,7 +569,21 @@ function tabDecor(body) {
 }
 
 /** Motion: the text-effects library and the object animations, with a live preview of the page. */
+/** Put an animation on a page (from a tap or a drop on the picture). */
+function addAnimation(s, id) {
+  s.objects = s.objects || [];
+  if (s.objects.some((x) => x.id === id)) { toast(`${OBJ_FX[id].name} is already on this page`); return; }
+  if (s.objects.length >= 3) { toast('Up to 3 animations on a page. Remove one first.'); return; }
+  s.objects.push({ id, amount: 'medium' }); s.motionAuto = false; refresh(); if (S.tab === 'motion') renderTab(); toast(`${OBJ_FX[id].name} added`);
+}
+function stageDrop() {
+  const st = $('#stage'); if (!st || st.dataset.drop) return; st.dataset.drop = '1';
+  st.addEventListener('dragover', (ev) => { if ([...ev.dataTransfer.types].includes('text/qi-anim')) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; st.classList.add('drop-over'); } });
+  st.addEventListener('dragleave', () => st.classList.remove('drop-over'));
+  st.addEventListener('drop', (ev) => { const id = ev.dataTransfer.getData('text/qi-anim'); st.classList.remove('drop-ready', 'drop-over'); if (id && OBJ_FX[id] && S.scene) { ev.preventDefault(); addAnimation(S.scene, id); } });
+}
 function tabMotion(body) {
+  stageDrop();
   const s = S.scene, el = selEl(), line = el && el.type === 'text' ? el : null;
   const pv = h(`<div class="fx-preview"><canvas></canvas><button class="btn">${icon('video', 16)}Play this page</button></div>`);
   body.appendChild(pv);
@@ -653,18 +667,15 @@ function tabMotion(body) {
 
   // object animations
   body.appendChild(h(`<h3>Animations on the page</h3>`));
-  body.appendChild(h(`<p class="note">Up to 3. They move behind your words; curtains open before the text appears.</p>`));
+  body.appendChild(h(`<p class="note">Up to 3. Tap one, or drag it onto the picture. They move behind your words; curtains open before the text appears.</p>`));
   s.objects = s.objects || [];
   const og = h(`<div class="fx-grid"></div>`);
   for (const [id, o] of Object.entries(OBJ_FX)) {
     const on = s.objects.find((x) => x.id === id);
-    const b = h(`<button class="${on ? 'on' : ''}">${esc(o.name)}</button>`);
-    b.onclick = () => {
-      if (on) s.objects = s.objects.filter((x) => x.id !== id);
-      else if (s.objects.length >= 3) { toast('Up to 3 animations on a page. Remove one first.'); return; }
-      else s.objects.push({ id, amount: 'medium' });
-      s.motionAuto = false; refresh(); renderTab();
-    };
+    const b = h(`<button class="${on ? 'on' : ''}" draggable="true" title="Tap, or drag onto the picture">${esc(o.name)}</button>`);
+    b.onclick = () => { if (on) { s.objects = s.objects.filter((x) => x.id !== id); s.motionAuto = false; refresh(); renderTab(); } else addAnimation(s, id); };
+    b.addEventListener('dragstart', (ev) => { ev.dataTransfer.setData('text/qi-anim', id); ev.dataTransfer.effectAllowed = 'copy'; $('#stage')?.classList.add('drop-ready'); });
+    b.addEventListener('dragend', () => $('#stage')?.classList.remove('drop-ready', 'drop-over'));
     og.appendChild(b);
   }
   body.appendChild(og);
@@ -672,6 +683,15 @@ function tabMotion(body) {
     const row = h(`<div class="field"><span>${esc(OBJ_FX[o.id]?.name || o.id)}</span><div class="seg">${['light', 'medium', 'rich'].map((a) => `<button data-a="${a}" class="${(o.amount || 'medium') === a ? 'on' : ''}">${a[0].toUpperCase() + a.slice(1)}</button>`).join('')}</div></div>`);
     $$('button', row).forEach((b) => (b.onclick = () => { o.amount = b.dataset.a; refresh(); renderTab(); }));
     body.appendChild(row);
+  }
+  // the same animations on every page (a story's pages each keep their own list otherwise)
+  if (s.objects.length && S.pages.length > 1) {
+    const all = h(`<button class="btn ghost block">Use these animations on every page</button>`);
+    all.onclick = () => {
+      for (const pg of S.pages) if (pg !== s) { pg.objects = s.objects.map((o) => ({ ...o })); pg.motionAuto = false; }
+      S.dirty = true; refresh(); renderTab(); toast(`Added to all ${S.pages.length} pages`);
+    };
+    body.appendChild(all);
   }
 }
 

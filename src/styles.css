@@ -813,3 +813,7 @@ body.editing .site-foot { display: none }
 .cine-card small .code, .cine-flavors .code, .look-code .code { font-variant-numeric: tabular-nums; letter-spacing: .02em; font-weight: 600; }
 .cine-flavors .code { opacity: .7; margin-left: 4px; font-size: 11px; }
 .look-code { margin: 4px 0 8px; font-size: 13px; }
+
+/* dragging an animation from the Motion tab onto the picture */
+.stage.drop-ready { outline: 2px dashed rgba(212, 175, 95, 0.55); outline-offset: -6px; }
+.stage.drop-over { outline: 2px solid var(--gold, #d4af5f); outline-offset: -6px; box-shadow: inset 0 0 0 9999px rgba(212, 175, 95, 0.06); }
