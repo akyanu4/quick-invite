@@ -37,7 +37,7 @@ const PAIRINGS = {
   soft: { label: 'Soft', display: 'Lora', script: 'Alex Brush', body: 'Lato' },
 };
 
-const FONTS_CSS = 'https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Amiri&family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400&family=EB+Garamond:wght@400;500;600&family=Great+Vibes&family=Lato:wght@300;400&family=Libre+Baskerville&family=Lora:wght@400;500;600&family=Montserrat:wght@300;400;500&family=Noto+Naskh+Arabic&family=Noto+Nastaliq+Urdu&family=Open+Sans&family=Pinyon+Script&family=Playfair+Display:wght@400;500;600&family=Poppins:wght@300;400&family=Bodoni+Moda:wght@400;500&family=Italiana&family=Gulzar&family=Scheherazade+New:wght@400;500&family=Aref+Ruqaa&family=Reem+Kufi:wght@400;500&display=swap';
+const FONTS_CSS = 'https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Amiri&family=Cinzel:wght@400;500;600&family=EB+Garamond:wght@400;500;600&family=Great+Vibes&family=Lato:wght@300;400&family=Libre+Baskerville&family=Lora:wght@400;500;600&family=Montserrat:wght@300;400;500&family=Noto+Naskh+Arabic&family=Noto+Nastaliq+Urdu&family=Open+Sans&family=Pinyon+Script&family=Poppins:wght@300;400&family=Bodoni+Moda:wght@400;500&family=Italiana&family=Gulzar&family=Scheherazade+New:wght@400;500&family=Aref+Ruqaa&family=Reem+Kufi:wght@400;500&display=swap';
 
 const fontState = { ready: false, failed: new Set() };
 

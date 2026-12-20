@@ -1,3 +1,8 @@
+/* Cormorant Garamond and Playfair Display come from our own copies, not Google Fonts: their numbers are baked to
+   full height (lining figures), so "14 DECEMBER 2026" stands as tall as the capitals instead of the small old-style
+   digits that dip below the line; the HD worker draws from the same files (media/fonts/*-lnum.ttf). */
+@font-face { font-family: "Cormorant Garamond"; src: url("media/fonts/CormorantGaramond-VF-lnum.woff2") format("woff2"); font-weight: 300 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Playfair Display"; src: url("media/fonts/Playfair-VF-lnum.woff2") format("woff2"); font-weight: 400 900; font-style: normal; font-display: swap; }
 /*
 VOICE: graceful, calm, a stationer's counter rather than a tech app
 IDEA: the app behaves like a wedding-card studio's sample book: ivory pages, real cards laid on them

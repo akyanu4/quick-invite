@@ -162,6 +162,41 @@ async function inspectAndFix(build) {
     }
     plan = build(); seen = await inspectPlan(plan);
   }
+  // lines whose ends run onto decoration at the sides (garlands, leaves, an arch narrowing): drawn narrower so they
+  // stay in the calm space, as Quick Invitations does: a one-line heading or name gets letters a tenth smaller (at
+  // most a fifth), a paragraph is wrapped a tenth tighter at its own size. A page that would then no longer fit goes
+  // back as it was (the panel step below helps it instead).
+  const undoNarrow = (e) => { if ('_scale0' in e) { if (e._scale0 == null) delete e.scale; else e.scale = e._scale0; } delete e._scale0; delete e.narrowW; delete e.narrowSteps; };
+  for (let round = 0; round < 2; round++) {
+    const ends = seen.filter((r) => r.ends && r.elRef && !isArt(r.elRef) && !r.elRef.noNarrow && (r.elRef.narrowSteps || 0) < 2);
+    if (!ends.length) break;
+    for (const r of ends) {
+      const e = r.elRef; if (!('_scale0' in e)) e._scale0 = e.scale ?? null;
+      if (r.rows > 1) { e.narrowW = Math.round(r.inkW * 0.9); e._rows0 = e._rows0 || r.rows; } else e.scale = +(((e.scale || 1) * 0.9)).toFixed(3);
+      e.narrowSteps = (e.narrowSteps || 0) + 1;
+      if (r.pageRef && !fixed.includes(r.pageRef)) fixed.push(r.pageRef);
+    }
+    plan = build();
+    // a paragraph tightened onto more lines (a lonely last word, a taller block reaching the decoration below) is
+    // worse, not better: it keeps its width (Quick Invitations: a line with too little room keeps its size)
+    let more = false;
+    for (const sc of plan.scenes) for (const el of sc.sub.elements || []) {
+      const e = sc.page?.elements?.find((x) => x.id === el.id);
+      if (e?.narrowW && el._L && el._L.lines.length > (e._rows0 || 1)) { undoNarrow(e); e.noNarrow = true; delete e._rows0; more = true; }
+    }
+    if (more) plan = build();
+    seen = await inspectPlan(plan);
+    const spilled = plan.scenes.filter((sc) => sc.sub._fit?.overflow && sc.page?.elements?.some((e) => e.narrowSteps));
+    if (spilled.length) { for (const sc of spilled) for (const e of sc.page.elements) if (e.narrowSteps) undoNarrow(e); plan = build(); seen = await inspectPlan(plan); break; }
+  }
+  // words that can hardly be seen: first their own colour, made deeper or lighter in its family (asked for by a higher
+  // contrast target the colour picker then meets), and only if that is not enough, a panel
+  for (let round = 0; round < 2; round++) {
+    const faint = seen.filter((r) => r.level === 'critical' && r.elRef && !isArt(r.elRef) && /hardly be seen/.test(r.msg || '') && (r.elRef.color || 'auto') === 'auto' && (r.elRef.minContrast || 0) < 7);
+    if (!faint.length) break;
+    for (const r of faint) { r.elRef.minContrast = Math.min(7, (r.elRef.minContrast || 4.5) + 1.5); if (r.pageRef && !fixed.includes(r.pageRef)) fixed.push(r.pageRef); }
+    plan = build(); seen = await inspectPlan(plan);
+  }
   for (let round = 0; round < 2; round++) { // a soft panel, then a firmer one
     const now = [];
     for (const r of seen) if (r.level === 'critical' && r.pageRef && !(r.elRef && isArt(r.elRef)) && (r.pageRef.panel || 0) < 2 && !now.includes(r.pageRef)) { r.pageRef.panel = (r.pageRef.panel || 0) + 1; now.push(r.pageRef); if (!fixed.includes(r.pageRef)) fixed.push(r.pageRef); }
@@ -250,6 +285,18 @@ async function inspectPlan(plan) {
         else if (st.busy > INSPECT.maxBusy) { r.level = 'critical'; r.msg = `${what} sits on a very busy part of the picture.`; }
         else if (st.vis < INSPECT.warnVis) { r.level = 'warn'; r.msg = `${what} is faint against the picture.`; }
         else if (st.busy > INSPECT.warnBusy) { r.level = 'warn'; r.msg = `${what} sits on a busy part of the picture.`; }
+        // the ends of a line are where flowers and borders creep in: each end (its outer eighth, plus a little air
+        // beyond it) is measured on its own, as Quick Invitations does; a busy end with a calm middle is fixed by
+        // narrowing that line (see inspectAndFix), not by a panel
+        if (!art && el._ink.w > 120) {
+          const i = el._ink, ew = Math.max(40, i.w * 0.12), air = 24;
+          const L = regionStats(full, bare, W, { x: i.x - air, y: i.y, w: ew + air, h: i.h }), R = regionStats(full, bare, W, { x: i.x + i.w - ew, y: i.y, w: ew + air, h: i.h });
+          const endBusy = Math.max(L?.busy || 0, R?.busy || 0);
+          if (endBusy > INSPECT.maxBusy && st.busy <= INSPECT.maxBusy) {
+            r.ends = true; r.endBusy = +endBusy.toFixed(1); r.rows = el._L?.lines?.length || 1; r.inkW = Math.round(i.w);
+            if (r.level === 'ok') { r.level = 'warn'; r.msg = `${what}: its ends run onto the decoration.`; }
+          }
+        }
         if (r.msg && tt < sc.lastIn) r.msg = r.msg.replace(/\.$/, ` (at ${r.at} s, while the background is still moving).`);
         const prev = worst.get(el.id);
         if (!prev || rank[r.level] > rank[prev.level] || (rank[r.level] === rank[prev.level] && (r.busy - prev.busy) > 2)) {

@@ -218,15 +218,15 @@ function layoutIn(scene, area) {
   const place = () => {
     items = flow.map((el) => {
       // while growing, names grow from the size they really had (often shrunk to keep one line)
-      let L = el.type === 'text' ? layoutText(c, scene, el, colR.w, rows && rows.nf.has(el) ? (rows.nf.get(el) * f) / rows.f : f) : null;
+      let L = el.type === 'text' ? layoutText(c, scene, el, Math.min(colR.w, el.narrowW || Infinity), rows && rows.nf.has(el) ? (rows.nf.get(el) * f) / rows.f : f) : null;
       if (L && rows && el.role !== 'names' && L.lines.length > rowCap(el)) {
         let lo = rows.f, hi = f; // largest size that still fits on the same number of rows
         const cap = rowCap(el);
-        for (let k = 0; k < 7; k++) { const mid = (lo + hi) / 2; if (layoutText(c, scene, el, colR.w, mid).lines.length > cap) hi = mid; else lo = mid; }
-        L = layoutText(c, scene, el, colR.w, lo);
+        for (let k = 0; k < 7; k++) { const mid = (lo + hi) / 2; if (layoutText(c, scene, el, Math.min(colR.w, el.narrowW || Infinity), mid).lines.length > cap) hi = mid; else lo = mid; }
+        L = layoutText(c, scene, el, Math.min(colR.w, el.narrowW || Infinity), lo);
       }
       // a font may not shrink below its readable minimum; the validator reports overflow instead
-      if (L && !L.minOk && f < 1) { const r = roleOf(scene.template, el.role); const base = baseSize(scene, el, L.fam); const fmin = Math.min(1, r.min / base); return { el, L: layoutText(c, scene, el, colR.w, Math.max(f, fmin)) }; }
+      if (L && !L.minOk && f < 1) { const r = roleOf(scene.template, el.role); const base = baseSize(scene, el, L.fam); const fmin = Math.min(1, r.min / base); return { el, L: layoutText(c, scene, el, Math.min(colR.w, el.narrowW || Infinity), Math.max(f, fmin)) }; }
       return { el, L };
     });
     total = items.reduce((s, it, i) => s + (i ? (GAP[it.el.type === 'decor' ? 'divider' : it.el.type === 'photo' ? 'photo' : it.el.role] ?? 30) * g + (it.el.type === 'photo' || items[i - 1].el.type === 'photo' ? 36 * g : 0) : 0) + elHeight(scene, it.el, it.L) * (it.el.type === 'text' ? 1 : picK(it.el, f)), 0);
@@ -537,7 +537,27 @@ function worstContrast(lums, hex, panel) {
   const cs = lums.map((l) => contrastL(tl, panel ? lerp(l, panel.l, panel.a) : l)).sort((a, b) => a - b);
   return cs[Math.floor(cs.length * 0.1)];
 }
-const needContrast = (el) => (el._L && el._L.fs >= 44 ? 3 : 4.5);
+const needContrast = (el) => Math.max(el._L && el._L.fs >= 44 ? 3 : 4.5, el.minContrast || 0); // minContrast: the frame check asks for more
+
+/**
+ * The line's own colour made darker (on a light picture) or lighter toward ivory (on a dark one), in small steps,
+ * until it reads: a burgundy name stays burgundy rather than turning ivory or brown, and no box is needed. It first
+ * pushes the way the colour already differs from the picture, then the other way; null if no step reads.
+ * (Quick Invitations' rule; the Studio used to jump to another palette colour, then a panel.)
+ */
+function familyInk(hex, lums, panel, need) {
+  if (!hex || !lums.length) return null;
+  const c = hexToRgb(hex), ivory = [250, 242, 226], bg = lums.reduce((a, b) => a + b, 0) / lums.length;
+  const toHex = (v) => '#' + v.map((x) => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, '0')).join('');
+  const darkerFirst = relLum(c) < bg;
+  for (const darker of [darkerFirst, !darkerFirst]) {
+    for (const t of [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) {
+      const cand = toHex(darker ? c.map((v) => v * (1 - t)) : c.map((v, i) => v + (ivory[i] - v) * t));
+      if (worstContrast(lums, cand, panel) >= need) return cand;
+    }
+  }
+  return null;
+}
 
 function resolveColors(scene) {
   const sample = underlaySample(scene);
@@ -557,8 +577,18 @@ function resolveColors(scene) {
     let chosen;
     if (el.color && el.color !== 'auto') chosen = el.color;
     else {
+      // the role's own colour if it reads; else another of the design's own colours that reads (the designer's chosen
+      // alternative, e.g. ivory on a dark picture); only when none does, the role's colour deepened or lightened in its
+      // own family (Quick Invitations' rule), and the panel the checks add is the last resort
       const prefs = [p[role.colorKey], p.ink, p.accent, p.muted, p.light, p.dark].filter(Boolean);
-      chosen = prefs.find((h) => worstContrast(lums, h, panel) >= need) || prefs.reduce((a, b) => (worstContrast(lums, b, panel) > worstContrast(lums, a, panel) ? b : a));
+      const own = prefs[0];
+      // the family colour aims well above the minimum: the picture under the words is estimated from one still, and a
+      // video's real frames can be brighter or busier (strings of lights), so a colour that only just passes may not
+      const margin = ['video', 'film'].includes(scene.bg?.kind) ? 1.4 : 1.3;
+      const pal = prefs.find((h) => worstContrast(lums, h, panel) >= need);
+      const fam = pal ? null : familyInk(own, lums, panel, need * margin);
+      el._family = !!fam; // (for the checks: the line's colour was deepened or lightened in its own family)
+      chosen = pal || fam || prefs.reduce((a, b) => (worstContrast(lums, b, panel) > worstContrast(lums, a, panel) ? b : a));
     }
     el._color = chosen;
     el._contrast = worstContrast(lums, chosen, panel);
