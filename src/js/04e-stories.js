@@ -280,8 +280,34 @@ function storyFromCardRules(card) {
     const a2 = parts.length > 1 && String(fn.address).length > 28 ? parts.pop() : '';
     return { title: fn.name || 'Wedding', date: fn.date || '', time: fn.time || '', venue: fn.venue || '', address1: parts.join(', '), address2: a2 };
   });
-  if (events.length) f.save_dates = events.map((e) => e.date.split('\n')[0]).filter(Boolean).join(' & ');
+  if (events.length) Object.assign(f, saveFromEvents(events));
   return { fields: f, events };
+}
+
+const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+/**
+ * The save-the-date made from the functions when the card has none of its own (Quick Invitations' rule): their names
+ * over one short line of dates, "Nikah & Valima" over "9th & 11th December 2026" ("30th November & 2nd December
+ * 2026" across two months), and "Save the Date" for a single function. Dates that can't be read are joined as given.
+ */
+function saveFromEvents(events) {
+  const out = {}, dated = events.filter((e) => String(e.date || '').trim());
+  out.save_title = events.length > 1 ? 'Save the Dates' : 'Save the Date';
+  // the functions' names, short ("Nikah Ceremony" -> "Nikah"), when they fit one line
+  const names = [...new Set(events.map((e) => String(e.title || '').replace(/\s+(ceremony|function|reception|party|night)$/i, '').trim()).filter(Boolean))];
+  const joined = names.length > 1 ? names.slice(0, -1).join(', ') + ' & ' + names[names.length - 1] : names[0] || '';
+  out.save_days = names.length && names.length <= 3 && joined.length <= 28 ? joined : '';
+  const ds = dated.map((e) => parseDate(String(e.date).split('\n')[0]));
+  if (ds.length && ds.every(Boolean) && ds.every((d) => d.year === ds[0].year)) {
+    const parts = ds.map((d) => ({ day: ordinal(+d.day), month: d.month }));
+    // days of the same month share it: "30th November, 2nd & 4th December 2026"
+    const groups = [];
+    for (const x of parts) { const g = groups[groups.length - 1]; if (g && g.month === x.month) g.days.push(x.day); else groups.push({ month: x.month, days: [x.day] }); }
+    const amp = (xs) => (xs.length > 1 ? xs.slice(0, -1).join(', ') + ' & ' + xs[xs.length - 1] : xs[0]);
+    const strs = groups.map((g) => `${amp(g.days)} ${g.month}`);
+    out.save_dates = (strs.length > 1 ? strs.slice(0, -1).join(', ') + ', ' + strs[strs.length - 1] : strs[0]) + (ds[0].year ? ` ${ds[0].year}` : '');
+  } else out.save_dates = dated.map((e) => String(e.date).split('\n')[0]).join(' & ');
+  return out;
 }
 
 /** Every page that can't hold its words is split (stories only; other pages are left as they are). */

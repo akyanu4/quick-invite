@@ -246,6 +246,30 @@ function regionInk(full, bare, W, box) { // calligraphy: the contrast of its str
   return ds[Math.floor(ds.length * 0.9)]; // the strongest strokes: low means gold on gold
 }
 const INSPECT_ART = { minInk: 28, warnInk: 40 };
+// Decoration by colour as well as by detail (Quick Invitations' rule): soft pale roses and leaves have gentle edges, so
+// the detail measure alone calls them calm. The page's paper colour is the typical colour of its text area without the
+// words; a spot far from it with something drawn there (not a plain glow or gradient) counts as decoration.
+const DECO = { far: 60, edge: 7, endFrac: 0.3 };
+function paperColour(bare, W, col) {
+  if (!col) return null;
+  const rs = [], gs = [], bs = [], d = bare.data;
+  for (let y = Math.max(0, col.y | 0); y < Math.min(bare.height, col.y + col.h); y += 9) for (let x = Math.max(0, col.x | 0); x < Math.min(W, col.x + col.w); x += 9) { const i = (y * W + x) * 4; rs.push(d[i]); gs.push(d[i + 1]); bs.push(d[i + 2]); }
+  if (!rs.length) return null;
+  const med = (a) => a.sort((p, q) => p - q)[a.length >> 1];
+  return [med(rs), med(gs), med(bs)];
+}
+function regionDeco(bare, W, box, paper) {
+  if (!paper) return 0;
+  const d = bare.data, x0 = Math.max(0, Math.floor(box.x)), y0 = Math.max(0, Math.floor(box.y)), x1 = Math.min(W - 4, Math.ceil(box.x + box.w)), y1 = Math.min(bare.height - 4, Math.ceil(box.y + box.h));
+  let hit = 0, n = 0;
+  for (let y = y0; y < y1; y += 3) for (let x = x0; x < x1; x += 3) {
+    const i = (y * W + x) * 4, far = Math.hypot(d[i] - paper[0], d[i + 1] - paper[1], d[i + 2] - paper[2]);
+    const j = i + 12, k = i + W * 12, L = (q) => 0.299 * d[q] + 0.587 * d[q + 1] + 0.114 * d[q + 2];
+    const edge = Math.max(Math.abs(L(i) - L(j)), Math.abs(L(i) - L(k)));
+    n++; if (far > DECO.far && edge > DECO.edge) hit++;
+  }
+  return n ? hit / n : 0;
+}
 const isArt = (el) => el.type === 'media' && el.story === 'art' && !el.behind;
 function inspectMoments(sc) {
   const els = sc.sub.elements.filter((el) => !el.hidden && sc.t0.has(el.id) && ((el.type === 'text' && el._ink && el.text.trim()) || (isArt(el) && el._ink)));
@@ -270,6 +294,7 @@ async function inspectPlan(plan) {
       await syncVideos(videoTargets(plan, T), true);
       drawFrame(c, plan, T, 1); const full = c.getImageData(0, 0, W, H);
       plan._only = new Set(); drawFrame(c, plan, T, 1); plan._only = null; const bare = c.getImageData(0, 0, W, H);
+      const paper = paperColour(bare, W, sc.sub._fit?.col);
       for (const el of els) {
         if (arrive.get(el.id) > tt + 0.05) continue; // not fully on screen yet
         const art = isArt(el), st = regionStats(full, bare, W, el._ink); if (!st) continue;
@@ -292,7 +317,10 @@ async function inspectPlan(plan) {
           const i = el._ink, ew = Math.max(40, i.w * 0.12), air = 24;
           const L = regionStats(full, bare, W, { x: i.x - air, y: i.y, w: ew + air, h: i.h }), R = regionStats(full, bare, W, { x: i.x + i.w - ew, y: i.y, w: ew + air, h: i.h });
           const endBusy = Math.max(L?.busy || 0, R?.busy || 0);
-          if (endBusy > INSPECT.maxBusy && st.busy <= INSPECT.maxBusy) {
+          const lb = { x: i.x - air, y: i.y, w: ew + air, h: i.h }, rb = { x: i.x + i.w - ew, y: i.y, w: ew + air, h: i.h };
+          const endDeco = Math.max(regionDeco(bare, W, lb, paper), regionDeco(bare, W, rb, paper)), midDeco = regionDeco(bare, W, { x: i.x + ew, y: i.y, w: Math.max(1, i.w - 2 * ew), h: i.h }, paper);
+          r.endDeco = +endDeco.toFixed(2);
+          if ((endBusy > INSPECT.maxBusy || (endDeco > DECO.endFrac && midDeco < DECO.endFrac / 2)) && st.busy <= INSPECT.maxBusy) {
             r.ends = true; r.endBusy = +endBusy.toFixed(1); r.rows = el._L?.lines?.length || 1; r.inkW = Math.round(i.w);
             if (r.level === 'ok') { r.level = 'warn'; r.msg = `${what}: its ends run onto the decoration.`; }
           }

@@ -100,7 +100,8 @@ function splitParents(s) {
 
 // ── 2. a story page's lines ──
 // One hierarchy for every 9:16 story (pixels at 1080 × 1920 before the layout grows or shrinks the whole block).
-const STORY_SIZE = { names: 150, fullName: 118, joiner: 62, family: 84, hosts: 72, heading: 84, bigTitle: 112, pre: 38, message: 48, date: 60, time: 44, venue: 66, address: 40, note: 44, families: 78 };
+// the hall's name reads as a heading: a third bigger than the date, time and address under it (Quick Invitations' rule)
+const STORY_SIZE = { names: 150, fullName: 118, joiner: 62, family: 84, hosts: 72, heading: 84, bigTitle: 112, pre: 38, message: 48, date: 60, time: 44, venue: 80, address: 40, note: 44, families: 78 };
 const CAPS_MAX = 30; // a line longer than this is never forced into capitals
 
 /** Our own lines for one flow (from stories.json). Returns [{ role, keys, join, size, fontKey, upper }]. */
