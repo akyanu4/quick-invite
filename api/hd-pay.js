@@ -7,13 +7,14 @@
 // POST ?op=rzp-verify { id, t, razorpay_order_id, razorpay_payment_id, razorpay_signature } → { pay_status: 'paid' }
 // POST ?op=rzp-hook   (Razorpay's webhook, signed with RAZORPAY_WEBHOOK_SECRET) → marks paid if the page was closed
 // The customer's own song (orders with music 'file'): the order waits for it (30 minutes at most, then built-in music)
-// POST ?op=song-sign  { id, t }        → { url, api_key, timestamp, public_id, signature }  a one-time upload to Cloudinary
+// POST ?op=song-sign  { id, t, ext }   → R2: { put, url, type } (PUT the file to put)  ·  Cloudinary: { url, api_key, timestamp, public_id, signature }
 // POST ?op=song-done  { id, t, url }   → { ok }   the uploaded song's link; the order can now be made
 // POST ?op=song-skip  { id, t }        → { ok }   use the built-in music instead (upload failed or given up)
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { HttpError, fail, json, one, payConfig, q, readJson, sha256, str, upiLink } from './_lib/hd.js';
-import { publicId, signUpload, songId } from './_lib/cloud.js';
+import { SONG_EXT, publicId, r2Ready, r2SongUpload, signUpload, songId } from './_lib/cloud.js';
+import { r2Delete, r2Head } from './_lib/r2.js';
 
 async function order(id, t) {
   const o = await one('SELECT id, token_hash, price, pay_status FROM hd_jobs WHERE id = $1', [str(id, 40)]);
@@ -49,13 +50,25 @@ export async function POST(request) {
       const j = await one('SELECT waiting_audio, audio_id FROM hd_jobs WHERE id = $1', [o.id]);
       if (!j.waiting_audio) throw new HttpError(409, 'This order is not waiting for a song.');
       if (op === 'song-sign') {
-        const pid = j.audio_id || songId(o.id);
-        if (!j.audio_id) await q('UPDATE hd_jobs SET audio_id = $2 WHERE id = $1', [o.id, pid]);
+        if (r2Ready()) { // straight to R2 with a ten-minute link for this one file
+          const ext = String(x.ext || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (!SONG_EXT[ext]) throw new HttpError(400, 'Please choose an MP3, M4A, AAC, WAV or OGG song.');
+          const pid = j.audio_id?.startsWith('r2:') && j.audio_id.endsWith('.' + ext) ? j.audio_id : `r2:${songId(o.id)}.${ext}`;
+          if (pid !== j.audio_id) await q('UPDATE hd_jobs SET audio_id = $2 WHERE id = $1', [o.id, pid]);
+          return json(r2SongUpload(pid));
+        }
+        const pid = j.audio_id && !j.audio_id.startsWith('r2:') ? j.audio_id : songId(o.id);
+        if (pid !== j.audio_id) await q('UPDATE hd_jobs SET audio_id = $2 WHERE id = $1', [o.id, pid]);
         return json(signUpload(pid));
       }
       if (op === 'song-done') {
         const url = str(x.url, 600);
         if (!j.audio_id || publicId(url) !== j.audio_id) throw new HttpError(400, 'This is not the song uploaded for this order.');
+        if (j.audio_id.startsWith('r2:')) { // an upload link cannot limit the size, so it is checked here
+          const h = await r2Head(j.audio_id.slice(3));
+          if (!h) throw new HttpError(400, 'The song did not arrive. Please try again.');
+          if (h.bytes > 40e6) { await r2Delete(j.audio_id.slice(3)).catch(() => {}); throw new HttpError(400, 'The song is bigger than 40 MB.'); }
+        }
         await q(`UPDATE hd_jobs SET music_url = $2, waiting_audio = false, manifest = manifest || jsonb_build_object('musicUrl', $2::text) WHERE id = $1`, [o.id, url]);
         return json({ ok: true });
       }

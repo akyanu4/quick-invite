@@ -26,8 +26,9 @@ Chrome is found automatically (Chrome or Edge in the usual folders); otherwise p
 ## Run it as the HD worker (takes orders from the studio)
 
 1. Copy `worker\.env.example` to `worker\.env` and fill in `QI_API_URL`, `WORKER_SECRET` (same value as in Vercel)
-   and `CLOUDINARY_URL` (Cloudinary dashboard → API Keys; the Quick Invitations account is fine, videos go to the
-   `quick-invite/hd` folder).
+   (same value as in Vercel). Videos go to Cloudflare R2 (`quick-invite/hd` folder): the R2 keys are only in Vercel,
+   and the PC gets a one-time upload link for each video, so nothing about R2 goes in this file. `CLOUDINARY_URL` is
+   only needed if the studio has no R2 set up (then videos go to Cloudinary as before).
 2. Test one order: `node worker.mjs --once`
 3. Keep it running: `node worker.mjs` (Ctrl+C hands the current order back to the queue). To start it with Windows and
    restart it after a crash, install it as a service with NSSM:

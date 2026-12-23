@@ -17,7 +17,9 @@ Merge branch `hd-render` into `main` (or deploy it). Until steps 1–2 are done,
 
 ## 4. Rendering PC
 Follow `worker/README.md`: install Node, Chrome, FFmpeg; `npm ci` + `npm run build`; `worker\.env` with
-`QI_API_URL` (the studio's address), `WORKER_SECRET`, `CLOUDINARY_URL`; test with `node worker.mjs --once`; then NSSM.
+`QI_API_URL` (the studio's address), `WORKER_SECRET` (videos go to R2 through upload links from the studio: set
+`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_URL` in Vercel; the bucket needs a
+CORS rule allowing PUT from the studio's address for customers' songs); test with `node worker.mjs --once`; then NSSM.
 
 ## 5. Check
 Open the studio on a phone → a design → Video → Get HD video → switch to 9:16 if asked → send. The PC log should show

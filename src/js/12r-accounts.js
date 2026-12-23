@@ -142,42 +142,57 @@ async function renderAdmin() {
   }
 }
 
-// ── Storage: the HD videos in Cloudinary ──
+// ── Storage: the HD videos in R2 (older ones may still be in Cloudinary) ──
 // Usage of the plan, every stored video with what it belongs to, delete chosen ones, and the automatic rules
 // (customer videos 30 days, Playground keeps the newest render per composition, leftovers removed).
 const mb = (b) => (b >= 1e9 ? (b / 1e9).toFixed(2) + ' GB' : (b / 1e6).toFixed(1) + ' MB');
 async function admStorage(body, A) {
-  body.innerHTML = '<p class="muted">Reading your Cloudinary storage…</p>';
+  body.innerHTML = '<p class="muted">Reading your storage…</p>';
   let d;
   try { d = await api('/api/admin?op=storage', null, A); } catch (e) { body.innerHTML = `<p class="gate bad">${esc(e.message)}</p>`; return; }
   if (!d.configured) {
-    body.innerHTML = `<div class="gate"><b>Connect Cloudinary to see and manage storage.</b><p>In Vercel, open the project → Settings → Environment Variables, add <span class="mono">CLOUDINARY_URL</span> with the same value as in the rendering PC's <span class="mono">.env</span> file (it starts with <span class="mono">cloudinary://</span>), then redeploy. Keep it secret: don't paste it anywhere else.</p></div>`;
+    body.innerHTML = `<div class="gate"><b>Connect Cloudflare R2 to see and manage storage.</b><p>In Vercel, open the project → Settings → Environment Variables, add <span class="mono">R2_ACCOUNT_ID</span>, <span class="mono">R2_ACCESS_KEY_ID</span>, <span class="mono">R2_SECRET_ACCESS_KEY</span>, <span class="mono">R2_BUCKET</span> and <span class="mono">R2_PUBLIC_URL</span> (the same values as Quick Invitations' worker uses), then redeploy. Keep them secret: don't paste them anywhere else.</p></div>`;
     return;
   }
   const u = d.usage || {}, kinds = { customer: 'Customer video', playground: 'Playground render', leftover: 'Not linked to any order', song: "Customer's song (until the video is made)", other: 'Not made by the studio' };
   const sel = new Set(), list = d.videos;
   const cap = u.storageLimit || (u.credits?.limit ? null : null);
   const bar = u.credits ? `<div class="stor-bar"><i style="width:${Math.min(100, u.credits.pct || 0)}%"></i></div><p><b>${(u.credits.pct || 0).toFixed(1)}%</b> of your plan's monthly credits used (${u.credits.used?.toFixed?.(2) ?? u.credits.used} of ${u.credits.limit}). Storage counts towards them, as do views and downloads.</p>`
-    : u.storage != null ? `<div class="stor-bar"><i style="width:${cap ? Math.min(100, (100 * u.storage) / cap) : 0}%"></i></div><p><b>${mb(u.storage)}</b> stored${cap ? ` of ${mb(cap)}` : ''}.</p>` : '';
+    : u.storage != null ? `<div class="stor-bar"><i style="width:${cap ? Math.min(100, (100 * u.storage) / cap) : 0}%"></i></div><p><b>${mb(u.storage)}</b> stored${cap ? ` of ${mb(cap)}${u.store === 'r2' ? " (R2's free amount, for the whole bucket)" : ''}` : ''}.</p>` : '';
   const draw = () => {
     const chosen = list.filter((v) => sel.has(v.id)), free = chosen.reduce((t, v) => t + v.bytes, 0);
     body.innerHTML = `<div class="stor-head">${u.error ? `<p class="gate bad">Usage could not be read: ${esc(u.error)}</p>` : bar}
-        <p>HD videos: <b>${list.length}</b> files, <b>${mb(d.total)}</b>${u.storage != null ? ` (your whole Cloudinary account stores ${mb(u.storage)})` : ''}.</p>
+        <p>HD videos: <b>${list.length}</b> files, <b>${mb(d.total)}</b>${u.storage != null ? ` (the whole ${esc(d.store)} ${u.store === 'r2' ? 'bucket' : 'account'} stores ${mb(u.storage)})` : ''}.</p>
         <p class="note">Automatic rules: customer videos are kept ${d.keep_days} days after they are made, then deleted (customers see the date on their order); a composition keeps only its newest Playground render; re-making an order deletes its earlier video; files no order points to are deleted after a day. Last run: ${d.last_cleanup ? when(d.last_cleanup) : 'not yet'}.</p>
+        ${d.to_move ? `<p class="gate"><b>${d.to_move} file${d.to_move === 1 ? '' : 's'} that orders use ${d.to_move === 1 ? 'is' : 'are'} still in Cloudinary.</b> Copying moves them to R2 and points the orders at the copy; the Cloudinary copy is kept until you delete it here (it then shows as not linked).
+          <br><button class="btn primary sm" id="st-move">Copy them to R2</button></p>` : ''}
         <div class="adm-btns"><button class="btn ghost sm" id="st-run">Run the clean-up now</button>
         <button class="btn primary sm" id="st-del" ${chosen.length ? '' : 'disabled'}>Delete ${chosen.length || ''} selected${chosen.length ? ` (${mb(free)})` : ''}</button>
         <button class="btn ghost sm" id="st-old">Select Playground renders that aren't the newest</button></div></div>
       ${list.length ? `<div class="acct-table"><table><thead><tr><th></th><th>Made</th><th>What</th><th>Size</th><th>Kept until</th><th></th></tr></thead><tbody>${list.map((v) => `<tr>
         <td>${v.deletable ? `<input type="checkbox" data-v="${esc(v.id)}" ${sel.has(v.id) ? 'checked' : ''}>` : ''}</td><td>${when(v.created_at)}</td>
-        <td>${v.order ? esc(v.order.name) : ''}<br><small class="muted">${kinds[v.kind]}${v.kind === 'playground' ? (v.order.newest ? ' · newest' : ' · older render') : ''}${v.seconds ? ` · ${Math.round(v.seconds)} s` : ''}</small></td>
+        <td>${v.order ? esc(v.order.name) : ''}<br><small class="muted">${kinds[v.kind]}${d.old_cloudinary && v.store === 'Cloudinary' ? ' · still in Cloudinary' : ''}${v.kind === 'playground' ? (v.order.newest ? ' · newest' : ' · older render') : ''}${v.seconds ? ` · ${Math.round(v.seconds)} s` : ''}</small></td>
         <td>${mb(v.bytes)}</td><td>${v.order?.expires ? new Date(v.order.expires).toLocaleDateString() : v.kind === 'leftover' ? 'next clean-up' : v.kind === 'song' ? 'until the video is made' : v.kind === 'playground' ? (v.order.newest ? 'until a newer render' : 'next clean-up') : '—'}</td>
         <td><a href="${esc(v.url)}" target="_blank" rel="noopener">Open</a></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No HD videos stored.</p>'}`;
     $$('[data-v]', body).forEach((c) => (c.onchange = () => { c.checked ? sel.add(c.dataset.v) : sel.delete(c.dataset.v); draw(); }));
     $('#st-old').onclick = () => { list.filter((v) => v.kind === 'playground' && !v.order.newest).forEach((v) => sel.add(v.id)); draw(); };
     $('#st-del').onclick = async () => {
       const cust = chosen.filter((v) => v.kind === 'customer').length;
-      if (!confirm(`Delete ${chosen.length} video${chosen.length === 1 ? '' : 's'} (${mb(free)}) from Cloudinary? This cannot be undone.${cust ? `\n\n${cust} of them ${cust === 1 ? 'is a customer video' : 'are customer videos'}: those customers will no longer be able to download ${cust === 1 ? 'it' : 'them'}.` : ''}`)) return;
+      if (!confirm(`Delete ${chosen.length} video${chosen.length === 1 ? '' : 's'} (${mb(free)}) from storage? This cannot be undone.${cust ? `\n\n${cust} of them ${cust === 1 ? 'is a customer video' : 'are customer videos'}: those customers will no longer be able to download ${cust === 1 ? 'it' : 'them'}.` : ''}`)) return;
       try { const r = await api('/api/admin?op=storage-delete', { ids: [...sel] }, A); toast(`Deleted ${r.deleted} video${r.deleted === 1 ? '' : 's'}.`); admStorage(body, A); } catch (e) { toast(e.message, 'bad'); }
+    };
+    const mv = $('#st-move');
+    if (mv) mv.onclick = async () => {
+      mv.disabled = true; let total = 0, bad = [];
+      try {
+        for (let round = 0; round < 40; round++) {
+          mv.textContent = `Copying… ${total} done`;
+          const r = await api('/api/admin?op=storage-move', {}, A); total += r.moved; bad = r.failed;
+          if (!r.left || (!r.moved && r.failed.length)) break;
+        }
+        toast(`Copied ${total} file${total === 1 ? '' : 's'} to R2.${bad.length ? ` ${bad.length} could not be copied: ${bad[0].error}` : ''}`, bad.length ? 'bad' : undefined);
+      } catch (e) { toast(e.message, 'bad'); }
+      admStorage(body, A);
     };
     $('#st-run').onclick = async (e) => {
       e.currentTarget.disabled = true;

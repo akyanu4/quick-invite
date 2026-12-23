@@ -37,7 +37,7 @@ const C = {
   api: (process.env.QI_API_URL || '').replace(/\/+$/, ''),
   secret: process.env.WORKER_SECRET || '',
   id: process.env.WORKER_ID || os.hostname(),
-  storage: process.env.HD_STORAGE || 'cloudinary',
+  storage: process.env.HD_STORAGE || 'r2', // r2 (falls back to Cloudinary when the Studio has no R2) or local
   cloudinary: process.env.CLOUDINARY_URL || '',
   cloudFolder: (process.env.HD_CLOUDINARY_FOLDER || 'quick-invite/hd').replace(/^\/+|\/+$/g, ''),
   localDir: process.env.HD_LOCAL_DIR || join(here, 'local-videos'),
@@ -111,6 +111,23 @@ async function uploadCloudinary(file, jobId) {
     }
   }
 }
+/** R2: the API gives a one-hour upload link (the R2 keys stay in Vercel); { none } means R2 is not set up there. */
+async function uploadR2(file, jobId) {
+  const link = await api('upload-url', { id: jobId });
+  if (link.conflict) throw Object.assign(new Error('This order is no longer assigned to this PC.'), { stopped: true });
+  if (link.none) return null;
+  for (let i = 1; ; i++) {
+    try {
+      const r = await fetch(link.put, { method: 'PUT', headers: { 'content-type': link.type || 'video/mp4' }, body: readFileSync(file), signal: AbortSignal.timeout(600000) });
+      if (!r.ok) throw new Error(`R2 upload failed (${r.status}): ${(await r.text().catch(() => '')).slice(0, 200)}`);
+      return link.url;
+    } catch (e) {
+      if (i >= 3) { e.retryable = true; throw e; }
+      log('upload failed, trying again:', e.message);
+      await sleep(5000 * i);
+    }
+  }
+}
 function uploadLocal(file, jobId) {
   mkdirSync(C.localDir, { recursive: true });
   const name = `${jobId}-${createHash('sha256').update(jobId + Math.random()).digest('hex').slice(0, 12)}.mp4`;
@@ -142,7 +159,8 @@ async function doJob(job) {
       (d, t) => { pct = Math.min(95, Math.floor((d / t) * 95)); });
     pct = 96; await beat();
     if (current.stop) throw Object.assign(new Error('Stopped'), { stopped: true });
-    const url = C.storage === 'local' ? uploadLocal(out, job.id) : await uploadCloudinary(out, job.id);
+    // R2 when the Studio has it set up; Cloudinary only as the fallback
+    const url = C.storage === 'local' ? uploadLocal(out, job.id) : (await uploadR2(out, job.id)) || (await uploadCloudinary(out, job.id));
     const done = await api('complete', { id: job.id, video_url: url, seconds: r.probe.seconds });
     if (done.conflict) log('order', job.id, 'finished but no longer assigned to this PC; result discarded');
     else log('ready', job.id, `checked, ${r.probe.seconds.toFixed(1)} s video, ${(r.probe.bytes / 1048576).toFixed(1)} MB, made in ${((Date.now() - t0) / 1000).toFixed(0)} s`, url);

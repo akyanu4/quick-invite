@@ -24,7 +24,7 @@
 
 import { HttpError, LIMITS, attachEffects, checkManifest, clientIp, fail, json, loginGuard, loginResult, one, q, randomId, readJson, requireAdmin, safeEqual, sha256, signToken, str, giveLookCodes } from './_lib/hd.js';
 import { checkFxRecipe } from './_lib/fxrecipe.js';
-import { KEEP_DAYS, accountOverview, purge, videoInfo, cleanup, cloudReady, deleteVideoOf, deleteVideos, listVideos, ours, publicId, usage } from './_lib/cloud.js';
+import { KEEP_DAYS, moveToR2, accountOverview, purge, videoInfo, cleanup, cloudReady, deleteVideoOf, deleteVideos, listVideos, ours, publicId, storageReady, storeName, usage } from './_lib/cloud.js';
 import { randomBytes } from 'node:crypto';
 
 /** A composition document: { pages: [...] } within the HD limits (pages, size). Rendering checks it in full. */
@@ -78,10 +78,10 @@ export async function GET(request) {
       return json({ problems: list, failed });
     }
     if (op === 'storage') {
-      // the HD videos stored in Cloudinary, each with what it belongs to, and the account's usage
-      if (!cloudReady()) return json({ configured: false, keep_days: KEEP_DAYS });
+      // the HD videos stored in R2 (and older ones still in Cloudinary), each with what it belongs to, and the usage
+      if (!storageReady()) return json({ configured: false, keep_days: KEEP_DAYS });
       const [u, files, jobs] = await Promise.all([usage().catch((e) => ({ error: e.message })), listVideos(),
-        q(`SELECT j.id, j.source, j.name, j.comp_id, j.comp_version, j.video_url, j.finished_at, c.name AS comp_name,
+        q(`SELECT j.id, j.source, j.name, j.comp_id, j.comp_version, j.video_url, j.finished_at, j.seconds, c.name AS comp_name,
              row_number() OVER (PARTITION BY j.comp_id ORDER BY j.finished_at DESC) AS newest
            FROM hd_jobs j LEFT JOIN fx_compositions c ON c.id = j.comp_id WHERE j.video_url IS NOT NULL AND j.video_deleted_at IS NULL`)]);
       const byId = new Map(jobs.map((j) => [publicId(j.video_url), j]));
@@ -90,12 +90,14 @@ export async function GET(request) {
         const sg = songs.get(f.id);
         if (sg) return { id: f.id, url: f.url, bytes: f.bytes, seconds: f.seconds, created_at: f.created_at, kind: ['PENDING', 'PROCESSING'].includes(sg.status) ? 'song' : 'leftover', deletable: ours(f.id), order: { id: sg.id, name: `${sg.name} · their song`, expires: null } };
         const j = byId.get(f.id), kind = j ? (j.source === 'playground' ? 'playground' : 'customer') : ours(f.id) ? 'leftover' : 'other';
-        return { id: f.id, url: f.url, bytes: f.bytes, seconds: f.seconds, created_at: f.created_at, kind, deletable: ours(f.id),
+        return { id: f.id, url: f.url, bytes: f.bytes, seconds: f.seconds ?? j?.seconds ?? null, created_at: f.created_at, kind, deletable: ours(f.id), store: f.id.startsWith('r2:') ? 'R2' : 'Cloudinary',
           order: j ? { id: j.id, name: j.source === 'playground' ? `${j.comp_name || 'Composition'} · v${j.comp_version}` : j.name, finished_at: j.finished_at, newest: j.source === 'playground' ? +j.newest === 1 : null,
             expires: j.source === 'playground' ? null : new Date(new Date(j.finished_at).getTime() + KEEP_DAYS * 86400_000).toISOString() } : null };
       }).sort((a, b) => b.created_at.localeCompare(a.created_at));
       const last = await one(`SELECT value FROM studio_settings WHERE key = 'last_cleanup'`);
-      return json({ configured: true, keep_days: KEEP_DAYS, usage: u, videos, total: videos.reduce((t, v) => t + (v.bytes || 0), 0), last_cleanup: last?.value || null });
+      const left = (await q(`SELECT video_url AS u FROM hd_jobs WHERE video_url IS NOT NULL AND video_deleted_at IS NULL UNION ALL SELECT music_url FROM hd_jobs WHERE music_url IS NOT NULL AND status IN ('PENDING', 'PROCESSING')`))
+        .filter((r) => { const id = publicId(r.u); return id && !id.startsWith('r2:'); }).length;
+      return json({ configured: true, store: storeName(), to_move: storeName() === 'Cloudflare R2' ? left : 0, old_cloudinary: cloudReady() && storeName() !== 'Cloudinary', keep_days: KEEP_DAYS, usage: u, videos, total: videos.reduce((t, v) => t + (v.bytes || 0), 0), last_cleanup: last?.value || null });
     }
     if (op !== 'summary') throw new HttpError(400, 'Unknown request.');
     try { await cleanup(); } catch {} // the storage rules, at most every 6 hours
@@ -252,6 +254,7 @@ export async function POST(request) {
       if (!cloudReady()) throw new HttpError(503, 'CLOUDINARY_URL is not set.');
       return json(await purge(str(x.group, 40), { olderThanDays: Math.max(0, Math.min(3650, +x.olderThanDays || 0)), dryRun: x.dryRun !== false }));
     }
+    if (op === 'storage-move') return json({ ok: true, ...(await moveToR2()) }); // copies only; nothing deleted
     if (op === 'storage-cleanup') return json({ ok: true, ...(await cleanup({ force: true })) });
     if (op === 'promo-active') { await q('UPDATE studio_promos SET active = $2 WHERE code = $1', [str(x.code, 40), !!x.active]); return json({ ok: true }); }
     throw new HttpError(400, 'Unknown request.');

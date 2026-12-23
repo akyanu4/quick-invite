@@ -4,12 +4,13 @@
 // heartbeat  { worker, id, progress }           → { ok } or { stop: true } if the order was taken away / finished
 // complete   { worker, id, video_url, seconds } → { ok }
 // fail       { worker, id, error, retry, released? } → { ok, status }   (released: the PC was restarted; does not use up an attempt)
+// upload-url { worker, id }                    → { put, url, type } a one-hour link to send the MP4 straight to R2, or { none: true } (no R2: the PC uses Cloudinary)
 //
 // A job whose PC stops sending heartbeats for 3 minutes goes back to the queue; after 3 attempts it is marked failed.
 // Only the PC that claimed a job can complete or fail it.
 
 import { HttpError, LIMITS, fail, json, one, q, readJson, requireWorker } from './_lib/hd.js';
-import { cleanup, deleteVideoOf } from './_lib/cloud.js';
+import { cleanup, deleteVideoOf, r2Ready, r2VideoUpload } from './_lib/cloud.js';
 
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -55,6 +56,12 @@ export async function POST(request) {
         [id, worker, p]);
       await q('UPDATE hd_workers SET seen_at = now() WHERE id = $1', [worker]);
       return json(r ? { ok: true } : { stop: true });
+    }
+
+    if (op === 'upload-url') {
+      const r = await one(`SELECT id FROM hd_jobs WHERE id = $1 AND worker_id = $2 AND status = 'PROCESSING'`, [id, worker]);
+      if (!r) throw new HttpError(409, 'This order is no longer assigned to this PC.');
+      return json(r2Ready() ? r2VideoUpload(id) : { none: true });
     }
 
     if (op === 'complete') {

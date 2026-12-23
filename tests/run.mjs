@@ -456,6 +456,12 @@ try {
     const sbad = sr2.filter((r) => r.startsWith('FAIL'));
     sbad.forEach((r) => fail(r.slice(5)));
     if (!sbad.length) ok(`${sr2.length} storage checks: usage, list by kind, newest Playground render kept, re-make deletes, 30-day and leftover clean-up, other files never touched, customer songs`);
+    // 12b ─ R2 storage (a stand-in R2 checking every signature, and a stand-in Cloudinary with older videos)
+    console.log('12b. Storage (Cloudflare R2)');
+    const { r2Flow } = await import(join(root, 'tests/r2storage.mjs'));
+    const r2r = await r2Flow(root, port + 31, manifest);
+    const r2bad = r2r.filter((r) => r.startsWith('FAIL')); r2bad.forEach((r) => fail(r.slice(5)));
+    if (!r2bad.length) ok(`${r2r.length} R2 checks: PC uploads with a one-time link, songs, storage page, re-make and clean-up, Cloudinary copies kept, copy to R2`);
     // 14 ─ free AI card readings (a stand-in AI service)
     console.log('14. Free AI card readings');
     const { aiReadsFlow } = await import(join(root, 'tests/aireads.mjs'));

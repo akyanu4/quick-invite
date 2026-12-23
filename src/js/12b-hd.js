@@ -263,17 +263,24 @@ async function hdPoll(now = false) {
   HD.timer = setTimeout(() => hdPoll(), now ? 1500 : 8000);
 }
 
-/** The customer's own song goes with the order: signed by the server, sent straight to Cloudinary, then confirmed.
+/** The customer's own song goes with the order: signed by the server, sent straight to storage (R2, or Cloudinary), then confirmed.
  *  If it can't be sent, the order is made with the built-in music (and the customer is told). */
 async function hdSendSong(order) {
   const call = async (op, body) => { const r = await fetch('/api/hd-pay?op=' + op, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: order.id, t: order.token, ...body }) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'failed'); return j; };
   const b = $('#hd-send'); if (b) b.textContent = 'Sending your song…';
   try {
-    const sg = await call('song-sign');
-    const f = new FormData(); f.set('file', V.musicFile); f.set('api_key', sg.api_key); f.set('timestamp', String(sg.timestamp)); f.set('public_id', sg.public_id); f.set('signature', sg.signature);
-    const up = await fetch(sg.url, { method: 'POST', body: f }); const uj = await up.json().catch(() => ({}));
-    if (!up.ok || !uj.secure_url) throw new Error(uj.error?.message || 'upload failed');
-    await call('song-done', { url: uj.secure_url });
+    const ext = (/\.([a-z0-9]{2,4})$/i.exec(V.musicFile.name || '') || [, ''])[1].toLowerCase() || ({ 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/wav': 'wav', 'audio/ogg': 'ogg' })[V.musicFile.type] || 'mp3';
+    const sg = await call('song-sign', { ext });
+    let url;
+    if (sg.put) { // R2: the file goes up as it is
+      const up = await fetch(sg.put, { method: 'PUT', headers: { 'content-type': sg.type }, body: V.musicFile });
+      if (!up.ok) throw new Error('upload failed'); url = sg.url;
+    } else {
+      const f = new FormData(); f.set('file', V.musicFile); f.set('api_key', sg.api_key); f.set('timestamp', String(sg.timestamp)); f.set('public_id', sg.public_id); f.set('signature', sg.signature);
+      const up = await fetch(sg.url, { method: 'POST', body: f }); const uj = await up.json().catch(() => ({}));
+      if (!up.ok || !uj.secure_url) throw new Error(uj.error?.message || 'upload failed'); url = uj.secure_url;
+    }
+    await call('song-done', { url });
   } catch {
     try { await call('song-skip'); } catch {}
     toast('Your song could not be sent, so the HD video uses the built-in music.', 'bad');
