@@ -638,7 +638,7 @@ function renderScene(c, scene, opts = {}) {
       c.globalAlpha = an.a; c.translate(an.dx || 0, an.dy || 0);
       if (an.blur > 0.3) c.filter = `blur(${(an.blur * scale).toFixed(2)}px)`;
       const i = el._ink || el._box;
-      if (an.rot) { const cx = i.x + i.w / 2, cy = i.y + i.h / 2; c.translate(cx, cy); c.rotate(an.rot); c.translate(-cx, -cy); }
+      if (an.rot) { const cx = i.x + i.w / 2, cy = an.pivot === 'top' ? i.y : i.y + i.h / 2; c.translate(cx, cy); c.rotate(an.rot); c.translate(-cx, -cy); }
       if (an.glow && el.type !== 'text') { c.shadowColor = an.glow.color || 'rgba(232,196,106,0.8)'; c.shadowBlur = an.glow.s * scale; }
       if ((an.s && an.s !== 1) || (an.sy && an.sy !== 1)) { const cx = i.x + i.w / 2, cy = i.y + i.h / 2; c.translate(cx, cy); c.scale(an.s || 1, (an.s || 1) * (an.sy || 1)); c.translate(-cx, -cy); }
       if (an.clip) {

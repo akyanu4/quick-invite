@@ -274,3 +274,23 @@ const DECOR = {
   sparkle: { label: 'Sparkle', w: 90, h: 90, draw: (c, b, col) => { O.sparkle(c, b.x + b.w * 0.45, b.y + b.h * 0.5, b.w * 0.42, col); O.sparkle(c, b.x + b.w * 0.85, b.y + b.h * 0.2, b.w * 0.14, col); } },
   paisley: { label: 'Paisley', w: 140, h: 180, draw: (c, b, col) => O.paisley(c, b.x + b.w / 2, b.y + b.h / 2, b.h * 0.8, 0.3, col, 2) },
 };
+// Painted ornaments: pictures (cut out, see media/qi/ornaments) that can be placed anywhere like the drawn ones.
+// Each keeps its own colours. Loaded on first use; an HD frame waits for them (fxImagesReady).
+const PIC_ORNAMENTS = {
+  orn_corner_roses: ['Corner roses (left)', 'corner_roses', 430, 450],
+  orn_corner_roses_r: ['Corner roses (right)', 'corner_roses', 430, 450, true],
+  orn_lantern: ['Brass lantern', 'lantern', 150, 535],
+  orn_urn: ['Rose urn (left)', 'urn', 300, 515],
+  orn_urn_r: ['Rose urn (right)', 'urn', 300, 515, true],
+  orn_rose_row: ['Rose border', 'rose_row', 1080, 252],
+  orn_jaali_arch: ['Jaali arch', 'arch_grill', 1080, 1920],
+  orn_pavilion: ['Marble pavilion', 'pavilion', 640, 820],
+};
+for (const [k, [label, file, w, h, flip]] of Object.entries(PIC_ORNAMENTS)) {
+  const img = `media/qi/ornaments/${file}.png`;
+  DECOR[k] = { label, w, h, img, picture: true, draw(c, b) {
+    const im = typeof fxImages === 'function' ? fxImages([img])?.[0] : null; if (!im) return;
+    c.save(); if (flip) { c.translate(b.x * 2 + b.w, 0); c.scale(-1, 1); }
+    c.drawImage(im, b.x, b.y, b.w, b.h); c.restore();
+  } };
+}

@@ -192,12 +192,52 @@ function fxImages(srcs) {
 /** A reusable square scratch canvas. */
 /** Waits until the pictures of a page's effects are loaded (before an HD frame is drawn). */
 function fxImagesReady(scene) {
-  const srcs = (scene.objects || []).flatMap((o) => OBJ_FX[o.id]?.images || []); if (!srcs.length) return Promise.resolve();
-  fxImages(srcs); return Promise.all(srcs.map((src) => { const im = FX_IMG.get(src); return im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; }); }));
+  const srcs = [...(scene.objects || []).flatMap((o) => OBJ_FX[o.id]?.images || []),
+    ...(scene.elements || []).filter((e) => e.type === 'decor' && DECOR[e.kind]?.img && !e.hidden).map((e) => DECOR[e.kind].img)]; // painted ornaments
+  if (!srcs.length) return Promise.resolve();
+  const uniq = [...new Set(srcs)]; // the same picture can appear more than once on a page (four lanterns)
+  fxImages(uniq); return Promise.all(uniq.map((src) => { const im = FX_IMG.get(src); return im.complete ? null : new Promise((r) => { im.addEventListener('load', r, { once: true }); im.addEventListener('error', r, { once: true }); }); }));
 }
 const fxScratch = (n) => { const T = (fxScratch.c ||= document.createElement('canvas')); if (T.width !== n) { T.width = n; T.height = n; } return T; };
 const hash1 = (n) => { const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
+/** A pair of glitter fountains (see glitter_fountain); q: rate, life (s), up/upVar (launch speed, card heights a second), lean (inward), spread. */
+function glitterFountain(c, e, q) {
+    const sc = e.W / 1080, life = q.life, rate = Math.round(q.rate * e.amount), grav = e.H * 0.42;
+    const from = e.o?.from || [[0.14, 0.79], [0.86, 0.79]];
+    const gold = e.light ? ['#D9A23A', '#B9852A', '#F0C25A', '#9C6E22', '#E8B84E'] : ['#FFE7A3', '#F2C55C', '#FFF6D8', '#FFFFFF', '#FFD580'];
+    const fadeIn = Math.min(1, e.u / 0.8), now = Math.floor(e.u * rate), pts = [];
+    from.forEach(([fx, fy], s) => {
+      const side = fx < 0.5 ? 1 : -1, x0 = e.W * fx, y0 = e.H * fy;
+      for (let j = 0; j < rate * life; j++) {
+        const id = now - j, te = id / rate, age = e.u - te; if (te < 0) break;
+        const k0 = id * 2 + s, h1 = hash1(k0 + e.seed * 5.7), h2 = hash1(k0 * 1.3 + 2.9), h3 = hash1(k0 * 2.1 + 7.7), h4 = hash1(k0 * 0.9 + 4.4);
+        // bursts: a shower that swells and dies away, then a pause while it falls, then the next (q.period, q.burst s)
+        if (q.period) { const ph = (te % q.period) / q.burst; if (ph > 1 || hash1(k0 * 3.3 + 1.1) > Math.sin(Math.PI * ph) ** 0.6) continue; }
+        // launch: mostly up, leaning in towards the middle of the card, a little spread
+        const vy = -e.H * (q.up + q.upVar * h1), vx = side * e.W * (q.lean * (0.15 + 0.85 * h2)) + (h3 - 0.5) * e.W * q.spread;
+        const x = x0 + (h4 - 0.5) * e.W * 0.05 + vx * age + Math.sin(age * 3 + h3 * 9) * 6 * sc;
+        const y = y0 + vy * age + 0.5 * grav * age * age;
+        const k = Math.pow(1 - age / life, 0.8) * (0.55 + 0.45 * Math.sin(e.u * (7 + h2 * 7) + h3 * 30)) * fadeIn * Math.min(1, age / 0.12);
+        if (k > 0.03) pts.push([x, y, k, (2 + h2 * h2 * 6) * sc * (1.3 - 0.5 * age / life), id + s, h1 > 0.95 && age < life * 0.7]);
+      }
+    });
+    if (!pts.length) return;
+    const G = glowCanvas(e.W, e.H), g = G.getContext('2d'); g.clearRect(0, 0, G.width, G.height); g.fillStyle = e.light ? '#F2C55C' : '#FFE9A8';
+    for (const [x, y, k, r] of pts) { g.globalAlpha = k * 0.3; g.beginPath(); g.arc(x / 4, y / 4, Math.max(0.8, r * 0.9), 0, Math.PI * 2); g.fill(); }
+    c.save(); c.globalCompositeOperation = e.light ? 'multiply' : 'screen'; c.filter = `blur(${Math.round(7 * sc)}px)`; c.globalAlpha = e.light ? 0.25 : 0.65; c.drawImage(G, 0, 0, e.W, e.H); c.filter = 'none';
+    c.globalCompositeOperation = e.light ? 'source-over' : 'lighter';
+    for (const [x, y, k, r, id, star] of pts) {
+      c.globalAlpha = k; c.fillStyle = gold[id % 5]; c.beginPath(); c.arc(x, y, Math.max(0.7, r * 0.85), 0, Math.PI * 2); c.fill();
+      if (star) O.sparkle(c, x, y, r * (e.light ? 5 : 4.5), e.light ? '#F7D27A' : '#FFFFFF');
+    }
+    c.restore();
+  }
 const OBJ_FX = {
+  // two fountains of gold glitter rising from the urns in the bottom corners: sparkles burst up and in, arc over,
+  // twinkle and drift back down, a steady stream for the whole page (o.from: [[x, y], …] as card fractions)
+  glitter_fountain: { name: 'Glitter fountain', draw: (c, e) => glitterFountain(c, e, { rate: 700, life: 2.6, up: 0.30, upVar: 0.22, lean: 0.20, spread: 0.06, period: 4, burst: 1.8 }) },
+  // the same, softer: straight up, lower and lighter
+  glitter_fountain_soft: { name: 'Glitter fountain (soft)', draw: (c, e) => glitterFountain(c, e, { rate: 380, life: 2.2, up: 0.25, upVar: 0.08, lean: 0, spread: 0.16, period: 3.4, burst: 1.3 }) },
   // a ribbon of gold glitter orbiting the card: a glowing head sheds sparkles that stay where they fell, twinkle and
   // fade (each one is fixed by the moment it was shed, so the trail stays put while the head moves on)
   glitter_swirl: { name: 'Glitter swirl', draw(c, e) {
@@ -522,7 +562,7 @@ function drawObjects(c, scene, u, layer) {
   if (target) { const m = c.getTransform(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, target.width, target.height); x.setTransform(m); x.globalAlpha = c.globalAlpha; }
   for (const o of list) {
     x.save();
-    OBJ_FX[o.id].draw(x, { W, H, u: Math.max(0, u), p, light, amount: AMOUNTS[o.amount] || 1, seed: 31 + (o.seed || 0) });
+    OBJ_FX[o.id].draw(x, { W, H, u: Math.max(0, u), p, light, amount: AMOUNTS[o.amount] || 1, seed: 31 + (o.seed || 0), o });
     x.restore();
   }
   for (const s of parts) drawParticles(x, s, Math.max(0, u), W, H);
@@ -541,3 +581,4 @@ function fxObjLayer(c) {
 }
 /** Extra wait before the words when an object needs the stage first (curtains opening). */
 const objectsHold = (scene) => Math.max(0, ...(scene.objects || []).map((o) => (OBJ_FX[o.id] && OBJ_FX[o.id].holdText) || 0));
+if (typeof window !== 'undefined') Object.assign((window.QI_DEBUG ||= {}), { OBJ_FX, DECOR, fxImages }); // for checks and tests

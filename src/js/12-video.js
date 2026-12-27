@@ -17,7 +17,7 @@ function buildPlan(scene, mode = 'story', pace = 1) {
     const sub = clone(clean(scene));
     sub.assets = scene.assets;
     for (const el of sub.elements) {
-      const inGroup = keep(el);
+      const inGroup = keep(el) || (el.type === 'decor' && !el.inFlow && !!DECOR[el.kind]?.picture); // painted ornaments are part of the background: on every step
       el.hidden = el.hidden || !inGroup;
       if (!final && inGroup && (el.type === 'text' || el.type === 'photo' || el.inFlow)) { el.auto = true; if (el.type === 'text') el.scale = (el.scale || 1) * 1.2; }
     }
@@ -143,7 +143,8 @@ function animForEl(sc, u, el) {
     // pictures and dividers: their own entrance, then a slow loop
     const pf = PIC_FX[picFx(sc.sub, el)];
     let an = pf.anim(clamp(t / pf.dur, 0, 1), Math.max(0, t));
-    if (t >= pf.dur && el.type === 'media') an = mergeAnim(an, PIC_LOOP[picLoop(sc.sub, el)].anim(t - pf.dur));
+    // the loop: photos and videos always; ornaments only when one is chosen for them (a lantern's swing)
+    if (t >= pf.dur && (el.type === 'media' || (el.type === 'decor' && PIC_LOOP[el.fxLoop]))) an = mergeAnim(an, PIC_LOOP[picLoop(sc.sub, el)].anim(t - pf.dur));
     an = scaleAnim(mergeAnim(an, ex), K, D);
     an.a = (an.a ?? 1) * (t < 0 ? 0 : 1);
     return an;

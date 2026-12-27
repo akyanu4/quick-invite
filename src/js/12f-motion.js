@@ -43,12 +43,20 @@ const PIC_FX = {
   blur: { name: 'Focus in', dur: 1.2, anim: (p) => { const e = easeOut(p); return { a: e, blur: (1 - e) * 12 }; } },
   ink: { name: 'Ink splash reveal', dur: 1.6, anim: (p) => ({ a: Math.min(1, p * 4), clip: p < 1 ? { kind: 'ink', p: easeOut(p), seed: 3 } : null }) },
   glow_in: { name: 'Glow in', dur: 1.6, anim: (p) => { const e = easeOut(p); return { a: e, glow: { color: 'rgba(232,196,106,0.9)', s: 30 * (1 - e) + 4 } }; } },
+  // story entrances (lanterns, corner flowers and the couple, as in painted reels)
+  still: { name: 'Still (already there)', dur: 0.01, anim: () => ({ a: 1 }) }, // bottom urns and flowers: never move
+  drop: { name: 'Drop from top', dur: 1.6, anim: (p) => { const e = easeOut(Math.min(1, p * 1.25)); return { a: Math.min(1, p * 4), dy: -(1 - e) * 520, rot: Math.sin(p * Math.PI * 3) * 0.09 * (1 - p), pivot: 'top' }; } },
+  slide_left: { name: 'Slide in from left', dur: 1.5, anim: (p) => { const e = easeOut(p); return { a: Math.min(1, p * 2.2), dx: -(1 - e) * 380 }; } },
+  slide_right: { name: 'Slide in from right', dur: 1.5, anim: (p) => { const e = easeOut(p); return { a: Math.min(1, p * 2.2), dx: (1 - e) * 380 }; } },
+  rise_up: { name: 'Rise up', dur: 1.5, anim: (p) => { const e = easeOut(p); return { a: Math.min(1, p * 2), dy: (1 - e) * 280 }; } },
+  soft_zoom: { name: 'Soft zoom', dur: 1.6, anim: (p) => { const e = easeOut(p); return { a: e, s: 0.72 + 0.28 * e }; } },
 };
 const PIC_LOOP = {
   none: { name: 'Still', anim: () => null },
   breathe: { name: 'Breathe', anim: (t) => ({ s: 1 + 0.014 * Math.sin(t * 1.05) }) },
   float: { name: 'Float', anim: (t) => ({ dy: Math.sin(t * 0.85) * 5 }) },
   sway: { name: 'Sway', anim: (t) => ({ rot: Math.sin(t * 0.7) * 0.012 }) },
+  swing: { name: 'Swing', anim: (t) => ({ rot: Math.sin(t * 1.25) * 0.038 + Math.sin(t * 0.53) * 0.01, pivot: 'top' }) }, // hangs from its top (lanterns)
   glow: { name: 'Glow', anim: (t) => ({ glow: { color: 'rgba(232,196,106,0.75)', s: 8 + 8 * (0.5 + 0.5 * Math.sin(t * 1.3)) } }) },
 };
 
@@ -123,6 +131,7 @@ function mergeAnim(a, b) {
   if (b.dx) o.dx = (o.dx || 0) + b.dx;
   if (b.s) o.s = (o.s || 1) * b.s;
   if (b.rot) o.rot = (o.rot || 0) + b.rot;
+  if (b.pivot) o.pivot = b.pivot;
   if (b.blur) o.blur = Math.max(o.blur || 0, b.blur);
   if (b.glow && !o.glow) o.glow = b.glow;
   if (b.sweep != null && o.sweep == null && !o.mask) o.sweep = b.sweep;

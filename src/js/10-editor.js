@@ -547,6 +547,7 @@ function tabDecor(body) {
     const k2 = Math.min(110 / d.w, 90 / d.h);
     c.save(); c.translate(60 - (d.w * k2) / 2, 50 - (d.h * k2) / 2); c.scale(k2, k2);
     if (k === 'monogram') drawMonogram(c, s, null, { x: 0, y: 0, w: d.w, h: d.h }, '#B08D4C'); else d.draw(c, { x: 0, y: 0, w: d.w, h: d.h }, '#B08D4C'); c.restore();
+    if (d.img) { const im = new Image(); im.onload = () => { const cv = $('canvas', b), cx = cv.getContext('2d'); cx.clearRect(0, 0, cv.width, cv.height); cx.save(); cx.translate(60 - (d.w * k2) / 2, 50 - (d.h * k2) / 2); cx.scale(k2, k2); d.draw(cx, { x: 0, y: 0, w: d.w, h: d.h }); cx.restore(); }; im.src = d.img; } // painted: redraw once loaded
     b.onclick = () => {
       const inFlow = k === 'divider' || k === 'monogram';
       const el = newDecorEl(k, inFlow);
