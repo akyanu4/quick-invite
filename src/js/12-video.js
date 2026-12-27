@@ -153,10 +153,11 @@ function animForEl(sc, u, el) {
       return an;
     }
     // pictures and dividers: their own entrance, then a slow loop
-    const pf = PIC_FX[picFx(sc.sub, el)];
+    const pfId = picFx(sc.sub, el), pf = PIC_FX[pfId];
     // a painted ornament that was already there on the step before stays (no second entrance), and one that is
     // still there on the next step doesn't leave; its loop runs on the video's clock so a swing never jumps
-    const held = isPainted(el) ? ornKey(el) : null, heldIn = held && sc.ornIn?.has(held), heldOut = held && sc.ornOut?.has(held);
+    // what drops in (roses, lanterns) drops again on every change; the frame, urns and pavilion hold
+    const held = isPainted(el) && pfId !== 'drop' ? ornKey(el) : null, heldIn = held && sc.ornIn?.has(held), heldOut = held && sc.ornOut?.has(held);
     let an = heldIn ? { a: 1 } : pf.anim(clamp(t / pf.dur, 0, 1), Math.max(0, t));
     // the loop: photos and videos always; ornaments only when one is chosen for them (a lantern's swing)
     if ((heldIn || t >= pf.dur) && (el.type === 'media' || (el.type === 'decor' && PIC_LOOP[el.fxLoop]))) an = mergeAnim(an, PIC_LOOP[picLoop(sc.sub, el)].anim(held ? (sc.start || 0) + u : t - pf.dur));

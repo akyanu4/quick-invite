@@ -164,7 +164,11 @@ function drawTextPanel(c, scene) {
   c.restore();
 }
 function layoutScene(scene) {
+  scene._ornClear = true;
   layoutIn(scene, null);
+  // painted ornaments (roses, lanterns, a pavilion, urns) are kept clear when the words fit between them at a readable
+  // size; when they don't, the words use the whole area (and may run over a faded pavilion marked behind)
+  if (scene._fit.ornCut && (scene._fit.overflow || scene._fit.f < 0.8)) { scene._ornClear = false; layoutIn(scene, null); }
   // the calm part of the picture is tried first; if the wording doesn't fit there, the design's whole box
   // the designer's whole box when the wording doesn't fit, or would have to shrink a lot, in the calm part
   if (scene._fit.overflow || scene._fit.f < 0.85) {
@@ -192,6 +196,21 @@ function layoutIn(scene, area) {
     const bot = Math.min(Math.max(0, scene.clearBottom || 0), colR.h * 0.35);
     const top = Math.max(0, Math.min(scene.clearTop || 0, colR.h * 0.35, colR.h * 0.6 - bot));
     colR = { ...colR, y: colR.y + top, h: colR.h - top - bot };
+  }
+  // painted ornaments at the top (corner roses, lanterns) and bottom (pavilion, couple, urns) that reach into the middle
+  // of the text area shorten it, so the words sit in the open space between them (layoutScene undoes this if they don't fit)
+  let ornCut = false;
+  if (scene._ornClear !== false) {
+    const band = { x: colR.x + colR.w * 0.2, w: colR.w * 0.6 }; // ornaments only at the far edges don't push the words
+    let top = colR.y, bot = colR.y + colR.h;
+    for (const e of scene.elements) {
+      if (e.hidden || e.type !== 'decor' || e.inFlow || !DECOR[e.kind]?.picture || !e.w) continue;
+      const o = { x: e.x, y: e.y, w: e.w * (e.scale || 1), h: (e.h || e.w * DECOR[e.kind].h / DECOR[e.kind].w) * (e.scale || 1) };
+      if (o.h > H * 0.8 || o.x + o.w <= band.x || o.x >= band.x + band.w) continue; // a full-card frame (jaali arch) is the background itself
+      const mid = o.y + o.h / 2;
+      if (mid < H * 0.45) top = Math.max(top, o.y + o.h + 20); else bot = Math.min(bot, o.y - 20);
+    }
+    if (bot - top > H * 0.12 && (top > colR.y || bot < colR.y + colR.h)) { colR = { ...colR, y: top, h: bot - top }; ornCut = true; }
   }
   // a fixed picture at the top or bottom of the text area (calligraphy, a monogram) shortens it, so words start clear of it
   for (const e of scene.elements) {
@@ -273,7 +292,7 @@ function layoutIn(scene, area) {
     }
     f *= Math.max(0.75, k); g = Math.max(0.45, g * Math.max(0.85, k));
   }
-  scene._fit = { f, g, grew, overflow: total > colR.h + 1, col: colR, total };
+  scene._fit = { f, g, grew, overflow: total > colR.h + 1, col: colR, total, ornCut };
   let y = colR.y + Math.max(0, (colR.h - total) / 2);
   items.forEach((it, i) => {
     const el = it.el;
