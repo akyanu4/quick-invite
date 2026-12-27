@@ -292,9 +292,48 @@ const PIC_ORNAMENTS = {
   orn_couple_walima: ['Couple: Walima sofa', 'couple_walima', 893, 715],
   orn_couple_front: ['Couple standing together', 'couple_front', 597, 899],
 };
+/**
+ * Where a painted ornament really is: for each of 96 columns of its picture, the first and last row with paint
+ * (alpha > 40), read once. A corner of roses is a diagonal, so its box claims open space the flowers never reach;
+ * the text area and the overlap check use this outline instead. null until the picture has loaded (then the box is used).
+ */
+const ORN_PROFILE = new Map(), PROFILE_COLS = 96;
+function ornProfile(src) {
+  if (ORN_PROFILE.has(src)) return ORN_PROFILE.get(src);
+  const im = typeof fxImages === 'function' ? fxImages([src])?.[0] : null; if (!im) return null;
+  const rows = 192, cv = document.createElement('canvas'); cv.width = PROFILE_COLS; cv.height = rows;
+  const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, PROFILE_COLS, rows);
+  const a = x.getImageData(0, 0, PROFILE_COLS, rows).data, top = new Float32Array(PROFILE_COLS).fill(-1), bot = new Float32Array(PROFILE_COLS).fill(-1);
+  for (let c = 0; c < PROFILE_COLS; c++) for (let r = 0; r < rows; r++) if (a[(r * PROFILE_COLS + c) * 4 + 3] > 40) { if (top[c] < 0) top[c] = r / rows; bot[c] = (r + 1) / rows; }
+  const p = { top, bot }; ORN_PROFILE.set(src, p); return p;
+}
+/** The painted part of ornament box b between x0 and x1: { top, bot } in frame pixels, false if nothing is painted there, null if unknown. */
+function ornSolid(src, flip, b, x0, x1) {
+  const p = ornProfile(src); if (!p) return null;
+  let top = Infinity, bot = -Infinity;
+  for (let c = 0; c < PROFILE_COLS; c++) {
+    const cx0 = b.x + (b.w * (flip ? PROFILE_COLS - 1 - c : c)) / PROFILE_COLS, cx1 = cx0 + b.w / PROFILE_COLS;
+    if (cx1 <= x0 || cx0 >= x1 || p.top[c] < 0) continue;
+    top = Math.min(top, b.y + p.top[c] * b.h); bot = Math.max(bot, b.y + p.bot[c] * b.h);
+  }
+  return top === Infinity ? false : { top, bot };
+}
+/** Painted area of ornament box b inside rectangle r (column by column), or null if the picture isn't loaded. */
+function ornSolidOverlap(src, flip, b, r) {
+  const p = ornProfile(src); if (!p) return null;
+  let area = 0;
+  for (let c = 0; c < PROFILE_COLS; c++) {
+    if (p.top[c] < 0) continue;
+    const cx0 = b.x + (b.w * (flip ? PROFILE_COLS - 1 - c : c)) / PROFILE_COLS, cx1 = cx0 + b.w / PROFILE_COLS;
+    const w = Math.min(cx1, r.x + r.w) - Math.max(cx0, r.x); if (w <= 0) continue;
+    const h = Math.min(b.y + p.bot[c] * b.h, r.y + r.h) - Math.max(b.y + p.top[c] * b.h, r.y); if (h > 0) area += w * h;
+  }
+  return area;
+}
 for (const [k, [label, file, w, h, flip]] of Object.entries(PIC_ORNAMENTS)) {
   const img = `media/qi/ornaments/${file}.png`;
-  DECOR[k] = { label, w, h, img, picture: true, draw(c, b) {
+  DECOR[k] = { label, w, h, img, picture: true,
+    solid: (b, x0, x1) => ornSolid(img, flip, b, x0, x1), solidOverlap: (b, r) => ornSolidOverlap(img, flip, b, r), draw(c, b) {
     const im = typeof fxImages === 'function' ? fxImages([img])?.[0] : null; if (!im) return;
     c.save(); if (flip) { c.translate(b.x * 2 + b.w, 0); c.scale(-1, 1); }
     c.drawImage(im, b.x, b.y, b.w, b.h); c.restore();

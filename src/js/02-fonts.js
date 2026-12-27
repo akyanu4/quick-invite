@@ -3,8 +3,8 @@
 const FONTS = {
   'Cormorant Garamond': { kind: 'serif', weights: [300, 400, 500, 600], label: 'Cormorant Garamond' },
   'Playfair Display': { kind: 'serif', weights: [400, 500, 600], label: 'Playfair Display' },
-  'Cinzel': { kind: 'serif', weights: [400, 500, 600], label: 'Cinzel', caps: true },
-  'EB Garamond': { kind: 'serif', weights: [400, 500, 600], label: 'EB Garamond' },
+  'Cinzel': { kind: 'serif', weights: [400, 500, 600, 700], label: 'Cinzel', caps: true },
+  'EB Garamond': { kind: 'serif', weights: [400, 500, 600, 700], label: 'EB Garamond' },
   'Libre Baskerville': { kind: 'serif', weights: [400], label: 'Libre Baskerville' },
   'Bodoni Moda': { kind: 'serif', weights: [400, 500], label: 'Bodoni Moda' },
   'Italiana': { kind: 'serif', weights: [400], label: 'Italiana', caps: true },

@@ -504,6 +504,7 @@ def scene_entry(d, m, sid, dur, i, src_scene, seconds=None):
     if sid in d.get("scene_dur", {}): dur = d["scene_dur"][sid]
     return {"id": sid if sid != "events" else "event", "dur": dur, "bg": bg, **({"ornaments": orns} if orns else {}), **({"objects": objs} if objs else {}),
             **({"areaTop": round(P[1] + 0.06 * (P[3] - P[1]), 4)} if d.get("veil_style") in ("board", "easel") or d.get("panel") else {}),
+            **({"valign": d["valign"]} if d.get("valign") else {}),
             "area": area, "areaFull": full, "tone": m["tone"], "delay": d.get("text_delay", 0.6), "reveal": "rise", "palette": pal, "flow": src_scene["flow"], "pictures": pics, "cut": False}
 
 

@@ -61,7 +61,9 @@ function validateScene(scene, opts = {}) {
       if (o.behind) continue; // a soft light or wash behind the words is what they sit on (the contrast check covers it)
       // words on a picture (calligraphy, an illustration, a photo) can't be read: always critical; on a decoration, only for key lines
       const solid = o.type === 'media' || o.type === 'photo';
-      if (overlapArea(e._ink, o._box) > 120) add(2, 'positioning', solid || important(e) ? 'critical' : 'warn', `${roleName(e)} overlaps the ${roleName(o).toLowerCase()}.`, [e, o], () => { if (!e.auto) toFlow([e])(); else if (o.type === 'decor' && DECOR[o.kind]?.picture) { e.scale = (e.scale || 1) * 0.92; } /* a painted ornament is part of the background: never moved, the words give way */ else { o.auto = false; o.x = clamp(o.x, safe.x, safe.x + safe.w - o._box.w); o.y = e._ink.y + e._ink.h + 30 > H - o._box.h ? Math.max(safe.y, e._ink.y - o._box.h - 30) : e._ink.y + e._ink.h + 30; } }, 'Separate');
+      // a painted ornament counts only where it is painted (its outline), not its whole box
+      const pic = o.type === 'decor' && DECOR[o.kind]?.solidOverlap ? DECOR[o.kind].solidOverlap(o._box, e._ink) : null;
+      if ((pic ?? overlapArea(e._ink, o._box)) > 120) add(2, 'positioning', solid || important(e) ? 'critical' : 'warn', `${roleName(e)} overlaps the ${roleName(o).toLowerCase()}.`, [e, o], () => { if (!e.auto) toFlow([e])(); else if (o.type === 'decor' && DECOR[o.kind]?.picture) { e.scale = (e.scale || 1) * 0.92; } /* a painted ornament is part of the background: never moved, the words give way */ else { o.auto = false; o.x = clamp(o.x, safe.x, safe.x + safe.w - o._box.w); o.y = e._ink.y + e._ink.h + 30 > H - o._box.h ? Math.max(safe.y, e._ink.y - o._box.h - 30) : e._ink.y + e._ink.h + 30; } }, 'Separate');
     }
   }
   // pictures on pictures (calligraphy, illustrations, photos): one would hide the other

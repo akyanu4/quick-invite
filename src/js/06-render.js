@@ -208,8 +208,10 @@ function layoutIn(scene, area) {
       if (e.hidden || e.type !== 'decor' || e.inFlow || e.keepClear === false || !DECOR[e.kind]?.picture || !e.w) continue;
       const o = { x: e.x, y: e.y, w: e.w * (e.scale || 1), h: (e.h || e.w * DECOR[e.kind].h / DECOR[e.kind].w) * (e.scale || 1) };
       if (o.h > H * 0.8 || o.x + o.w <= band.x || o.x >= band.x + band.w) continue; // a full-card frame (jaali arch) is the background itself
-      const mid = o.y + o.h / 2;
-      if (mid < H * 0.45) top = Math.max(top, o.y + o.h + 20); else bot = Math.min(bot, o.y - 20);
+      // its real outline within the band (roses in a corner reach far less into the middle than their box)
+      const s = DECOR[e.kind].solid?.(o, band.x, band.x + band.w); if (s === false) continue;
+      const oTop = s ? s.top : o.y, oBot = s ? s.bot : o.y + o.h, mid = o.y + o.h / 2;
+      if (mid < H * 0.45) top = Math.max(top, oBot + 20); else bot = Math.min(bot, oTop - 20);
     }
     if (bot - top > H * 0.12 && (top > colR.y || bot < colR.y + colR.h)) { colR = { ...colR, y: top, h: bot - top }; ornCut = true; }
   }
@@ -265,7 +267,7 @@ function layoutIn(scene, area) {
         // fixed pictures in the text area (calligraphy, a monogram): the growing block must not reach them
         const fixed = scene.elements.filter((e) => !flow.includes(e) && !e.hidden && !e.behind && e.type !== 'text' && e.type !== 'decor' && e.w && e.h)
           .map((e) => ({ x: e.x, y: e.y, w: e.w * (e.scale || 1), h: e.h * (e.scale || 1) }));
-        const hits = () => { const y = colR.y + Math.max(0, (colR.h - total) / 2), r = { x: colR.x, y, w: colR.w, h: total }; return fixed.reduce((a, o) => a + overlapArea(r, o), 0); };
+        const hits = () => { const y = colR.y + (scene.valign === 'top' ? 0 : Math.max(0, (colR.h - total) / 2)), r = { x: colR.x, y, w: colR.w, h: total }; return fixed.reduce((a, o) => a + overlapArea(r, o), 0); };
         const hit0 = hits();
         // largest size whose page still uses at most ~86% of the text area: up to 1.45x, and 1.9x on animated
         // stories and films, whose painted free space is large
@@ -294,7 +296,8 @@ function layoutIn(scene, area) {
     f *= Math.max(0.75, k); g = Math.max(0.45, g * Math.max(0.85, k));
   }
   scene._fit = { f, g, grew, overflow: total > colR.h + 1, col: colR, total, ornCut };
-  let y = colR.y + Math.max(0, (colR.h - total) / 2);
+  // centred in the column, or from its top when the design asks (valign 'top': words high under a small arch)
+  let y = colR.y + (scene.valign === 'top' ? 0 : Math.max(0, (colR.h - total) / 2));
   items.forEach((it, i) => {
     const el = it.el;
     if (i) y += (GAP[el.type === 'decor' ? 'divider' : el.type === 'photo' ? 'photo' : el.role] ?? 30) * g + (el.type === 'photo' || items[i - 1].el.type === 'photo' ? 36 * g : 0);
@@ -660,7 +663,8 @@ function renderScene(c, scene, opts = {}) {
       const i = el._ink || el._box;
       if (an.rot) { const cx = i.x + i.w / 2, cy = an.pivot === 'top' ? i.y : i.y + i.h / 2; c.translate(cx, cy); c.rotate(an.rot); c.translate(-cx, -cy); }
       if (an.glow && el.type !== 'text') { c.shadowColor = an.glow.color || 'rgba(232,196,106,0.8)'; c.shadowBlur = an.glow.s * scale; }
-      if ((an.s && an.s !== 1) || (an.sy && an.sy !== 1)) { const cx = i.x + i.w / 2, cy = i.y + i.h / 2; c.translate(cx, cy); c.scale(an.s || 1, (an.s || 1) * (an.sy || 1)); c.translate(-cx, -cy); }
+      // ox/oy: the point a picture scales from (corner flowers grow from their corner)
+      if ((an.s && an.s !== 1) || (an.sy && an.sy !== 1)) { const cx = i.x + i.w * (an.ox ?? 0.5), cy = i.y + i.h * (an.oy ?? 0.5); c.translate(cx, cy); c.scale(an.s || 1, (an.s || 1) * (an.sy || 1)); c.translate(-cx, -cy); }
       if (an.clip) {
         const pad = 14, w = i.w + pad * 2, h = i.h + pad * 2;
         c.beginPath();

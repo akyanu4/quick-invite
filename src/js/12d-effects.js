@@ -183,6 +183,28 @@ function drawSparkles(c, el, t, color) {
 const AMOUNTS = { light: 0.6, medium: 1, rich: 1.5 };
 /** A reusable quarter-size canvas for glows. */
 const glowCanvas = (W, H) => { const G = (glowCanvas.c ||= document.createElement('canvas')); const w = Math.ceil(W / 4), h = Math.ceil(H / 4); if (G.width !== w || G.height !== h) { G.width = w; G.height = h; } return G; };
+/**
+ * Points of a calligraphic heart round (hx, hy), about r across its middle: the classic heart curve, tilted a little,
+ * written from the bottom point round to it again, then on into a small curl to the lower right.
+ * pts.closeAt: where the closed heart ends (for its fill); pts.spark: a point off its upper right shoulder.
+ */
+function calHeartPath(hx, hy, r) {
+  const k = (r * 1.95) / 32, tilt = -0.12, cs = Math.cos(tilt), sn = Math.sin(tilt), pts = [];
+  const put = (x, y) => pts.push([hx + (x * cs - y * sn) * k, hy + (x * sn + y * cs) * k]);
+  const N = 120;
+  for (let i = 0; i <= N; i++) { // t from π (bottom point) round to 3π; shifted so the heart's middle is on the day
+    const t = Math.PI + (2 * Math.PI * i) / N, st = Math.sin(t);
+    put(16 * st * st * st, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) - 3.5);
+  }
+  pts.closeAt = pts.length;
+  // the flourish: past the bottom point, a small loop curling out to the right and back up
+  for (let i = 1; i <= 30; i++) {
+    const f = i / 30;
+    put(8 * f - 2.6 * Math.sin(2 * Math.PI * f), 13.5 + 2.3 * (1 - Math.cos(2 * Math.PI * f)) - 2.5 * f);
+  }
+  const sx = 15.5, sy = -15; pts.spark = [hx + (sx * cs - sy * sn) * k, hy + (sx * sn + sy * cs) * k];
+  return pts;
+}
 /** Pictures an effect draws (loaded once; null until all are ready, so a frame never shows half of them). */
 const FX_IMG = new Map();
 function fxImages(srcs) {
@@ -264,17 +286,35 @@ const OBJ_FX = {
       const k = first + n - 1, cx = X + cw * ((k % 7) + 0.5), cy = Y + head * 1.6 + ch * (Math.floor(k / 7) + 0.5);
       c.fillText(String(n), cx, cy); at.set(n, [cx, cy]);
     }
-    // the hearts: each drawn as one stroke round its day, after the grid has settled
+    // the hearts: a calligraphic heart written round each day, after the grid has settled: one pen stroke, thick and
+    // thin like a slanted nib, from the bottom point round and on into a small curling flourish; then a soft blush
+    // fills it and a little sparkle twinkles on its shoulder
+    const col = e.o?.heart || '#B3263A';
     marked.forEach((dn, i) => {
-    const q = easeInOut(clamp((u - 1.6 - i * 1.1) / 1.2, 0, 1)), [hx, hy] = at.get(dn) || [0, 0];
-    if (q > 0 && hx) {
-      const r = Math.min(cw, ch) * 0.62, path = new Path2D();
-      path.moveTo(hx, hy + r * 0.95);
-      path.bezierCurveTo(hx - r * 1.5, hy + r * 0.1, hx - r * 1.05, hy - r * 1.25, hx, hy - r * 0.45);
-      path.bezierCurveTo(hx + r * 1.05, hy - r * 1.25, hx + r * 1.5, hy + r * 0.1, hx, hy + r * 0.95);
-      const L = r * 7.2;
-      c.strokeStyle = e.o?.heart || '#B3263A'; c.lineWidth = 3.2 * sc; c.lineCap = 'round'; c.setLineDash([L * q, L]); c.stroke(path);
-    }
+      const t0 = 1.6 + i * 1.1, q = easeInOut(clamp((u - t0) / 1.3, 0, 1)), [hx, hy] = at.get(dn) || [0, 0];
+      if (q <= 0 || !hx) return;
+      const pts = calHeartPath(hx, hy, Math.min(cw, ch) * 0.62), n = Math.max(2, Math.round(pts.length * q));
+      const done = clamp((u - t0 - 1.3) / 0.6, 0, 1);
+      if (done > 0) { // the blush inside the heart (its closed part only)
+        c.save(); c.globalAlpha = 0.16 * done; c.fillStyle = col; c.beginPath();
+        pts.slice(0, pts.closeAt).forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.fill(); c.restore();
+      }
+      c.fillStyle = col;
+      const nib = -0.55, W = 4.6 * sc; // nib angle (radians) and widest stroke
+      for (let k = 1; k < n; k++) {
+        const [x0, y0] = pts[k - 1], [x1, y1] = pts[k], a = Math.atan2(y1 - y0, x1 - x0);
+        // thin where the pen moves along its nib, broad across it; the very ends taper
+        const end = Math.min(1, k / 6, (pts.length - k) / 10);
+        const w = W * (0.28 + 0.72 * Math.abs(Math.sin(a - nib))) * (0.45 + 0.55 * end);
+        c.beginPath(); c.arc(x1, y1, w / 2, 0, Math.PI * 2); c.fill();
+        c.lineWidth = w; c.strokeStyle = col; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+      }
+      if (done > 0) { // a four-point sparkle on the heart's upper right, twinkling
+        const [sx, sy] = pts.spark, tw = done * (0.75 + 0.25 * Math.sin((u - t0) * 5)), R = 11 * sc * tw;
+        c.save(); c.globalAlpha = done; c.fillStyle = '#C9A24A'; c.beginPath();
+        for (let k = 0; k < 8; k++) { const rr = k % 2 ? R * 0.22 : R, aa = (k * Math.PI) / 4; k ? c.lineTo(sx + Math.cos(aa) * rr, sy + Math.sin(aa) * rr) : c.moveTo(sx + rr, sy); }
+        c.fill(); c.restore();
+      }
     });
     c.restore();
   } },

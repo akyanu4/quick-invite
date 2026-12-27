@@ -1,3 +1,5 @@
+/** Ease out with a small overshoot past 1, then settle (growing flowers). */
+const easeOutBack = (p, k = 1.3) => 1 + (k + 1) * (p - 1) ** 3 + k * (p - 1) ** 2;
 // ───────────────────────────── motion library ─────────────────────────────
 // One library for every way something moves in a video, used by the automatic builders (quick video, card
 // reader, new projects) and by people in the Motion tab and the Motion library page.
@@ -46,6 +48,10 @@ const PIC_FX = {
   // story entrances (lanterns, corner flowers and the couple, as in painted reels)
   still: { name: 'Still (already there)', dur: 0.01, anim: () => ({ a: 1 }) }, // bottom urns and flowers: never move
   drop: { name: 'Drop from top', dur: 1.6, anim: (p) => { const e = easeOut(Math.min(1, p * 1.25)); return { a: Math.min(1, p * 4), dy: -(1 - e) * 520, rot: Math.sin(p * Math.PI * 3) * 0.09 * (1 - p), pivot: 'top' }; } },
+  // (easeOutBack: a gentle overshoot)
+  // corner flowers opening out from their corner, a touch past full size then settling
+  grow_tl: { name: 'Grow from top-left corner', dur: 1.7, anim: (p) => { const e = easeOutBack(p); return { a: Math.min(1, p * 3), s: 0.45 + 0.55 * e, ox: 0.05, oy: 0.05 }; } },
+  grow_tr: { name: 'Grow from top-right corner', dur: 1.7, anim: (p) => { const e = easeOutBack(p); return { a: Math.min(1, p * 3), s: 0.45 + 0.55 * e, ox: 0.95, oy: 0.05 }; } },
   slide_left: { name: 'Slide in from left', dur: 1.5, anim: (p) => { const e = easeOut(p); return { a: Math.min(1, p * 2.2), dx: -(1 - e) * 380 }; } },
   slide_right: { name: 'Slide in from right', dur: 1.5, anim: (p) => { const e = easeOut(p); return { a: Math.min(1, p * 2.2), dx: (1 - e) * 380 }; } },
   rise_up: { name: 'Rise up', dur: 1.5, anim: (p) => { const e = easeOut(p); return { a: Math.min(1, p * 2), dy: (1 - e) * 280 }; } },
@@ -132,6 +138,7 @@ function mergeAnim(a, b) {
   if (b.s) o.s = (o.s || 1) * b.s;
   if (b.rot) o.rot = (o.rot || 0) + b.rot;
   if (b.pivot) o.pivot = b.pivot;
+  if (b.ox != null) { o.ox = b.ox; o.oy = b.oy; }
   if (b.blur) o.blur = Math.max(o.blur || 0, b.blur);
   if (b.glow && !o.glow) o.glow = b.glow;
   if (b.sweep != null && o.sweep == null && !o.mask) o.sweep = b.sweep;

@@ -178,6 +178,7 @@ function storyPage(t, sd, fields, ev) {
     const m = p.media[bgId], FH = FORMATS.story.H, grow = (t) => t && [t[0], Math.max(top, Math.min(t[1], t[3] - (t[3] - t[1]) - artH / FH)), t[2], t[3]];
     m.text = grow(m.text); m.textFull = grow(m.textFull);
   }
+  if (sd.valign) p.valign = sd.valign; // words from the top of their area, not centred
   // painted ornaments a design places on this page (roses, lanterns, a pavilion, the couple), drawn under the words in
   // their order; when / unless (page title patterns) pick a pose per event: the Nikah chairs, the Walima sofa
   const title = String(fields.title || '');
