@@ -59,7 +59,18 @@ function buildPlan(scene, mode = 'story', pace = 1) {
     }
   }
   let t = 0; for (const s of scenes) { s.start = t; t += s.dur; }
+  linkOrnaments(scenes);
   return { scenes, total: t, mode, pace, format: scene.format };
+}
+
+/** Painted ornaments that stay where they are from one step or page to the next (a frame of roses, urns, lanterns)
+ *  are part of the background: they neither leave nor arrive again at the change, so the card never goes blank
+ *  around an animation that keeps playing (a glitter fountain). Marks each scene's ornaments held in and held out. */
+const ornKey = (e) => `${e.kind}|${Math.round(e.x)}|${Math.round(e.y)}|${Math.round(e.w)}`;
+const isPainted = (e) => e.type === 'decor' && !e.inFlow && !e.hidden && !!DECOR[e.kind]?.picture;
+function linkOrnaments(scenes) {
+  const keys = scenes.map((sc) => new Set(sc.sub.elements.filter(isPainted).map(ornKey)));
+  scenes.forEach((sc, i) => { sc.ornIn = i ? keys[i - 1] : null; sc.ornOut = i < scenes.length - 1 ? keys[i + 1] : null; });
 }
 
 /**
@@ -82,6 +93,7 @@ function buildProjectPlan(pages, mode, pace) {
     scenes.push(sc);
   });
   let t = 0; for (const s of scenes) { s.start = t; t += s.dur; }
+  linkOrnaments(scenes);
   // a page's picture (camera, video, particles, light) starts moving when the transition into it begins: `lead` s
   // before the page; its words keep their own timing (they never appear half-way through an entrance)
   scenes.forEach((s, i) => { const prev = scenes[i - 1], tr = prev?.sub.transition; s.lead = tr && TRANSITIONS[tr.id] ? clamp(+tr.dur || 1.1, 0.4, 3) : 0; });
@@ -142,11 +154,14 @@ function animForEl(sc, u, el) {
     }
     // pictures and dividers: their own entrance, then a slow loop
     const pf = PIC_FX[picFx(sc.sub, el)];
-    let an = pf.anim(clamp(t / pf.dur, 0, 1), Math.max(0, t));
+    // a painted ornament that was already there on the step before stays (no second entrance), and one that is
+    // still there on the next step doesn't leave; its loop runs on the video's clock so a swing never jumps
+    const held = isPainted(el) ? ornKey(el) : null, heldIn = held && sc.ornIn?.has(held), heldOut = held && sc.ornOut?.has(held);
+    let an = heldIn ? { a: 1 } : pf.anim(clamp(t / pf.dur, 0, 1), Math.max(0, t));
     // the loop: photos and videos always; ornaments only when one is chosen for them (a lantern's swing)
-    if (t >= pf.dur && (el.type === 'media' || (el.type === 'decor' && PIC_LOOP[el.fxLoop]))) an = mergeAnim(an, PIC_LOOP[picLoop(sc.sub, el)].anim(t - pf.dur));
-    an = scaleAnim(mergeAnim(an, ex), K, D);
-    an.a = (an.a ?? 1) * (t < 0 ? 0 : 1);
+    if ((heldIn || t >= pf.dur) && (el.type === 'media' || (el.type === 'decor' && PIC_LOOP[el.fxLoop]))) an = mergeAnim(an, PIC_LOOP[picLoop(sc.sub, el)].anim(held ? (sc.start || 0) + u : t - pf.dur));
+    an = scaleAnim(mergeAnim(an, heldOut ? null : ex), K, D);
+    an.a = (an.a ?? 1) * (t < 0 && !heldIn ? 0 : 1);
     return an;
   }
 }
