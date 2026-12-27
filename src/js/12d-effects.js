@@ -238,6 +238,46 @@ const OBJ_FX = {
   glitter_fountain: { name: 'Glitter fountain', draw: (c, e) => glitterFountain(c, e, { rate: 700, life: 2.6, up: 0.30, upVar: 0.22, lean: 0.20, spread: 0.06, period: 4, burst: 1.8 }) },
   // the same, softer: straight up, lower and lighter
   glitter_fountain_soft: { name: 'Glitter fountain (soft)', draw: (c, e) => glitterFountain(c, e, { rate: 380, life: 2.2, up: 0.25, upVar: 0.08, lean: 0, spread: 0.16, period: 3.4, burst: 1.3 }) },
+  // a month calendar for the page's date (the first date in its words), faded in, then a red heart drawn round the day
+  // (o.box: [x0, y0, x1, y1] card fractions; o.ink, o.heart colours). Nothing is drawn when the page has no date.
+  calendar: { name: 'Save-the-date calendar', draw(c, e) {
+    const els = (e.scene?.elements || []).filter((x) => x.type === 'text' && !x.hidden && x.text);
+    let d = null, src = ''; for (const x of els) { d = parseDate(x.text); if (d) { src = x.text; break; } }
+    const mi = d ? MONTH_NAMES.indexOf(d.month) : -1; if (mi < 0) return;
+    const year = +d.year || new Date().getFullYear();
+    // every day named with that date ("12th & 14th Feb"): each gets a heart, one after the other
+    const marked = [...new Set([+d.day, ...[...src.replace(/\b(19|20)\d{2}\b/g, '').matchAll(/\b(\d{1,2})(?:st|nd|rd|th)?\b(?!\s*[:.]\d)/g)].map((m) => +m[1])])].filter((n) => n >= 1 && n <= 31).slice(0, 4);
+    const u = e.u - Math.max(0, +e.o?.delay || 0); // starts after the page's words (o.delay s)
+    const [x0, y0, x1, y1] = e.o?.box || [0.14, 0.36, 0.86, 0.56];
+    const X = e.W * x0, Y = e.H * y0, BW = e.W * (x1 - x0), BH = e.H * (y1 - y0), sc = e.W / 1080;
+    const ink = e.o?.ink || e.p.ink || '#2F4F4A', fade = easeOut(clamp((u - 0.2) / 1.1, 0, 1)); if (fade <= 0) return;
+    const first = (new Date(year, mi, 1).getDay() + 6) % 7, days = new Date(year, mi + 1, 0).getDate(), rows = Math.ceil((first + days) / 7);
+    const head = BH * 0.2, cw = BW / 7, ch = (BH - head * 1.6) / rows;
+    c.save(); c.globalAlpha *= fade; c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = `600 ${Math.round(head * 0.62)}px "Cormorant Garamond", serif`;
+    c.fillText(`${MONTH_NAMES[mi].toUpperCase()} ${year}`, X + BW / 2, Y + head * 0.45);
+    c.font = `600 ${Math.round(ch * 0.34)}px "Montserrat", sans-serif`;
+    ['M', 'TU', 'W', 'TH', 'F', 'SA', 'SU'].forEach((w, i) => c.fillText(w, X + cw * (i + 0.5), Y + head * 1.2));
+    c.font = `500 ${Math.round(ch * 0.42)}px "Cormorant Garamond", serif`;
+    const at = new Map();
+    for (let n = 1; n <= days; n++) {
+      const k = first + n - 1, cx = X + cw * ((k % 7) + 0.5), cy = Y + head * 1.6 + ch * (Math.floor(k / 7) + 0.5);
+      c.fillText(String(n), cx, cy); at.set(n, [cx, cy]);
+    }
+    // the hearts: each drawn as one stroke round its day, after the grid has settled
+    marked.forEach((dn, i) => {
+    const q = easeInOut(clamp((u - 1.6 - i * 1.1) / 1.2, 0, 1)), [hx, hy] = at.get(dn) || [0, 0];
+    if (q > 0 && hx) {
+      const r = Math.min(cw, ch) * 0.62, path = new Path2D();
+      path.moveTo(hx, hy + r * 0.95);
+      path.bezierCurveTo(hx - r * 1.5, hy + r * 0.1, hx - r * 1.05, hy - r * 1.25, hx, hy - r * 0.45);
+      path.bezierCurveTo(hx + r * 1.05, hy - r * 1.25, hx + r * 1.5, hy + r * 0.1, hx, hy + r * 0.95);
+      const L = r * 7.2;
+      c.strokeStyle = e.o?.heart || '#B3263A'; c.lineWidth = 3.2 * sc; c.lineCap = 'round'; c.setLineDash([L * q, L]); c.stroke(path);
+    }
+    });
+    c.restore();
+  } },
   // a ribbon of gold glitter orbiting the card: a glowing head sheds sparkles that stay where they fell, twinkle and
   // fade (each one is fixed by the moment it was shed, so the trail stays put while the head moves on)
   glitter_swirl: { name: 'Glitter swirl', draw(c, e) {
@@ -562,7 +602,7 @@ function drawObjects(c, scene, u, layer) {
   if (target) { const m = c.getTransform(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, target.width, target.height); x.setTransform(m); x.globalAlpha = c.globalAlpha; }
   for (const o of list) {
     x.save();
-    OBJ_FX[o.id].draw(x, { W, H, u: Math.max(0, u), p, light, amount: AMOUNTS[o.amount] || 1, seed: 31 + (o.seed || 0), o });
+    OBJ_FX[o.id].draw(x, { W, H, u: Math.max(0, u), p, light, amount: AMOUNTS[o.amount] || 1, seed: 31 + (o.seed || 0), o, scene });
     x.restore();
   }
   for (const s of parts) drawParticles(x, s, Math.max(0, u), W, H);

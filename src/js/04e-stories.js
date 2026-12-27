@@ -178,13 +178,21 @@ function storyPage(t, sd, fields, ev) {
     const m = p.media[bgId], FH = FORMATS.story.H, grow = (t) => t && [t[0], Math.max(top, Math.min(t[1], t[3] - (t[3] - t[1]) - artH / FH)), t[2], t[3]];
     m.text = grow(m.text); m.textFull = grow(m.textFull);
   }
+  // painted ornaments a design places on this page (roses, lanterns, a pavilion, the couple), drawn under the words in
+  // their order; when / unless (page title patterns) pick a pose per event: the Nikah chairs, the Walima sofa
+  const title = String(fields.title || '');
+  const orns = (sd.ornaments || []).filter((o) => DECOR[o.kind] && (!o.when || new RegExp(o.when, 'i').test(title)) && !(o.unless && new RegExp(o.unless, 'i').test(title)))
+    .map((o) => ({ id: uid('d'), type: 'decor', kind: o.kind, color: 'auto', x: o.x, y: o.y, w: o.w, h: (o.w * DECOR[o.kind].h) / DECOR[o.kind].w, scale: 1, auto: false, inFlow: false,
+      ...(o.fx ? { fx: o.fx } : {}), ...(o.loop ? { fxLoop: o.loop } : {}), ...(o.behind ? { behind: true } : {}), ...(o.clear === false ? { keepClear: false } : {}), ...(o.alpha != null ? { alpha: o.alpha } : {}) }));
   els.unshift(...under); // drawn first, under the words
+  els.unshift(...orns);
   p.elements = els;
   if (sd.speed > 1) for (const e of els) if (e.type === 'text') e.fxOpt = { ...(e.fxOpt || {}), speed: sd.speed }; // a short cut: lines arrive faster, reading time unchanged
   const mo = t.story.motion; // a design's own motion: a style, its picks per kind of line, its own page animations
   if (mo && MOTION_STYLES[mo.style]) {
     applyMotionStyle(p, mo.style);
     if (mo.objects) p.objects = mo.objects.map(([oid, amount]) => ({ id: oid, amount }));
+    if (sd.objects) p.objects = sd.objects.map((o) => ({ amount: 'medium', ...o })); // this page's own (a calendar, glitter fountains from its urns)
     for (const e of els) if (e.type === 'text' && mo.text?.[e.role] && TEXT_FX[mo.text[e.role]]) e.fx = mo.text[e.role];
     if (mo.hold) for (const e of els) if (e.type === 'text' && mo.hold[e.role]) e.fxHold = mo.hold[e.role];
     if (mo.exit && EXIT_FX[mo.exit]) p.fxOut = mo.exit; // the words leave the page

@@ -168,7 +168,8 @@ function layoutScene(scene) {
   layoutIn(scene, null);
   // painted ornaments (roses, lanterns, a pavilion, urns) are kept clear when the words fit between them at a readable
   // size; when they don't, the words use the whole area (and may run over a faded pavilion marked behind)
-  if (scene._fit.ornCut && (scene._fit.overflow || scene._fit.f < 0.8)) { scene._ornClear = false; layoutIn(scene, null); }
+  // (shrinking a little is better than running over the couple, so only a real overflow gives up the clear space)
+  if (scene._fit.ornCut && scene._fit.overflow) { scene._ornClear = false; layoutIn(scene, null); }
   // the calm part of the picture is tried first; if the wording doesn't fit there, the design's whole box
   // the designer's whole box when the wording doesn't fit, or would have to shrink a lot, in the calm part
   if (scene._fit.overflow || scene._fit.f < 0.85) {
@@ -204,7 +205,7 @@ function layoutIn(scene, area) {
     const band = { x: colR.x + colR.w * 0.2, w: colR.w * 0.6 }; // ornaments only at the far edges don't push the words
     let top = colR.y, bot = colR.y + colR.h;
     for (const e of scene.elements) {
-      if (e.hidden || e.type !== 'decor' || e.inFlow || !DECOR[e.kind]?.picture || !e.w) continue;
+      if (e.hidden || e.type !== 'decor' || e.inFlow || e.keepClear === false || !DECOR[e.kind]?.picture || !e.w) continue;
       const o = { x: e.x, y: e.y, w: e.w * (e.scale || 1), h: (e.h || e.w * DECOR[e.kind].h / DECOR[e.kind].w) * (e.scale || 1) };
       if (o.h > H * 0.8 || o.x + o.w <= band.x || o.x >= band.x + band.w) continue; // a full-card frame (jaali arch) is the background itself
       const mid = o.y + o.h / 2;
@@ -623,7 +624,7 @@ function drawNonText(c, scene, el, b) {
     const t = tplById(scene.template);
     if (el.kind === 'monogram') drawMonogram(c, scene, el, b, decorColor(scene, el));
     else if (el.kind === 'divider' && t.divider) t.divider(c, b.x + b.w / 2, b.y + b.h / 2, b.w, decorColor(scene, el), paletteOf(t, scene.variant));
-    else { const d = DECOR[el.kind]; if (d) d.draw(c, b, decorColor(scene, el)); }
+    else { const d = DECOR[el.kind]; if (d) { c.save(); if (el.alpha != null) c.globalAlpha *= clamp(+el.alpha, 0, 1); d.draw(c, b, decorColor(scene, el)); c.restore(); } } // alpha: a faded pavilion behind the words
   }
   else if (el.type === 'media') { const src = mediaSource(scene, el.media); if (src) { if (el.tint && src.naturalWidth) drawTintedMedia(c, scene, el, src, b); else drawFit(c, src, b, !!el.wash); } }
 }

@@ -496,7 +496,13 @@ def scene_entry(d, m, sid, dur, i, src_scene, seconds=None):
     # is longer by page_extra so the words stay up a while on the still picture
     if d.get("pause_at"):
         bg["hold"] = d["pause_at"]; dur = round(dur + d.get("page_extra", 0), 3)
-    return {"id": sid if sid != "events" else "event", "dur": dur, "bg": bg,
+    # painted ornaments and page animations: the design's own for every page, plus each page's (the couple's pose,
+    # a calendar); a page can also set its own words' area (text-heavy pages over a faded pavilion)
+    orns = [*d.get("ornaments", []), *d.get("scene_ornaments", {}).get(sid, [])]
+    objs = d.get("scene_objects", {}).get(sid, d.get("objects"))
+    area = d.get("scene_area", {}).get(sid, area); full = d.get("scene_area_full", {}).get(sid, full)
+    if sid in d.get("scene_dur", {}): dur = d["scene_dur"][sid]
+    return {"id": sid if sid != "events" else "event", "dur": dur, "bg": bg, **({"ornaments": orns} if orns else {}), **({"objects": objs} if objs else {}),
             **({"areaTop": round(P[1] + 0.06 * (P[3] - P[1]), 4)} if d.get("veil_style") in ("board", "easel") or d.get("panel") else {}),
             "area": area, "areaFull": full, "tone": m["tone"], "delay": d.get("text_delay", 0.6), "reveal": "rise", "palette": pal, "flow": src_scene["flow"], "pictures": pics, "cut": False}
 

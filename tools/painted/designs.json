@@ -1234,6 +1234,833 @@
           ]
         }
       ]
+    },
+    {
+      "id": "il_sage_pavilion",
+      "image": "il_sage_pavilion.png",
+      "name": "Sage Pavilion Garden",
+      "description": "A thin jaali arch with teal and blush roses and swinging brass lanterns; a faceless couple in sage and ivory before a marble pavilion, glitter fountains rising from rose urns.",
+      "look": "traditional",
+      "occasions": [
+        "wedding",
+        "nikah",
+        "walima"
+      ],
+      "colors": [
+        "sage",
+        "ivory",
+        "rose"
+      ],
+      "fonts": {
+        "display": "Cormorant Garamond",
+        "script": "Great Vibes",
+        "body": "Montserrat",
+        "serifBody": "Cormorant Garamond"
+      },
+      "palette": {
+        "accent": "#2E4A44",
+        "ink": "#2E4A44",
+        "muted": "#4A625C",
+        "line": "#7E9C8F"
+      },
+      "art": "#2E4A44",
+      "glints": 0,
+      "sway": 0,
+      "sweep": 0,
+      "seed": 5,
+      "panel": [
+        0.08,
+        0.18,
+        0.92,
+        0.88
+      ],
+      "area": [
+        0.09,
+        0.19,
+        0.91,
+        0.5
+      ],
+      "area_full": [
+        0.08,
+        0.19,
+        0.92,
+        0.8
+      ],
+      "tone": "light",
+      "text_delay": 1.4,
+      "motion": {
+        "style": "nikah",
+        "objects": [],
+        "text": {
+          "names": "signature",
+          "note": "elegant_fade",
+          "pre": "letter_reveal",
+          "heading": "elegant_fade",
+          "venue": "elegant_fade",
+          "date": "fade_up_chars",
+          "time": "elegant_fade",
+          "address": "elegant_fade",
+          "message": "fade_words"
+        },
+        "hold": {},
+        "exit": "fade",
+        "pic": "unveil",
+        "picLoop": "none",
+        "cams": [],
+        "camIntensity": 0,
+        "transitions": [
+          "soft_focus"
+        ]
+      },
+      "objects": [
+        {
+          "id": "glitter_fountain_soft",
+          "amount": "medium",
+          "from": [
+            [
+              0.13,
+              0.745
+            ],
+            [
+              0.87,
+              0.745
+            ]
+          ]
+        }
+      ],
+      "scene_objects": {
+        "save": [
+          {
+            "id": "glitter_fountain_soft",
+            "amount": "medium",
+            "from": [
+              [
+                0.13,
+                0.745
+              ],
+              [
+                0.87,
+                0.745
+              ]
+            ]
+          },
+          {
+            "id": "calendar",
+            "amount": "medium",
+            "box": [
+              0.13,
+              0.4,
+              0.87,
+              0.6
+            ],
+            "delay": 3.4
+          }
+        ]
+      },
+      "scene_area": {
+        "save": [
+          0.09,
+          0.185,
+          0.91,
+          0.39
+        ]
+      },
+      "scene_area_full": {
+        "save": [
+          0.09,
+          0.185,
+          0.91,
+          0.39
+        ]
+      },
+      "scene_ornaments": {
+        "bismillah": [
+          {
+            "kind": "orn_pavilion",
+            "x": 260,
+            "y": 1000,
+            "w": 560,
+            "fx": "soft_zoom",
+            "behind": true
+          },
+          {
+            "kind": "orn_couple_walk",
+            "x": 340,
+            "y": 1162,
+            "w": 400,
+            "fx": "rise_up"
+          },
+          {
+            "kind": "orn_urn",
+            "x": -25,
+            "y": 1460,
+            "w": 280,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_urn_r",
+            "x": 825,
+            "y": 1460,
+            "w": 280,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_rose_row",
+            "x": -25,
+            "y": 1690,
+            "w": 1130,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_corner_roses",
+            "x": -25,
+            "y": -10,
+            "w": 330,
+            "fx": "drop"
+          },
+          {
+            "kind": "orn_corner_roses_r",
+            "x": 775,
+            "y": -10,
+            "w": 330,
+            "fx": "drop"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 70,
+            "y": 15,
+            "w": 100,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 180,
+            "y": 15,
+            "w": 76,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 824,
+            "y": 15,
+            "w": 76,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 910,
+            "y": 15,
+            "w": 100,
+            "fx": "drop",
+            "loop": "swing"
+          }
+        ],
+        "invite": [
+          {
+            "kind": "orn_pavilion",
+            "x": 190,
+            "y": 860,
+            "w": 700,
+            "fx": "fade",
+            "behind": true,
+            "clear": false,
+            "alpha": 0.3
+          },
+          {
+            "kind": "orn_urn",
+            "x": -25,
+            "y": 1460,
+            "w": 280,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_urn_r",
+            "x": 825,
+            "y": 1460,
+            "w": 280,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_rose_row",
+            "x": -25,
+            "y": 1690,
+            "w": 1130,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_corner_roses",
+            "x": -25,
+            "y": -10,
+            "w": 330,
+            "fx": "drop"
+          },
+          {
+            "kind": "orn_corner_roses_r",
+            "x": 775,
+            "y": -10,
+            "w": 330,
+            "fx": "drop"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 70,
+            "y": 15,
+            "w": 100,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 180,
+            "y": 15,
+            "w": 76,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 824,
+            "y": 15,
+            "w": 76,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 910,
+            "y": 15,
+            "w": 100,
+            "fx": "drop",
+            "loop": "swing"
+          }
+        ],
+        "couple": [
+          {
+            "kind": "orn_pavilion",
+            "x": 260,
+            "y": 1000,
+            "w": 560,
+            "fx": "soft_zoom",
+            "behind": true
+          },
+          {
+            "kind": "orn_couple_chair",
+            "x": 305,
+            "y": 1168,
+            "w": 470,
+            "fx": "slide_left"
+          },
+          {
+            "kind": "orn_urn",
+            "x": -25,
+            "y": 1460,
+            "w": 280,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_urn_r",
+            "x": 825,
+            "y": 1460,
+            "w": 280,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_rose_row",
+            "x": -25,
+            "y": 1690,
+            "w": 1130,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_corner_roses",
+            "x": -25,
+            "y": -10,
+            "w": 330,
+            "fx": "drop"
+          },
+          {
+            "kind": "orn_corner_roses_r",
+            "x": 775,
+            "y": -10,
+            "w": 330,
+            "fx": "drop"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 70,
+            "y": 15,
+            "w": 100,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 180,
+            "y": 15,
+            "w": 76,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 824,
+            "y": 15,
+            "w": 76,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 910,
+            "y": 15,
+            "w": 100,
+            "fx": "drop",
+            "loop": "swing"
+          }
+        ],
+        "groom": [
+          {
+            "kind": "orn_pavilion",
+            "x": 260,
+            "y": 1000,
+            "w": 560,
+            "fx": "soft_zoom",
+            "behind": true
+          },
+          {
+            "kind": "orn_couple_chair",
+            "x": 305,
+            "y": 1168,
+            "w": 470,
+            "fx": "slide_right"
+          },
+          {
+            "kind": "orn_urn",
+            "x": -25,
+            "y": 1460,
+            "w": 280,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_urn_r",
+            "x": 825,
+            "y": 1460,
+            "w": 280,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_rose_row",
+            "x": -25,
+            "y": 1690,
+            "w": 1130,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_corner_roses",
+            "x": -25,
+            "y": -10,
+            "w": 330,
+            "fx": "drop"
+          },
+          {
+            "kind": "orn_corner_roses_r",
+            "x": 775,
+            "y": -10,
+            "w": 330,
+            "fx": "drop"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 70,
+            "y": 15,
+            "w": 100,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 180,
+            "y": 15,
+            "w": 76,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 824,
+            "y": 15,
+            "w": 76,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 910,
+            "y": 15,
+            "w": 100,
+            "fx": "drop",
+            "loop": "swing"
+          }
+        ],
+        "bride": [
+          {
+            "kind": "orn_pavilion",
+            "x": 260,
+            "y": 1000,
+            "w": 560,
+            "fx": "soft_zoom",
+            "behind": true
+          },
+          {
+            "kind": "orn_couple_front",
+            "x": 340,
+            "y": 1198,
+            "w": 400,
+            "fx": "slide_left"
+          },
+          {
+            "kind": "orn_urn",
+            "x": -25,
+            "y": 1460,
+            "w": 280,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_urn_r",
+            "x": 825,
+            "y": 1460,
+            "w": 280,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_rose_row",
+            "x": -25,
+            "y": 1690,
+            "w": 1130,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_corner_roses",
+            "x": -25,
+            "y": -10,
+            "w": 330,
+            "fx": "drop"
+          },
+          {
+            "kind": "orn_corner_roses_r",
+            "x": 775,
+            "y": -10,
+            "w": 330,
+            "fx": "drop"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 70,
+            "y": 15,
+            "w": 100,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 180,
+            "y": 15,
+            "w": 76,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 824,
+            "y": 15,
+            "w": 76,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 910,
+            "y": 15,
+            "w": 100,
+            "fx": "drop",
+            "loop": "swing"
+          }
+        ],
+        "events": [
+          {
+            "kind": "orn_pavilion",
+            "x": 190,
+            "y": 860,
+            "w": 700,
+            "fx": "fade",
+            "behind": true,
+            "clear": false,
+            "alpha": 0.3
+          },
+          {
+            "kind": "orn_couple_nikah",
+            "x": 240,
+            "y": 1210,
+            "w": 600,
+            "fx": "soft_zoom",
+            "when": "nikah"
+          },
+          {
+            "kind": "orn_couple_walima",
+            "x": 220,
+            "y": 1288,
+            "w": 640,
+            "fx": "rise_up",
+            "when": "walima|valima"
+          },
+          {
+            "kind": "orn_couple_front",
+            "x": 350,
+            "y": 1228,
+            "w": 380,
+            "fx": "soft_zoom",
+            "unless": "nikah|walima|valima"
+          },
+          {
+            "kind": "orn_urn",
+            "x": -25,
+            "y": 1460,
+            "w": 280,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_urn_r",
+            "x": 825,
+            "y": 1460,
+            "w": 280,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_rose_row",
+            "x": -25,
+            "y": 1690,
+            "w": 1130,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_corner_roses",
+            "x": -25,
+            "y": -10,
+            "w": 330,
+            "fx": "drop"
+          },
+          {
+            "kind": "orn_corner_roses_r",
+            "x": 775,
+            "y": -10,
+            "w": 330,
+            "fx": "drop"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 70,
+            "y": 15,
+            "w": 100,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 180,
+            "y": 15,
+            "w": 76,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 824,
+            "y": 15,
+            "w": 76,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 910,
+            "y": 15,
+            "w": 100,
+            "fx": "drop",
+            "loop": "swing"
+          }
+        ],
+        "save": [
+          {
+            "kind": "orn_pavilion",
+            "x": 330,
+            "y": 1240,
+            "w": 420,
+            "fx": "soft_zoom",
+            "behind": true
+          },
+          {
+            "kind": "orn_couple_walk",
+            "x": 395,
+            "y": 1337,
+            "w": 290,
+            "fx": "rise_up"
+          },
+          {
+            "kind": "orn_urn",
+            "x": -25,
+            "y": 1460,
+            "w": 280,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_urn_r",
+            "x": 825,
+            "y": 1460,
+            "w": 280,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_rose_row",
+            "x": -25,
+            "y": 1690,
+            "w": 1130,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_corner_roses",
+            "x": -25,
+            "y": -10,
+            "w": 330,
+            "fx": "drop"
+          },
+          {
+            "kind": "orn_corner_roses_r",
+            "x": 775,
+            "y": -10,
+            "w": 330,
+            "fx": "drop"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 70,
+            "y": 15,
+            "w": 100,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 180,
+            "y": 15,
+            "w": 76,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 824,
+            "y": 15,
+            "w": 76,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 910,
+            "y": 15,
+            "w": 100,
+            "fx": "drop",
+            "loop": "swing"
+          }
+        ],
+        "closing": [
+          {
+            "kind": "orn_pavilion",
+            "x": 260,
+            "y": 1000,
+            "w": 560,
+            "fx": "soft_zoom",
+            "behind": true
+          },
+          {
+            "kind": "orn_couple_front",
+            "x": 340,
+            "y": 1198,
+            "w": 400,
+            "fx": "soft_zoom"
+          },
+          {
+            "kind": "orn_urn",
+            "x": -25,
+            "y": 1460,
+            "w": 280,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_urn_r",
+            "x": 825,
+            "y": 1460,
+            "w": 280,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_rose_row",
+            "x": -25,
+            "y": 1690,
+            "w": 1130,
+            "fx": "still"
+          },
+          {
+            "kind": "orn_corner_roses",
+            "x": -25,
+            "y": -10,
+            "w": 330,
+            "fx": "drop"
+          },
+          {
+            "kind": "orn_corner_roses_r",
+            "x": 775,
+            "y": -10,
+            "w": 330,
+            "fx": "drop"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 70,
+            "y": 15,
+            "w": 100,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 180,
+            "y": 15,
+            "w": 76,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 824,
+            "y": 15,
+            "w": 76,
+            "fx": "drop",
+            "loop": "swing"
+          },
+          {
+            "kind": "orn_lantern",
+            "x": 910,
+            "y": 15,
+            "w": 100,
+            "fx": "drop",
+            "loop": "swing"
+          }
+        ]
+      }
     }
   ]
 }

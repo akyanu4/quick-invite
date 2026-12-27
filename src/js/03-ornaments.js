@@ -285,6 +285,12 @@ const PIC_ORNAMENTS = {
   orn_rose_row: ['Rose border', 'rose_row', 1080, 252],
   orn_jaali_arch: ['Jaali arch', 'arch_grill', 1080, 1920],
   orn_pavilion: ['Marble pavilion', 'pavilion', 640, 820],
+  // a faceless bride and groom (sage lehenga, ivory sherwani) in five poses, for painted stories
+  orn_couple_walk: ['Couple walking away', 'couple_walk', 552, 881],
+  orn_couple_chair: ['Couple: bride standing, groom seated', 'couple_chair', 628, 844],
+  orn_couple_nikah: ['Couple: Nikah chairs and rose arch', 'couple_nikah', 815, 802],
+  orn_couple_walima: ['Couple: Walima sofa', 'couple_walima', 893, 715],
+  orn_couple_front: ['Couple standing together', 'couple_front', 597, 899],
 };
 for (const [k, [label, file, w, h, flip]] of Object.entries(PIC_ORNAMENTS)) {
   const img = `media/qi/ornaments/${file}.png`;
